@@ -58,14 +58,42 @@ if (command === 'preview' || command === 'dev') {
 } else if (command === 'build') {
   const games = catalog()
 
-  // Separate Vite builds prevent the lobby and other games from preloading an engine.
-  await build({ base: './', define: { __GAMES__: JSON.stringify(games) } })
+  const input: Record<string, string> = { 'assets/lobby': resolve('index.html') }
+  for (const { id } of games) input[`games/${id}/game`] = resolve('games', id, 'index.html')
+
+  // Keep engines cacheable even with one consumer. Add-ons used by only some
+  // entries must not become mandatory downloads for every game on that engine.
+  const engines = [
+    { name: 'phaser', test: /[\\/]node_modules[\\/]phaser[\\/]/, entriesAware: true },
+    { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/, entriesAware: true },
+  ]
+
+  const libraries = [...engines, { name: 'platform', test: /[\\/]packages[\\/]platform[\\/]/ }]
+
+  await build({
+    appType: 'mpa',
+    base: './',
+    define: { __GAMES__: JSON.stringify(games) },
+
+    build: {
+      rolldownOptions: {
+        input,
+        output: {
+          entryFileNames: '[name]-[hash].js',
+          codeSplitting: { groups: engines },
+          chunkFileNames({ moduleIds }) {
+            // Don't put the list of importing games in a shared chunk's cache key.
+            const library = libraries.find(group => moduleIds.some(id => group.test.test(id)))
+            return `assets/${library?.name ?? '[name]'}-[hash].js`
+          },
+        },
+      },
+    },
+  })
 
   for (const { id, cover } of games) {
-    const root = join('games', id)
-    const outDir = resolve('dist', root)
-    await build({ root, base: './', build: { outDir, emptyOutDir: true } })
-    copyFileSync(join(root, cover), join(outDir, cover))
+    const path = join('games', id, cover)
+    copyFileSync(path, join('dist', path))
   }
 } else {
   throw new Error(`Unknown site command: ${command}`)

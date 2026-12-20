@@ -10,9 +10,11 @@ These rules apply to the entire repository, including new games.
   game, with no featured section, dummy cards or hardcoded game list.
 - Navigate through real links: `./games/<id>/` from the lobby and `../../` from the game's
   main menu. Direct visits, refresh, browser Back and subdirectory deployments must work.
-- Keep each engine in the workspace that uses it. Never import a game's runtime, CSS, audio
-  or engine into the lobby or another game. A static cover is enough. For example, a 3D
-  game can depend on Three.js without adding it to the root or to Submarine Hunter.
+- Declare each engine in the workspaces that use it. Never import a game's runtime, CSS,
+  audio or engine into the lobby. A static cover is enough.
+- Build the lobby and published game HTML entries together in one Vite multi-page build.
+  Share hashed chunks only among their consumers. Keep engines separate, not in a single
+  vendor bundle, and verify that games do not preload unrelated engines or add-ons.
 - Share only small, engine-independent capabilities with actual consumers. Do not make games
   depend on another game's source or the lobby DOM.
 

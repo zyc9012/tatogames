@@ -21,7 +21,7 @@ npm run dev
 | `npm run typecheck` | 检查大厅、脚本和各工作区的 TypeScript 类型 |
 | `npm test` | 运行目录校验测试及各工作区的测试 |
 | `npm test -w @tatogames/submarine-hunter` | 只运行《逆潮猎潜》的测试 |
-| `npm run build` | 类型检查，分别构建大厅和已发布的游戏 |
+| `npm run build` | 类型检查，一次构建大厅和所有已发布游戏的独立页面 |
 | `npm run preview` | 本地预览生产构建，默认端口为 4173 |
 
 ## 游戏
@@ -65,9 +65,14 @@ test/                       平台测试
 
 协作、代码注释、存档和提交规范见 [AGENTS.md](./AGENTS.md)。
 
-## 存档与部署
+## 构建与部署
+
+- [站点脚本](./scripts/site.ts) 将大厅和已发布游戏的 HTML 作为同一次 Vite 多页面构建的入口。大厅只加载平台代码和静态封面，不加载游戏引擎。
+- 游戏入口和封面保留在 `dist/games/<id>/`。`dist/assets/` 存放共享模块、样式等资源。Phaser 和 Three.js 分开打包，使用同一引擎的游戏可复用相同的文件；只有部分游戏使用的扩展按需拆分。依赖仍声明在使用它的工作区。
+- 将整个 `dist/` 一起部署，不要单独复制游戏子目录。支持挂在子路径下，服务器需为目录 URL 提供 `index.html`，不要把游戏路径统一重写到大厅。
+- 建议对带内容哈希的资源设置长期缓存（`Cache-Control: public, max-age=31536000, immutable`）。HTML 和固定文件名的封面应允许重新验证，避免发布后继续引用旧版本。
+
+## 存档
 
 - 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。两款游戏分别使用 `submarine-hunter.v2` 和 `twisty-cube.v1` 保存进度。
 - 存档位于浏览器的 `localStorage`。协议、域名、端口相同即可沿用原有进度；切换端口或从 `127.0.0.1` 换成 `localhost` 会使用不同的存储。
-- 将生产构建的整个 `dist/` 发布到静态站点。支持挂在子路径下，服务器需为目录 URL 提供 `index.html`，不要把游戏路径统一重写到大厅。
-- 大厅只读取游戏元数据和静态封面。游戏页面与资源位于 `dist/games/<id>/`，进入对应页面后才加载该游戏的代码。
