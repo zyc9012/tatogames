@@ -46,6 +46,7 @@ function load(): Profile {
 
 export const profile = load()
 
+// Early v1 saves covered only the first sea. Append empty slots without shifting old ratings.
 if (profile.stars.length < missions.length) {
   profile.stars.push(...missions.slice(profile.stars.length).map(() => 0))
   save()

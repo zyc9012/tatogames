@@ -19,6 +19,8 @@ function latin(word: string) {
 
   return [...word].map(letter => {
     const shape = `<path transform="translate(${x})" d="${letters[letter]}"/>`
+
+    // Advance by the glyph width plus one grid unit of spacing.
     x += letter === 'M' ? 11 : letter === 'I' ? 5 : letter === 'N' ? 10 : 9
     return shape
   }).join('')

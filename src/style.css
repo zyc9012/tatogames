@@ -40,6 +40,7 @@ body {
 #ocean { margin: auto; }
 .combat #ocean canvas { object-fit: contain; }
 
+/* Override Phaser's inline display size without changing the resolution used by physics. */
 #ocean canvas {
   width: 100% !important;
   height: 100% !important;

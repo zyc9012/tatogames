@@ -20,6 +20,7 @@ export type Kind = keyof typeof boats
 export type Shot = 'mine' | 'seeker' | 'fan' | 'split' | 'shard' | 'hover' | 'cross'
 type Attack = Exclude<Shot, 'mine' | 'shard'> | 'barrage'
 
+// Positive offset and vx point toward the bow. Delay is in milliseconds from the first shot.
 export interface Launch {
   shot: Shot
   offset: number
@@ -30,8 +31,11 @@ export interface Launch {
 export type Hazard = 'lightning' | 'eruption'
 
 export interface Mission {
+  // Each lane draws its next boat from the shared fleet queue when the previous boat sinks.
   fleet: Kind[]
+  // Lane positions are Y coordinates on the reference field, not depths below the surface.
   lanes: number[]
+  // Reload intervals use seconds, unlike the strike period in milliseconds.
   interval: [number, number]
   mineLimit: number
   tactic?: 'reverse' | 'surge' | 'dive' | 'pincer' | 'ambush' | 'elite'
@@ -47,6 +51,7 @@ const channel = [195, 271, 348]
 const deep = [230, 304, 371]
 const arena = [185, 274, 355]
 
+// Saved stars, localized names and tips all use the same zero-based mission index.
 export const missions: Mission[] = [
   {
     fleet: ['patrol', 'patrol', 'patrol', 'patrol'],
@@ -312,6 +317,7 @@ export type Point = { x: number; y: number }
 type Hull = Point & { width: number; height: number }
 
 export function inBlast(center: Point, radius: number, hull: Hull) {
+  // Measure to the nearest point on the hull so a blast can clip the bow or stern.
   const dx = Math.max(hull.x - center.x, center.x - hull.x - hull.width, 0)
   const dy = Math.max(hull.y - center.y, center.y - hull.y - hull.height, 0)
   return dx * dx + dy * dy <= radius * radius
@@ -352,6 +358,7 @@ export class Score {
   }
 
   get stars() {
+    // Only cleared missions are rated, so the first star is guaranteed.
     return [true, this.accuracy >= 60, this.mineKills > 0]
   }
 
@@ -360,6 +367,7 @@ export class Score {
   }
 
   hit(now: number, mineCount: number, kills: { kind: Kind; byMine: boolean }[]) {
+    // Accuracy counts one hit per charge. Each kill in its chain advances the combo.
     this.hits++
     this.tick(now)
     this.points += mineCount * 50

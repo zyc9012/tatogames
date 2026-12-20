@@ -27,6 +27,8 @@ export class Conditions {
     if (mission.ice) {
       const body = ship.body
       if (!body || !('setBoundsRectangle' in body)) throw new Error('Ice requires a moving hull')
+
+      // Only the ship uses these moving bounds. Submarines can still pass under the ice.
       this.channel.setTo(0, 0, WIDTH, ship.scene.scale.height)
       body.setBoundsRectangle(this.channel)
     }
@@ -42,6 +44,7 @@ export class Conditions {
     const left = this.nextStrike - now
     if (left > WARNING_MS) return null
 
+    // Sample the ship's position once so the strike lands exactly where the warning appeared.
     if (this.strikeX === null) {
       this.strikeX = Math.round(this.ship.x)
       play('alarm')
@@ -120,6 +123,8 @@ export class Conditions {
     this.current = strength * Math.cos(now / 1750)
 
     const dir = Math.sign(this.current)
+
+    // Integrate velocity in seconds so the arrows drift at the same speed as the bombs.
     const dx = strength * 1.75 * Math.sin(now / 1750)
 
     g.lineStyle(2, 0xb2fff5, Math.abs(this.current) / strength * 0.68)

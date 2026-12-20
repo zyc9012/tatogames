@@ -76,6 +76,7 @@ export class Battle extends Scene {
   }
 
   create({ level }: { level: number }) {
+    // Phaser reuses this scene for retries and new missions, including its instance fields.
     this.level = level
     this.ending = false
     this.loss = 'mine'
@@ -102,6 +103,8 @@ export class Battle extends Scene {
   private setField(height: number) {
     this.scale.resize(WIDTH, height)
     this.physics.world.setBounds(0, 0, WIDTH, height)
+
+    // Lane positions and vertical speeds scale with depth. Hulls and blast radii use a capped scale.
     this.depthScale = height / HEIGHT
     this.unit = PMath.Clamp(height / 720, 1, 1.45)
     this.ocean = new Ocean(this, Math.round(SURFACE * this.depthScale), false, this.sea)
@@ -154,10 +157,12 @@ export class Battle extends Scene {
 
     const texture = kind === 'boss' && this.sea !== 'bay' ? `boss-${this.sea}` : kind
 
+    // The hull is centered at y = 25 in the 38-pixel sprite, below the periscope.
     const image = this.physics.add.image(x, y, texture).setOrigin(0.5, 25 / 38)
       .setScale(spec.scale * this.unit).setBodySize(90, 20).setOffset(5, 15)
       .setVelocityX(dir * speed).setBounceX(1).setCollideWorldBounds(true).setFlipX(dir < 0)
 
+    // Decoys have no physics body, so charges pass through them.
     const decoy = this.mission.sonar === 'decoy' && kind !== 'boss'
       ? this.add.image(WIDTH - x, y, texture).setOrigin(0.5, 25 / 38).setAlpha(0.42).setVisible(false)
       : null
@@ -232,6 +237,7 @@ export class Battle extends Scene {
 
     if (!delay) return shoot()
 
+    // Reserve capacity now so other boats cannot crowd out the rest of this salvo.
     const reserved = mineSlots([launch])
     this.pendingSlots += reserved
 
@@ -302,6 +308,7 @@ export class Battle extends Scene {
   }
 
   private split(mine: Mine, secondsLeft: number) {
+    // A time-based split gives the shards the same horizontal reach on tall and wide screens.
     const y = this.ocean.surface + SPLIT_TIME * -mine.body!.velocity.y
 
     if (secondsLeft <= SPLIT_TIME) {
@@ -319,6 +326,7 @@ export class Battle extends Scene {
 
   private hover(mine: Mine, depth: number) {
     if (!mine.releaseAt) {
+      // Lock the target before the countdown so the player can dodge the dash.
       mine.releaseAt = this.elapsed + 900
       mine.targetX = PMath.Clamp(this.ship.x, mine.x - 165, mine.x + 165)
       mine.setVelocity(0, 0)
@@ -385,6 +393,7 @@ export class Battle extends Scene {
       this.updateHud()
     }
 
+    // Discard presses made at capacity instead of firing as soon as a slot opens.
     this.dropRequested = false
 
     for (const charge of this.charges) {
@@ -478,6 +487,8 @@ export class Battle extends Scene {
 
   private finish(won: boolean) {
     this.ending = true
+
+    // Pause physics only: the explosion and the timer that opens the results still need to run.
     this.physics.pause()
     this.marks.clear()
 
@@ -497,6 +508,7 @@ export class Battle extends Scene {
   update(_time: number, delta: number) {
     if (this.ending) return
 
+    // Count only active play time so pausing preserves cooldowns, hazards and combo windows.
     this.elapsed += delta
 
     const combo = this.score.combo

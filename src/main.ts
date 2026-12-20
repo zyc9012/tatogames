@@ -24,6 +24,7 @@ const game = new Game({
   backgroundColor: '#074687',
   banner: false,
   scale: { mode: Scale.NONE },
+  // DOM controls and Web Audio stay available even when the battle scene is paused.
   audio: { noAudio: true },
   input: { keyboard: false, mouse: false, touch: false },
   physics: { default: 'arcade', arcade: { fps: 60, fixedStep: true } },
@@ -51,6 +52,7 @@ function release() {
 }
 
 function updateHud() {
+  // Replacing the whole overlay would release pointer capture on held touch controls.
   const hud = document.getElementById('indicators')
   if (hud) hud.innerHTML = indicators(battle)
 }
@@ -84,6 +86,7 @@ function start(level: number) {
 
 function menu(destination: 'home' | 'levels') {
   if (destination === 'levels') {
+    // Home opens the next unfinished sea; the results screen stays on the sea just played.
     const next = profile.stars.indexOf(0)
     selectedSea = seaIndex(view === 'home' ? (next < 0 ? missions.length - 1 : next) : battle.level)
   }

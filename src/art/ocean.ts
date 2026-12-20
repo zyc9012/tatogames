@@ -224,6 +224,7 @@ function reef(p: Pixels, r: Random, w: number, h: number, surface: number, menu:
 }
 
 function random(): Random {
+  // A private, fixed seed keeps scenery repeatable without consuming gameplay randomness.
   const rng = new PMath.RandomDataGenerator(['tideline'])
   return (a, b) => rng.between(Math.ceil(a), Math.floor(b))
 }
@@ -316,6 +317,8 @@ export class Ocean {
 
     this.surface = surface
     this.sea = sea
+
+    // Bake the landscape once per size. Waves and trails share the graphics layer above it.
     if (scene.textures.exists('ocean')) scene.textures.remove('ocean')
     texture(scene, 'ocean', width, height, p => landscape(p, width, height, surface, menu, sea))
     this.backdrop = scene.add.image(0, 0, 'ocean').setOrigin(0).setDepth(-2)
