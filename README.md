@@ -1,0 +1,64 @@
+# TatoGames
+
+TatoGames 是一个支持简体中文和英文的浏览器小游戏合集。大厅只展示已发布的游戏，点击卡片在独立页面启动游戏。无需登录或后端服务。
+
+TatoGames is a bilingual browser arcade. The lobby lists published games and loads each game in a separate page, with its own assets and engine.
+
+## 本地运行
+
+推荐 Node.js 24 LTS 和 npm。在仓库根目录执行：
+
+```sh
+npm ci
+npm run dev
+```
+
+打开 [游戏大厅](http://127.0.0.1:5173/) 或直接进入 [逆潮猎潜 / Submarine Hunter](http://127.0.0.1:5173/games/submarine-hunter/)。以终端实际打印的端口为准。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run dev -- submarine-hunter` | 启动开发服务器并打开指定游戏，支持未发布的游戏 |
+| `npm run typecheck` | 检查大厅、脚本和各工作区的 TypeScript 类型 |
+| `npm test` | 运行目录校验测试及各工作区的测试 |
+| `npm test -w @tatogames/submarine-hunter` | 只运行《逆潮猎潜》的测试 |
+| `npm run build` | 类型检查，分别构建大厅和已发布的游戏 |
+| `npm run preview` | 本地预览生产构建，默认端口为 4173 |
+
+《逆潮猎潜》有 6 个海域、36 个关卡。使用 `←` / `→` 或 `A` / `D` 移动，`Space` 投弹，`P` 暂停，失败后按 `R` 重试。触屏设备可使用屏幕按键。游戏主菜单左上角的箭头返回大厅。
+
+## 仓库结构
+
+根包负责大厅与构建工具，游戏和共享库各自是 npm workspace。所有依赖通过根目录的锁文件管理。
+
+```text
+index.html                  大厅入口
+portal/                     大厅界面、双语文字和像素背景
+games/submarine-hunter/     独立的 Phaser 4 游戏、封面、配置和测试
+packages/platform/          语言偏好和最近游玩记录，不依赖游戏引擎
+scripts/                    游戏发现、构建和脚手架
+test/                       平台测试
+```
+
+## 接入新游戏
+
+1. 选定稳定的英文小写 ID，用短横线分词。下面用 `my-game` 举例：
+
+   ```sh
+   npm run create-game -- my-game
+   npm install
+   npm run dev -- my-game
+   ```
+
+2. 在 `games/my-game/` 内开发。只在需要的工作区安装引擎，例如 3D 游戏可使用 `npm install three -w @tatogames/my-game`。不需要引擎的游戏可直接使用 DOM 或 Canvas。
+3. 填写 `game.json`，参考[现有游戏配置](./games/submarine-hunter/game.json)。`id` 必须与目录名一致，`title` 和 `description` 均须提供 `zh`、`en`。`category` 可选 `arcade`、`action`、`casual`、`puzzle`、`strategy`；`controls` 按实际支持填写 `keyboard`、`touch`、`mouse`。
+4. 放入 16:9 静态封面，`cover` 只填同目录的文件名，支持 WebP、PNG、JPEG 和 SVG。完善双语操作说明、返回大厅入口和游戏测试。
+5. 将 `published` 改为 `true`，执行 `npm test` 和 `npm run build`。大厅会自动发现游戏，不需要修改列表或路由。草稿仅供本地开发，不进入生产构建。
+
+协作、代码注释、存档和提交规范见 [AGENTS.md](./AGENTS.md)。
+
+## 存档与部署
+
+- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。每个游戏独立保存进度，例如 `submarine-hunter.v2`。
+- 存档位于浏览器的 `localStorage`。协议、域名、端口相同即可沿用原有进度；切换端口或从 `127.0.0.1` 换成 `localhost` 会使用不同的存储。
+- 将生产构建的整个 `dist/` 发布到静态站点。支持挂在子路径下，服务器需为目录 URL 提供 `index.html`，不要把游戏路径统一重写到大厅。
+- 大厅只读取游戏元数据和静态封面。游戏页面与资源位于 `dist/games/<id>/`，进入对应页面后才加载该游戏的代码。
