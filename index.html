@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#171536">
+
+    <title>TatoGames</title>
+    <link rel="icon" href="./portal/tato.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./portal/style.css">
+  </head>
+
+  <body>
+    <canvas id="landscape" aria-hidden="true"></canvas>
+
+    <div class="languages" role="group" aria-label="Language / 语言">
+      <button type="button" lang="zh-CN" aria-label="简体中文" data-language="zh">中文</button>
+      <button type="button" lang="en" aria-label="English" data-language="en">EN</button>
+    </div>
+
+    <main>
+      <h1>
+        <img class="mascot" alt="" src="./portal/tato.svg" width="48" height="48">
+        <img class="wordmark" alt="TatoGames" src="./portal/wordmark.svg" width="161" height="26">
+      </h1>
+
+      <div class="toolbar">
+        <button type="button" id="all" aria-controls="library">
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M1 1h8v8H1zM11 1h8v8h-8zM1 11h8v8H1zM11 11h8v8h-8z"/></svg>
+          <span>All games</span>
+        </button>
+
+        <button type="button" id="recent" aria-controls="library">
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M1 3h2v2h1V4h1V3h2V2h7v1h2v2h2v2h1v7h-1v2h-2v2h-2v1H7v-1H5v-2H3v-3h2v2h2v1h1v1h5v-1h2v-2h2V8h-1V6h-2V5h-1V4H8v1H6v2h2v2H1zM9 6h2v4h3v2H9z"/></svg>
+          <span>Recently played</span>
+        </button>
+
+        <label class="filter">
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M1 3h18v3H1zM4 9h12v3H4zM7 15h6v3H7z"/></svg>
+          <span></span>
+          <svg aria-hidden="true" viewBox="0 0 12 8"><path d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2H4V5H2V3H0z"/></svg>
+          <select aria-controls="library"></select>
+        </label>
+      </div>
+
+      <section id="library" aria-live="polite"></section>
+
+      <div class="empty" hidden>
+        <p></p>
+        <button type="button">All games</button>
+      </div>
+      <p id="notice" role="status"></p>
+    </main>
+
+    <template id="card">
+      <a class="game">
+        <img class="cover" width="768" height="432" alt="" loading="lazy">
+        <div class="details">
+          <div class="meta">
+            <span class="category"></span>
+            <span class="controls"></span>
+          </div>
+          <h2></h2>
+          <p></p>
+          <span class="play">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 0h3v2h3v2h3v2h3v4h-3v2H8v2H5v2H2z"/></svg>
+            <span></span>
+          </span>
+        </div>
+      </a>
+    </template>
+
+    <script type="module" src="./portal/main.ts"></script>
+  </body>
+</html>

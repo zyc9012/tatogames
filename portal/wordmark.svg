@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 161 26" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="cream" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".5" stop-color="#fffcef"/>
+      <stop offset=".51" stop-color="#eeeaff"/>
+      <stop offset=".86" stop-color="#ddd8ff"/>
+      <stop offset=".87" stop-color="#b5b0f5"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff4a3"/>
+      <stop offset=".13" stop-color="#ffe773"/>
+      <stop offset=".5" stop-color="#ffdc56"/>
+      <stop offset=".51" stop-color="#ffbf38"/>
+      <stop offset=".86" stop-color="#ffad29"/>
+      <stop offset=".87" stop-color="#ff8426"/>
+    </linearGradient>
+    <path id="t" d="M0 0H14V4H9V16H5V4H0Z"/>
+    <path id="a" fill-rule="evenodd" d="M0 16V4H2V2H4V0H10V2H12V4H14V16H10V12H4V16Z M4 5V8H10V5Z"/>
+    <g id="tato">
+      <use href="#t"/><use href="#a" x="16"/><use href="#t" x="32"/>
+      <path transform="translate(48)" fill-rule="evenodd" d="M2 0H12V2H14V14H12V16H2V14H0V2H2Z M4 4V12H10V4Z"/>
+    </g>
+    <g id="games" transform="translate(68)">
+      <path d="M2 0H12V2H14V5H10V4H4V12H10V10H7V7H14V14H12V16H2V14H0V2H2Z"/>
+      <use href="#a" x="16"/>
+      <path transform="translate(32)" d="M0 16V0H5V2H7V4H10V2H12V0H17V16H13V6H11V9H6V6H4V16Z"/>
+      <path transform="translate(51)" d="M0 0H13V4H4V6H11V10H4V12H13V16H0Z"/>
+      <path transform="translate(66)" d="M2 0H12V2H14V5H10V4H4V6H12V8H14V14H12V16H2V14H0V11H4V12H10V10H2V8H0V2H2Z"/>
+    </g>
+    <g id="line"><use href="#tato"/><use href="#games"/></g>
+  </defs>
+  <g transform="translate(7 3)">
+    <g stroke="#100d2c" stroke-width="4" fill="#100d2c">
+      <use href="#line" y="4"/><use href="#line"/>
+    </g>
+    <use href="#tato" y="3" fill="#695bb2"/>
+    <use href="#games" y="3" fill="#ac452c"/>
+    <use href="#tato" fill="url(#cream)"/>
+    <use href="#games" fill="url(#gold)"/>
+  </g>
+</svg>
