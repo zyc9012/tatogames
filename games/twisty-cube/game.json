@@ -1,0 +1,19 @@
+{
+  "id": "twisty-cube",
+  "title": {
+    "zh": "幻彩魔方",
+    "en": "Twisty Cube"
+  },
+  "description": {
+    "zh": "拖动色块，转动视角。挑战二阶、三阶和四阶魔方，刷新你的最佳还原时间。",
+    "en": "Twist the layers and orbit the cube. Solve three sizes, from 2×2 to 4×4, and beat your best time."
+  },
+  "category": "puzzle",
+  "controls": [
+    "keyboard",
+    "mouse",
+    "touch"
+  ],
+  "cover": "cube.svg",
+  "published": true
+}

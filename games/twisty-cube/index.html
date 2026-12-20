@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#10132f">
+
+    <title>Twisty Cube</title>
+    <link rel="icon" href="./cube.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./src/style.css">
+  </head>
+
+  <body>
+    <div class="sky" aria-hidden="true">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs><path id="star" d="M0-9Q1-1 8 0 1 1 0 9-1 1-8 0-1-1 0-9"/></defs>
+        <use href="#star" x="158" y="183"/><use href="#star" x="479" y="257"/>
+        <use href="#star" x="1010" y="570"/><use href="#star" x="1230" y="718"/>
+        <use href="#star" x="436" y="644"/><use href="#star" x="1350" y="310"/>
+        <g fill="#75dfff">
+          <use href="#star" x="252" y="704"/><use href="#star" x="957" y="174"/>
+          <use href="#star" x="78" y="540"/><use href="#star" x="1130" y="300"/>
+        </g>
+      </svg>
+    </div>
+
+    <header>
+      <div class="brand">
+        <a class="tool" href="../../" data-label="lobby">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </a>
+        <h1><img src="./cube.svg" alt="" width="38" height="42"><span>Twisty Cube</span></h1>
+      </div>
+
+      <div class="segmented sizes" role="group" data-label="size">
+        <button data-size="2">2×2</button>
+        <button data-size="3" aria-pressed="true">3×3</button>
+        <button data-size="4">4×4</button>
+      </div>
+
+      <div class="settings">
+        <div class="segmented languages" role="group" aria-label="Language / 语言">
+          <button lang="zh-CN" aria-label="简体中文">中文</button>
+          <button lang="en" aria-label="English">EN</button>
+        </div>
+        <button class="tool" id="sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+            <path class="off" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button class="tool" id="help" data-label="help" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.6 2.6c-1.1.6-1.6 1-1.6 2.2M12 17h.01"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <dl class="score">
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></svg>
+            <span data-text="time"></span>
+          </dt>
+          <dd id="time">00:00.0</dd>
+        </div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5ZM3 13l9 5 9-5M3 18l9 5 9-5"/></svg>
+            <span data-text="moves"></span>
+          </dt>
+          <dd id="moves">0</dd>
+        </div>
+        <div>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5c0 9-12 9-12 0ZM6 5H2c0 5 2 7 5 7m11-7h4c0 5-2 7-5 7m-5 3v5m-5 1h10"/></svg>
+            <span data-text="best"></span>
+          </dt>
+          <dd id="best">--:--.-</dd>
+        </div>
+      </dl>
+
+      <div class="stage">
+        <div class="halo" aria-hidden="true"></div>
+        <svg class="orbit" viewBox="0 0 500 96" aria-hidden="true">
+          <ellipse cx="250" cy="48" rx="244" ry="43"/>
+          <ellipse cx="250" cy="48" rx="210" ry="36"/>
+          <ellipse cx="250" cy="48" rx="227" ry="40" stroke-dasharray="3 9"/>
+          <path d="M8 54c6 8 24 14 56 21m372 0c32-7 50-13 56-21"/>
+          <circle cx="162" cy="88" r="3.4"/><circle cx="338" cy="88" r="3.4"/>
+        </svg>
+        <canvas id="cube" tabindex="0" data-label="board"></canvas>
+        <p id="result" role="status" hidden></p>
+        <p id="error" role="alert" hidden></p>
+      </div>
+
+      <section class="pad" data-label="turns">
+        <h2>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15.5h6"/></svg>
+          <span data-text="turns"></span>
+        </h2>
+        <div id="faces"></div>
+        <div class="modifiers">
+          <button id="reverse"><kbd>Shift</kbd><span data-text="reverse"></span></button>
+          <button id="inner"><kbd>2</kbd><span data-text="inner"></span></button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="actions">
+        <button id="shuffle">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
+          <span data-text="shuffle"></span>
+        </button>
+
+        <button id="undo" disabled aria-keyshortcuts="Z">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6m-6-6h11q7 0 7 9"/></svg>
+          <span data-text="undo"></span>
+        </button>
+
+        <button id="reset">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10A9 9 0 1 1 5 18"/></svg>
+          <span data-text="reset"></span>
+        </button>
+
+        <button id="home" aria-keyshortcuts="V">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4"/><circle cx="12" cy="12" r="4"/></svg>
+          <span data-text="home"></span>
+        </button>
+      </div>
+
+      <div class="hints">
+        <span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/></svg>
+          <span data-text="twist"></span>
+        </span>
+        <span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7c-7 2-7 8 0 10s15-1 15-5q0-4-9-5m3-3-3 3 3 3"/><circle cx="11" cy="12" r="1"/></svg>
+          <span data-text="orbit"></span>
+        </span>
+      </div>
+      <p id="notice" role="status"></p>
+    </footer>
+
+    <dialog aria-labelledby="help-title">
+      <form method="dialog">
+        <h2 id="help-title" data-text="help"></h2>
+        <button class="tool" data-label="close" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </form>
+      <p data-text="goal"></p>
+
+      <h3 data-text="pointer"></h3><p data-text="dragHelp"></p>
+
+      <h3 data-text="keyboard"></h3><p data-text="keyHelp"></p><p data-text="modifierHelp"></p>
+      <p class="shortcuts" data-text="shortcuts"></p>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

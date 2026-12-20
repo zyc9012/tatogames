@@ -13,18 +13,26 @@ npm ci
 npm run dev
 ```
 
-打开 [游戏大厅](http://127.0.0.1:5173/) 或直接进入 [逆潮猎潜 / Submarine Hunter](http://127.0.0.1:5173/games/submarine-hunter/)。以终端实际打印的端口为准。
+打开 [游戏大厅](http://127.0.0.1:5173/) 或直接进入下方游戏。以终端实际打印的端口为准。
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run dev -- submarine-hunter` | 启动开发服务器并打开指定游戏，支持未发布的游戏 |
+| `npm run dev -- twisty-cube` | 启动开发服务器并打开指定游戏，支持未发布的游戏 |
 | `npm run typecheck` | 检查大厅、脚本和各工作区的 TypeScript 类型 |
 | `npm test` | 运行目录校验测试及各工作区的测试 |
 | `npm test -w @tatogames/submarine-hunter` | 只运行《逆潮猎潜》的测试 |
 | `npm run build` | 类型检查，分别构建大厅和已发布的游戏 |
 | `npm run preview` | 本地预览生产构建，默认端口为 4173 |
 
-《逆潮猎潜》有 6 个海域、36 个关卡。使用 `←` / `→` 或 `A` / `D` 移动，`Space` 投弹，`P` 暂停，失败后按 `R` 重试。触屏设备可使用屏幕按键。游戏主菜单左上角的箭头返回大厅。
+## 游戏
+
+- [逆潮猎潜 / Submarine Hunter](http://127.0.0.1:5173/games/submarine-hunter/)：6 个海域、36 个关卡。使用 `←` / `→` 或 `A` / `D` 移动，`Space` 投弹，`P` 暂停，失败后按 `R` 重试。触屏设备可使用屏幕按键。
+- [幻彩魔方 / Twisty Cube](http://127.0.0.1:5173/games/twisty-cube/)：支持二阶、三阶、四阶，需要 WebGL 2。拖动色块拧动一层，拖动空白处或按住右键拖动来旋转视角。打乱后从第一步开始计时，六面各自同色即完成。各阶进度和最佳用时独立保存。
+  - `U D L R F B` 分别转动上、下、左、右、前、后面，按住 `Shift` 反转。视角改变时，按键仍对应初始方位。
+  - 三阶、四阶按住数字 `2` 再按面键即可转动第二层。例如，四阶的 `2` + `L` 和 `2` + `R` 分别转动左右两个内层。
+  - 方向键旋转视角，`V` 视角归位，`Z` 撤销一步。
+
+游戏左上角的箭头可返回大厅。
 
 ## 仓库结构
 
@@ -34,6 +42,7 @@ npm run dev
 index.html                  大厅入口
 portal/                     大厅界面、双语文字和像素背景
 games/submarine-hunter/     独立的 Phaser 4 游戏、封面、配置和测试
+games/twisty-cube/          独立的 Three.js 魔方游戏、封面、配置和测试
 packages/platform/          语言偏好和最近游玩记录，不依赖游戏引擎
 scripts/                    游戏发现、构建和脚手架
 test/                       平台测试
@@ -58,7 +67,7 @@ test/                       平台测试
 
 ## 存档与部署
 
-- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。每个游戏独立保存进度，例如 `submarine-hunter.v2`。
+- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。两款游戏分别使用 `submarine-hunter.v2` 和 `twisty-cube.v1` 保存进度。
 - 存档位于浏览器的 `localStorage`。协议、域名、端口相同即可沿用原有进度；切换端口或从 `127.0.0.1` 换成 `localhost` 会使用不同的存储。
 - 将生产构建的整个 `dist/` 发布到静态站点。支持挂在子路径下，服务器需为目录 URL 提供 `index.html`，不要把游戏路径统一重写到大厅。
 - 大厅只读取游戏元数据和静态封面。游戏页面与资源位于 `dist/games/<id>/`，进入对应页面后才加载该游戏的代码。
