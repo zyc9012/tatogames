@@ -1,0 +1,116 @@
+export type Language = 'zh' | 'en'
+
+const en = {
+  title: 'Submarine Hunter',
+  high: 'High score',
+  start: 'Start game',
+  continue: 'Continue',
+  select: 'Level select',
+  help: 'How to play',
+  mute: 'Mute sound',
+  unmute: 'Enable sound',
+  fullscreen: 'Full screen',
+  exit: 'Exit full screen',
+  back: 'Back',
+  move: 'Move',
+  drop: 'Drop bomb',
+  pause: 'Pause',
+  paused: 'Paused',
+  resume: 'Resume',
+  retry: 'Retry',
+  menu: 'Main menu',
+  next: 'Next level',
+  locked: 'Locked',
+  score: 'Score',
+  sunk: 'Sunk',
+  ammo: 'Bombs',
+  combo: 'Best combo',
+  accuracy: 'Accuracy',
+  lost: 'Ship sunk',
+
+  defeat: 'A mine hit your hull. Dodge it or intercept it with a bomb.',
+  win: 'Level clear',
+  victory: 'All seas clear!',
+  stars: ['Sink the fleet', '60% accuracy', 'Mine-assisted kill'],
+
+  names: ['Calm Bay', 'Deep Blue', 'Cross Currents', 'Silent Trench', 'Black Tide', 'Abyssal King'],
+
+  tips: [
+    'Aim ahead of the submarine. Bombs fall straight down.',
+    'The deeper the target, the further ahead you need to aim.',
+    'Hit a rising mine to set off a chain reaction.',
+    'Armored submarines take two hits.',
+    'Raiders dash just after launching a mine.',
+    'Watch both ends of the flagship as its armor breaks.',
+  ],
+
+  instructions: [
+    ['Lead your shot', 'Steer with ← → or A D. Press Space once per bomb. Each of your three slots refills on impact or at the seabed.'],
+    ['One hit sinks you', 'A flashing warning means a mine is about to launch. Move clear before it reaches the surface.'],
+    ['Turn mines against them', 'Bomb a rising mine to trigger a bigger blast. Each interception earns 50 points and each mine-assisted kill adds 300.'],
+    ['Chase three stars', 'Sink the fleet, hit at least 60% of your shots, and score a mine-assisted kill. Kills within 4 seconds build a combo up to ×5.'],
+  ],
+  touch: 'Use the arrows to steer and the bomb button to fire.',
+  unavailable: 'Progress cannot be saved in this browser.',
+  screenError: 'Full screen is unavailable.',
+}
+
+export type Text = typeof en
+
+export const words: Record<Language, Text> = {
+  en,
+  zh: {
+    title: '逆潮猎潜',
+    high: '最高分',
+    start: '开始游戏',
+    continue: '继续游戏',
+    select: '关卡选择',
+    help: '玩法说明',
+    mute: '关闭声音',
+    unmute: '开启声音',
+    fullscreen: '全屏',
+    exit: '退出全屏',
+    back: '返回',
+    move: '移动',
+    drop: '投弹',
+    pause: '暂停',
+    paused: '游戏暂停',
+    resume: '继续战斗',
+    retry: '重新挑战',
+    menu: '主菜单',
+    next: '下一关',
+    locked: '未解锁',
+    score: '得分',
+    sunk: '击沉',
+    ammo: '炸弹',
+    combo: '最高连击',
+    accuracy: '命中率',
+    lost: '军舰沉没',
+
+    defeat: '水雷击中了船体。下次试试提前躲避，或用炸弹拦截。',
+    win: '关卡完成',
+    victory: '全海域通关！',
+    stars: ['击沉全部潜艇', '命中率达到 60%', '借雷击沉潜艇'],
+
+    names: ['平静海湾', '深蓝海域', '交叉航道', '静默海沟', '黑潮风暴', '深海霸主'],
+
+    tips: [
+      '炸弹垂直下沉，瞄准潜艇前方投弹。',
+      '潜艇越深，投弹需要的提前量越大。',
+      '击中上浮的水雷，可以引发连锁爆炸。',
+      '装甲潜艇需要命中两次才能击沉。',
+      '突击潜艇发射水雷后会突然加速。',
+      '旗舰耐久下降后，艇首和艇尾会同时发雷。',
+    ],
+
+    instructions: [
+      ['预判投弹', '按 ← → 或 A D 移动，每按一次空格投下一枚炸弹。最多同时投放三枚，爆炸或沉底后自动补充。'],
+      ['一击沉没', '闪烁的感叹号表示潜艇即将发雷。在水雷浮到海面前避开，船体一旦被击中就会沉没。'],
+      ['借雷反击', '用炸弹拦截水雷，触发大范围连锁爆炸。每拦截一枚加 50 分，每借雷击沉一艘潜艇额外加 300 分。'],
+      ['挑战三星', '击沉所有潜艇、命中率达到 60%、借雷击沉潜艇，各得一星。4 秒内连续击沉可获得最高 5 倍连击。'],
+    ],
+    touch: '使用方向按钮移动，点按炸弹按钮投弹。',
+    unavailable: '当前浏览器无法保存进度。',
+    screenError: '当前无法开启全屏。',
+  },
+}

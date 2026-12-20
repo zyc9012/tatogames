@@ -1,0 +1,369 @@
+import { Math as PMath, Scene, type GameObjects, type Physics } from 'phaser'
+
+import { Ocean } from './art/ocean.ts'
+import { makeSprites } from './art/sprites.ts'
+import {
+  boats, chainMines, CHARGE_RADIUS, HEIGHT, inBlast, type Kind, MAGAZINE,
+  MINE_RADIUS, missions, type Point, Score, SURFACE, WIDTH,
+} from './rules.ts'
+import { play } from './sound.ts'
+
+type Sprite = Physics.Arcade.Image
+
+const fieldHeight = () => PMath.Clamp(Math.round(WIDTH * window.innerHeight / window.innerWidth), 352, 1320)
+
+interface Enemy {
+  image: Sprite
+  lane: number
+  kind: Kind
+  hp: number
+  speed: number
+  fireAt: number
+  warned: boolean
+  dashUntil: number
+}
+
+export class Battle extends Scene {
+  level = 0
+  score = new Score()
+  direction = 0
+  dropRequested = false
+  ending = false
+
+  private ocean!: Ocean
+  private marks!: GameObjects.Graphics
+  private ship!: Sprite
+
+  private fleet: Enemy[] = []
+  private charges: Sprite[] = []
+  private mines: Sprite[] = []
+  private deployed = 0
+  private elapsed = 0
+
+  private depthScale = 1
+  private unit = 1
+
+  private updateHud: () => void
+  private showResult: (won: boolean) => void
+
+  constructor(updateHud: () => void, showResult: (won: boolean) => void) {
+    super('battle')
+    this.updateHud = updateHud
+    this.showResult = showResult
+  }
+
+  get ammo() {
+    return MAGAZINE - this.charges.length
+  }
+
+  get mission() {
+    return missions[this.level]!
+  }
+
+  create({ level }: { level: number }) {
+    this.level = level
+    this.ending = false
+    this.score = new Score()
+    this.fleet = []
+    this.charges = []
+    this.mines = []
+    this.deployed = this.elapsed = 0
+    makeSprites(this)
+
+    this.setField(fieldHeight())
+
+    this.ship = this.physics.add.image(WIDTH / 2, this.ocean.surface + 1, 'ship')
+      .setScale(0.76 * this.unit).setOrigin(0.5, 0.96).setBodySize(112, 12).setOffset(8, 35)
+      .setCollideWorldBounds(true).setDragX(1450).setMaxVelocity(222, 0)
+
+    this.marks = this.add.graphics().setDepth(2)
+    this.mission.lanes.forEach((_, lane) => this.spawn(lane))
+    this.updateHud()
+  }
+
+  private setField(height: number) {
+    this.scale.resize(WIDTH, height)
+    this.physics.world.setBounds(0, 0, WIDTH, height)
+    this.depthScale = height / HEIGHT
+    this.unit = PMath.Clamp(height / 720, 1, 1.45)
+    this.ocean = new Ocean(this, Math.round(SURFACE * this.depthScale), false)
+  }
+
+  resize() {
+    const height = fieldHeight()
+    if (this.ending || height === this.ocean.height) return
+
+    // Scale depth and vertical velocity together so time to impact survives rotation.
+    const ratio = height / this.ocean.height
+    const oldUnit = this.unit
+
+    this.ocean.destroy()
+    this.setField(height)
+    this.ship.setY(this.ocean.surface + 1).setScale(0.76 * this.unit)
+
+    for (const image of [...this.fleet.map(e => e.image), ...this.charges, ...this.mines]) {
+      image.setY(image.y * ratio).setScale(image.scale * this.unit / oldUnit)
+      image.setVelocityY(image.body!.velocity.y * ratio)
+    }
+  }
+
+  private reload() {
+    const [min, max] = this.mission.interval
+    return PMath.Between(min * 1000, max * 1000)
+  }
+
+  private spawn(lane: number) {
+    const index = this.deployed
+    const kind = this.mission.fleet[index]
+    if (this.ending || !kind) return
+
+    this.deployed++
+
+    const spec = boats[kind]
+    const dir = index % 2 === 0 ? 1 : -1
+    const first = this.level === 0 && index === 0
+    const x = first ? 318 : WIDTH / 2 - dir * PMath.Between(135, 300)
+    const y = (this.mission.lanes[lane]! + (this.level === 0 ? 37 * index : 0)) * this.depthScale
+
+    const speed = spec.speed + (index % 3) * 5 + this.level * 2
+
+    const image = this.physics.add.image(x, y, kind).setOrigin(0.5, 25 / 38)
+      .setScale(spec.scale * this.unit).setBodySize(90, 20).setOffset(5, 15)
+      .setVelocityX(dir * speed).setBounceX(1).setCollideWorldBounds(true).setFlipX(dir < 0)
+
+    this.fleet.push({
+      image, lane, kind, speed, hp: spec.hp,
+      fireAt: this.elapsed + (first ? this.reload() : PMath.Between(1800, this.reload())),
+      warned: false, dashUntil: 0,
+    })
+  }
+
+  private patrol(enemy: Enemy) {
+    const { image, kind, hp } = enemy
+    const dir = Math.sign(image.body!.velocity.x)
+    const furious = kind === 'boss' && hp <= 2
+    const speed = enemy.speed * (this.elapsed < enemy.dashUntil ? 2.2 : furious ? 1.65 : 1)
+
+    image.setVelocityX(dir * speed).setFlipX(dir < 0)
+    this.ocean.trail(image.x - dir * image.displayWidth * 0.49, image.y, -30 * dir, -6)
+    if (boats[kind].hp > 1) this.health(enemy)
+
+    if (enemy.fireAt - this.elapsed <= 800) {
+      if (!enemy.warned) {
+        enemy.warned = true
+        play('ping')
+      }
+
+      this.warning(image.x, image.y - image.displayHeight * 0.72)
+      this.ocean.trail(image.x, image.y - 5, 0, -36)
+    }
+
+    if (this.elapsed < enemy.fireAt) return
+
+    const offsets = kind === 'boss' && hp <= 4 ? [-46, 46] : [0]
+
+    if (this.mines.length + offsets.length <= this.mission.mineLimit) {
+      for (const dx of offsets) {
+        const mine = this.physics.add.image(image.x + dx * this.unit, image.y - 14 * image.scale, 'mine')
+          .setScale(0.82 * this.unit).setCircle(9, 3, 3).setVelocityY((-62 - 5 * this.level) * this.depthScale)
+        this.mines.push(mine)
+      }
+    }
+
+    if (kind === 'raider') enemy.dashUntil = this.elapsed + 1200
+    enemy.fireAt = this.elapsed + this.reload() * (furious ? 0.63 : 1)
+    enemy.warned = false
+  }
+
+  private health({ image, kind, hp }: Enemy) {
+    const total = boats[kind].hp
+    const x = Math.round(image.x - total * 4)
+    const y = Math.round(image.y + image.displayHeight * 0.39)
+
+    this.marks.fillStyle(0x04112c).fillRect(x - 2, y, total * 8 + 3, 7)
+    this.marks.fillStyle(hp <= total / 2 ? 0xff5b40 : 0xffca3d)
+    for (let i = 0; i < hp; i++) this.marks.fillRect(x + i * 8, y + 2, 7, 3)
+  }
+
+  private warning(x: number, y: number) {
+    const bright = Math.floor(this.elapsed / 140) % 2
+    this.marks.fillStyle(0x7f1634).fillCircle(x, y - 5, 8)
+    this.marks.fillStyle(bright ? 0xff3928 : 0xed6c29).fillCircle(x, y - 5, 7)
+    this.marks.fillStyle(0xffffc6).fillRect(x - 1, y - 10, 3, 6).fillRect(x - 1, y - 3, 3, 2)
+  }
+
+  private guide() {
+    const target = this.fleet[0]
+    if (!target) return
+
+    const x = Math.round(this.ship.x)
+    const y = target.image.y
+
+    this.marks.fillStyle(0xfff5be, 0.7)
+    for (let dot = this.ocean.surface + 8; dot < y - 9; dot += 8) this.marks.fillRect(x, dot, 1, 4)
+    this.marks.lineStyle(1, 0xffe399, 0.9).strokeCircle(x, y, 7)
+    this.marks.fillRect(x - 10, y, 21, 1).fillRect(x, y - 10, 1, 21)
+  }
+
+  private chargesStep() {
+    if (this.dropRequested && this.ammo) {
+      const charge = this.physics.add.image(this.ship.x, this.ocean.surface + 8 * this.unit, 'charge')
+        .setScale(this.unit).setBodySize(10, 18).setVelocityY(142 * this.depthScale)
+      this.charges.push(charge)
+      this.score.shots++
+      play('drop')
+      this.updateHud()
+    }
+
+    this.dropRequested = false
+
+    for (const charge of this.charges) {
+      this.ocean.trail(charge.x, charge.y - 8, 0, -28)
+
+      const hit = this.mines.some(m => this.physics.overlap(charge, m))
+        || this.fleet.some(e => this.physics.overlap(charge, e.image))
+      if (hit) this.detonate(charge)
+
+      if (hit || charge.y > this.ocean.height - 6) {
+        charge.destroy()
+        this.charges = this.charges.filter(c => c !== charge)
+        this.updateHud()
+      }
+
+      if (this.score.sunk === this.mission.fleet.length) {
+        this.finish(true)
+        return
+      }
+    }
+  }
+
+  private detonate(charge: Sprite) {
+    const chain = chainMines(charge, this.mines, this.unit)
+    const kills = []
+
+    for (const enemy of this.fleet) {
+      const hull = enemy.image.body!
+      const byMine = chain.some(mine => inBlast(mine, MINE_RADIUS * this.unit, hull))
+      if (!byMine && !inBlast(charge, CHARGE_RADIUS * this.unit, hull)) continue
+
+      // Armor absorbs one hit per charge, including its entire chain reaction.
+      if (--enemy.hp === 0) {
+        kills.push({ kind: enemy.kind, byMine })
+        this.explode(enemy.image, enemy.kind === 'boss' ? 100 : 38)
+        enemy.image.destroy()
+        this.time.delayedCall(900, () => this.spawn(enemy.lane))
+      } else {
+        this.tweens.add({ targets: enemy.image, alpha: 0.35, yoyo: true, duration: 90, repeat: 1 })
+      }
+    }
+
+    this.fleet = this.fleet.filter(e => e.hp > 0)
+
+    for (const mine of chain) {
+      this.explode(mine, MINE_RADIUS * this.unit)
+      mine.destroy()
+    }
+
+    this.mines = this.mines.filter(m => m.active)
+    this.explode(charge, CHARGE_RADIUS * this.unit)
+    play('boom')
+    this.cameras.main.shake(130, chain.length ? 0.006 : 0.003)
+
+    const before = this.score.points
+    this.score.hit(this.elapsed, chain.length, kills)
+
+    const bonus = this.score.points - before
+
+    if (bonus > 0) {
+      const text = this.add.text(charge.x, charge.y - 20, `+${bonus}`, {
+        fontFamily: 'monospace', fontSize: '15px', fontStyle: 'bold', color: '#ffec82',
+        stroke: '#061333', strokeThickness: 3,
+      }).setOrigin(0.5).setDepth(5)
+
+      this.tweens.add({ targets: text, y: text.y - 36, alpha: 0, duration: 1020, onComplete: () => text.destroy() })
+    }
+  }
+
+  private explode({ x, y }: Point, radius: number) {
+    const ring = this.add.circle(x, y, radius).setStrokeStyle(2, 0x9ffaff).setScale(0.15).setDepth(3)
+    this.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 460, onComplete: () => ring.destroy() })
+
+    const colors = [0xff4529, 0xff942e, 0xffdf54, 0xfff5d0]
+
+    for (let i = 0; i < 24; i++) {
+      const angle = Math.random() * 2 * Math.PI
+      const distance = radius * (0.3 + Math.random() * 0.7)
+      const size = PMath.Between(6, 16)
+      const spark = this.add.rectangle(x, y, size, size, colors[i % 4]).setDepth(4)
+
+      this.tweens.add({
+        targets: spark, x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance - 8,
+        duration: PMath.Between(300, 700), scale: 0, angle: 90, ease: 'Quad.easeOut',
+        onComplete: () => spark.destroy(),
+      })
+    }
+  }
+
+  private finish(won: boolean) {
+    this.ending = true
+    this.physics.pause()
+    this.marks.clear()
+
+    if (!won) {
+      this.explode(this.ship, 74)
+      this.ship.setVisible(false)
+      this.cameras.main.shake(360, 0.012)
+      play('boom')
+    }
+
+    this.time.delayedCall(900, () => {
+      play(won ? 'clear' : 'fail')
+      this.showResult(won)
+    })
+  }
+
+  update(_time: number, delta: number) {
+    if (this.ending) return
+
+    this.elapsed += delta
+
+    const combo = this.score.combo
+    this.score.tick(this.elapsed)
+    if (this.score.combo !== combo) this.updateHud()
+
+    this.ocean.draw(this.elapsed)
+    this.marks.clear()
+
+    this.ship.setAccelerationX(this.direction * 1260)
+    if (this.direction) this.ship.setFlipX(this.direction < 0)
+
+    this.ocean.wake(this.ship.x, this.ship.scale, this.ship.flipX ? -1 : 1)
+    if (this.level === 0) this.guide()
+    for (const enemy of this.fleet) this.patrol(enemy)
+
+    for (const mine of this.mines) {
+      this.ocean.trail(mine.x, mine.y + 10, 0, 24)
+
+      if (this.physics.overlap(mine, this.ship)) {
+        mine.destroy()
+        this.finish(false)
+        return
+      }
+
+      if (mine.y <= this.ocean.surface) {
+        mine.destroy()
+      } else if (mine.y < this.ocean.surface + 46 * this.depthScale) {
+        if (!mine.getData('alerted')) {
+          play('alarm')
+          mine.setData('alerted', true)
+        }
+
+        this.warning(mine.x, this.ocean.surface - 4)
+      }
+    }
+
+    this.mines = this.mines.filter(m => m.active)
+
+    this.chargesStep()
+  }
+}
