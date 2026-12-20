@@ -494,6 +494,13 @@ h2 {
   .tip { width: 90%; }
 }
 
+@media (min-width: 721px) and (max-width: 1000px) and (max-aspect-ratio: 6/5) {
+  .hud { padding-inline: .72rem; }
+  .hud .tools { gap: .4rem; }
+  .mission, .stat { padding-inline: .55rem; }
+  .mission { gap: .6rem; font-size: 1rem; }
+}
+
 @media (max-aspect-ratio: 3/4) {
   h1 { top: calc(29% - min(31vw, 18.5dvh)); width: min(92vw, 55dvh); }
   nav.actions { top: 67%; }

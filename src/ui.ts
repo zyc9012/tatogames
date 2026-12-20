@@ -74,7 +74,7 @@ function levels(t: Text, page: number) {
 }
 
 function help(t: Text) {
-  const icons: Icon[] = ['target', 'danger', 'mine', 'star']
+  const icons: Icon[] = ['levels', 'target', 'danger', 'mine', 'star']
 
   return `<h2>${t.help}</h2>
     <div class="instructions">${t.instructions.map(([title, detail], i) =>

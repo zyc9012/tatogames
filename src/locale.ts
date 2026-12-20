@@ -41,6 +41,8 @@ const en = {
     shard: 'A shard hit you. The forked trail shows where the two shards will surface.',
     hover: 'The green mine rushed your position. Leave the diamond as soon as it stops.',
     cross: 'A diagonal mine hit you. Watch where the dotted trails reach the surface.',
+    lightning: 'Lightning struck your ship. Clear the yellow column before its timer runs out.',
+    eruption: 'A vent erupted under your ship. Move your entire hull outside the orange column.',
   },
   win: 'Level clear',
   victory: 'All seas clear!',
@@ -81,7 +83,7 @@ const en = {
     'Intercept the blue mine before it splits, or dodge the two shards.',
     'Look for wakes in the dark. The deepest boats climb and dive.',
     'Automatic sonar reveals the fleet. Time shots to the pulse.',
-    'Cloaked boats surface on sonar and flash before firing.',
+    'Cloaked boats appear on sonar and flash before firing.',
     'Decoys have no wake and vanish during a sonar pulse.',
     'Watch the bubbles for a new attacker after each kill.',
     'The green mine stops, then rushes to the marked point. Move when it stops.',
@@ -100,6 +102,7 @@ const en = {
   ],
 
   instructions: [
+    ['Chart your course', 'Clear six missions in each sea. Defeat the flagship and its escorts to unlock the next sea.'],
     ['Lead your shot', 'Steer with ← → or A D. Press Space once per bomb. Each of your three slots refills on impact or at the seabed.'],
     ['One hit sinks you', 'A flashing warning means a mine is about to launch. Move clear before it reaches the surface.'],
     ['Turn mines against them', 'Bomb a rising mine to trigger a bigger blast. Each interception earns 50 points and each mine-assisted kill adds 300.'],
@@ -155,6 +158,8 @@ export const words: Record<Language, Text> = {
       shard: '碎雷击中了军舰。观察分叉虚线，提前避开两处出水点。',
       hover: '绿色水雷突进命中。趁它悬停时，立即驶离金色菱形。',
       cross: '斜雷击中了军舰。看准虚线和海面的交点再闪避。',
+      lightning: '军舰遭到雷击。在倒计时结束前驶离黄色光柱。',
+      eruption: '军舰被火山喷发击中。橙色光柱出现后，让整个船体驶出危险区。',
     },
     win: '关卡完成',
     victory: '全海域通关！',
@@ -214,6 +219,7 @@ export const words: Record<Language, Text> = {
     ],
 
     instructions: [
+      ['海域航线', '每个海域有六关。击沉关底首领和所有护卫艇，解锁下一海域。'],
       ['预判投弹', '按 ← → 或 A D 移动，每按一次空格投下一枚炸弹。最多同时投放三枚，爆炸或沉底后自动补充。'],
       ['一击沉没', '闪烁的感叹号表示潜艇即将发雷。在水雷浮到海面前避开，船体一旦被击中就会沉没。'],
       ['借雷反击', '用炸弹拦截水雷，触发大范围连锁爆炸。每拦截一枚加 50 分，每借雷击沉一艘潜艇额外加 300 分。'],

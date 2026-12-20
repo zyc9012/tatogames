@@ -2,8 +2,9 @@ import { Math as PMath, Scene, type GameObjects, type Physics } from 'phaser'
 
 import { Ocean } from './art/ocean.ts'
 import { makeSprites, shotColors } from './art/sprites.ts'
+import { Conditions } from './conditions.ts'
 import {
-  boats, chainMines, CHARGE_RADIUS, HEIGHT, hullStrength, inBlast, type Kind, type Launch, MAGAZINE,
+  boats, chainMines, CHARGE_RADIUS, type Hazard, HEIGHT, hullStrength, inBlast, type Kind, type Launch, MAGAZINE,
   MINE_RADIUS, mineSlots, missions, pace, type Point, salvo, Score, seaIndex, seas, seekerCourse,
   type Shot, SURFACE, WIDTH,
 } from './rules.ts'
@@ -18,6 +19,7 @@ const fieldHeight = () => PMath.Clamp(Math.round(WIDTH * window.innerHeight / wi
 
 interface Enemy {
   image: Sprite
+  decoy: GameObjects.Image | null
   lane: number
   kind: Kind
   hp: number
@@ -34,9 +36,10 @@ export class Battle extends Scene {
   direction = 0
   dropRequested = false
   ending = false
-  loss: Shot = 'mine'
+  loss: Shot | Hazard = 'mine'
 
   private ocean!: Ocean
+  private conditions!: Conditions
   private marks!: GameObjects.Graphics
   private ship!: Sprite
 
@@ -90,6 +93,7 @@ export class Battle extends Scene {
       .setScale(0.76 * this.unit).setOrigin(0.5, 0.96).setBodySize(112, 12).setOffset(8, 35)
       .setCollideWorldBounds(true).setDragX(1450).setMaxVelocity(222, 0)
 
+    this.conditions = new Conditions(this.mission, this.ship)
     this.marks = this.add.graphics().setDepth(2)
     this.mission.lanes.forEach((_, lane) => this.spawn(lane))
     this.updateHud()
@@ -154,8 +158,12 @@ export class Battle extends Scene {
       .setScale(spec.scale * this.unit).setBodySize(90, 20).setOffset(5, 15)
       .setVelocityX(dir * speed).setBounceX(1).setCollideWorldBounds(true).setFlipX(dir < 0)
 
+    const decoy = this.mission.sonar === 'decoy' && kind !== 'boss'
+      ? this.add.image(WIDTH - x, y, texture).setOrigin(0.5, 25 / 38).setAlpha(0.42).setVisible(false)
+      : null
+
     this.fleet.push({
-      image, lane, kind, speed, hp: hullStrength(this.mission, kind),
+      image, decoy, lane, kind, speed, hp: hullStrength(this.mission, kind),
       fireAt: this.elapsed + delay,
       warning: null, round: 0, dashUntil: 0,
     })
@@ -163,7 +171,7 @@ export class Battle extends Scene {
 
   private patrol(enemy: Enemy) {
     const { image, kind, hp, lane } = enemy
-    const { tactic } = this.mission
+    const { tactic, sonar } = this.mission
     const dir = Math.sign(image.body!.velocity.x)
     const furious = kind === 'boss' && hp <= 2
     let speed = enemy.speed * (this.elapsed < enemy.dashUntil ? 2.2 : furious ? 1.65 : 1)
@@ -175,8 +183,17 @@ export class Battle extends Scene {
     }
 
     image.setVelocityX(dir * speed).setFlipX(dir < 0)
+
+    const hidden = sonar && kind !== 'boss' && !this.conditions.scanning && enemy.fireAt - this.elapsed > 800
+
+    if (sonar && kind !== 'boss') {
+      image.setAlpha(hidden ? (sonar === 'cloak' ? 0.05 : 0.42) : 1)
+      enemy.decoy?.setVisible(Boolean(hidden)).setScale(image.scale).setFlipX(!image.flipX)
+        .setPosition(WIDTH - image.x, image.y)
+    }
+
     this.ocean.trail(image.x - dir * image.displayWidth * 0.49, image.y, -30 * dir, -6)
-    if (hullStrength(this.mission, kind) > 1) this.health(enemy)
+    if (!hidden && hullStrength(this.mission, kind) > 1) this.health(enemy)
 
     if (enemy.fireAt - this.elapsed <= 800) {
       if (!enemy.warning) {
@@ -382,13 +399,14 @@ export class Battle extends Scene {
     this.dropRequested = false
 
     for (const charge of this.charges) {
+      if (this.mission.current) charge.setVelocityX(this.conditions.current)
       this.ocean.trail(charge.x, charge.y - 8, 0, -28)
 
       const hit = this.mines.some(m => this.physics.overlap(charge, m))
         || this.fleet.some(e => this.physics.overlap(charge, e.image))
       if (hit) this.detonate(charge)
 
-      if (hit || charge.y > this.ocean.height - 6) {
+      if (hit || charge.y > this.ocean.height - 6 || charge.x < -7 || charge.x > WIDTH + 7) {
         charge.destroy()
         this.charges = this.charges.filter(c => c !== charge)
         this.updateHud()
@@ -414,6 +432,7 @@ export class Battle extends Scene {
       if (--enemy.hp === 0) {
         kills.push({ kind: enemy.kind, byMine })
         this.explode(enemy.image, enemy.kind === 'boss' ? 100 : 38)
+        enemy.decoy?.destroy()
         enemy.image.destroy()
         this.time.delayedCall(this.mission.tactic === 'ambush' ? 350 : 900, () => this.spawn(enemy.lane))
       } else {
@@ -497,6 +516,14 @@ export class Battle extends Scene {
 
     this.ocean.draw(this.elapsed)
     this.marks.clear()
+
+    const hazard = this.conditions.update(this.elapsed, this.ocean)
+
+    if (hazard) {
+      this.loss = hazard
+      this.finish(false)
+      return
+    }
 
     this.ship.setAccelerationX(this.direction * 1260)
     if (this.direction) this.ship.setFlipX(this.direction < 0)
