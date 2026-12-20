@@ -3,8 +3,8 @@ import { Math as PMath, Scene, type GameObjects, type Physics } from 'phaser'
 import { Ocean } from './art/ocean.ts'
 import { makeSprites } from './art/sprites.ts'
 import {
-  boats, chainMines, CHARGE_RADIUS, HEIGHT, inBlast, type Kind, MAGAZINE,
-  MINE_RADIUS, missions, type Point, salvo, Score, seekerCourse, SURFACE, WIDTH,
+  boats, chainMines, CHARGE_RADIUS, HEIGHT, hullStrength, inBlast, type Kind, MAGAZINE,
+  MINE_RADIUS, missions, pace, type Point, salvo, Score, seaIndex, seas, seekerCourse, SURFACE, WIDTH,
 } from './rules.ts'
 import { play } from './sound.ts'
 
@@ -61,6 +61,10 @@ export class Battle extends Scene {
     return missions[this.level]!
   }
 
+  get sea() {
+    return seas[seaIndex(this.level)]!
+  }
+
   create({ level }: { level: number }) {
     this.level = level
     this.ending = false
@@ -88,7 +92,7 @@ export class Battle extends Scene {
     this.physics.world.setBounds(0, 0, WIDTH, height)
     this.depthScale = height / HEIGHT
     this.unit = PMath.Clamp(height / 720, 1, 1.45)
-    this.ocean = new Ocean(this, Math.round(SURFACE * this.depthScale), false)
+    this.ocean = new Ocean(this, Math.round(SURFACE * this.depthScale), false, this.sea)
   }
 
   resize() {
@@ -122,33 +126,47 @@ export class Battle extends Scene {
     this.deployed++
 
     const spec = boats[kind]
+
+    const tactic = this.mission.tactic
     const dir = index % 2 === 0 ? 1 : -1
     const first = this.level === 0 && index === 0
-    const x = first ? 318 : WIDTH / 2 - dir * PMath.Between(135, 300)
+    const distance = tactic === 'pincer' ? 235 : PMath.Between(135, 300)
+    const x = first ? 318 : WIDTH / 2 - dir * distance
     const y = (this.mission.lanes[lane]! + (this.level === 0 ? 37 * index : 0)) * this.depthScale
 
-    const speed = spec.speed + (index % 3) * 5 + this.level * 2
+    const speed = spec.speed + (index % 3) * 5 + pace(this.level) * 2
+
+    let delay = first ? this.reload() : PMath.Between(1800, this.reload())
+    if (tactic === 'pincer') delay = 2400 + Math.floor(lane / 2) * 900
+    if (tactic === 'ambush') delay = PMath.Between(1250, 2200)
 
     const image = this.physics.add.image(x, y, kind).setOrigin(0.5, 25 / 38)
       .setScale(spec.scale * this.unit).setBodySize(90, 20).setOffset(5, 15)
       .setVelocityX(dir * speed).setBounceX(1).setCollideWorldBounds(true).setFlipX(dir < 0)
 
     this.fleet.push({
-      image, lane, kind, speed, hp: spec.hp,
-      fireAt: this.elapsed + (first ? this.reload() : PMath.Between(1800, this.reload())),
+      image, lane, kind, speed, hp: hullStrength(this.mission, kind),
+      fireAt: this.elapsed + delay,
       warned: false, dashUntil: 0,
     })
   }
 
   private patrol(enemy: Enemy) {
-    const { image, kind, hp } = enemy
+    const { image, kind, hp, lane } = enemy
+    const { tactic } = this.mission
     const dir = Math.sign(image.body!.velocity.x)
     const furious = kind === 'boss' && hp <= 2
-    const speed = enemy.speed * (this.elapsed < enemy.dashUntil ? 2.2 : furious ? 1.65 : 1)
+    let speed = enemy.speed * (this.elapsed < enemy.dashUntil ? 2.2 : furious ? 1.65 : 1)
+    if (tactic === 'surge') speed *= 1 + Math.sin(this.elapsed / 620 + lane * 2) * 0.45
+
+    if (tactic === 'dive') {
+      const depth = this.mission.lanes[lane]! + 13 * Math.sin(this.elapsed / 900 + lane * 2)
+      image.setVelocityY((depth * this.depthScale - image.y) * 6)
+    }
 
     image.setVelocityX(dir * speed).setFlipX(dir < 0)
     this.ocean.trail(image.x - dir * image.displayWidth * 0.49, image.y, -30 * dir, -6)
-    if (boats[kind].hp > 1) this.health(enemy)
+    if (hullStrength(this.mission, kind) > 1) this.health(enemy)
 
     if (enemy.fireAt - this.elapsed <= 800) {
       if (!enemy.warned) {
@@ -168,19 +186,20 @@ export class Battle extends Scene {
     if (this.mines.length + shots.length <= this.mission.mineLimit) {
       for (const { shot, offset } of shots) {
         const mine = this.physics.add.image(image.x + dir * offset * this.unit, image.y - 14 * image.scale, shot)
-          .setScale(0.82 * this.unit).setCircle(9, 3, 3).setVelocityY((-62 - 5 * this.level) * this.depthScale)
+          .setScale(0.82 * this.unit).setCircle(9, 3, 3).setVelocityY((-62 - 5 * pace(this.level)) * this.depthScale)
         if (shot === 'seeker') mine.setDepth(1)
         this.mines.push(mine)
       }
     }
 
     if (kind === 'raider') enemy.dashUntil = this.elapsed + 1200
+    if (tactic === 'reverse') image.setVelocityX(-dir * speed)
     enemy.fireAt = this.elapsed + this.reload() * (furious ? 0.63 : 1)
     enemy.warned = false
   }
 
   private health({ image, kind, hp }: Enemy) {
-    const total = boats[kind].hp
+    const total = hullStrength(this.mission, kind)
     const x = Math.round(image.x - total * 4)
     const y = Math.round(image.y + image.displayHeight * 0.39)
 
@@ -313,7 +332,7 @@ export class Battle extends Scene {
         kills.push({ kind: enemy.kind, byMine })
         this.explode(enemy.image, enemy.kind === 'boss' ? 100 : 38)
         enemy.image.destroy()
-        this.time.delayedCall(900, () => this.spawn(enemy.lane))
+        this.time.delayedCall(this.mission.tactic === 'ambush' ? 350 : 900, () => this.spawn(enemy.lane))
       } else {
         this.tweens.add({ targets: enemy.image, alpha: 0.35, yoyo: true, duration: 90, repeat: 1 })
       }

@@ -1,6 +1,8 @@
 import { Math as PMath, type GameObjects, type Scene } from 'phaser'
 
-import { type Pixels, texture } from './pixels.ts'
+import type { Sea } from '../rules.ts'
+import { Pixels, texture } from './pixels.ts'
+import { regionalFloor, regionalSky, waterColors } from './regions.ts'
 
 type Random = (lo: number, hi: number) => number
 
@@ -221,27 +223,46 @@ function reef(p: Pixels, r: Random, w: number, h: number, surface: number, menu:
   }
 }
 
-function landscape(p: Pixels, w: number, h: number, surface: number, menu: boolean) {
+function random(): Random {
   const rng = new PMath.RandomDataGenerator(['tideline'])
-  const r: Random = (a, b) => rng.between(Math.ceil(a), Math.floor(b))
+  return (a, b) => rng.between(Math.ceil(a), Math.floor(b))
+}
+
+function shoreline(p: Pixels, r: Random, w: number, surface: number, menu: boolean, sea: Sea) {
   const horizon = surface - (menu ? 16 : 10)
 
-  sky(p, r, w, horizon, menu || horizon > 165)
-  p.box('#1c8dc3', 0, horizon, w, surface - horizon)
-  p.box('#67e3e4', 0, horizon + 2, w, 2)
+  if (sea === 'bay') sky(p, r, w, horizon, menu || horizon > 165)
+  else regionalSky(p, r, w, horizon, sea)
+
+  const [highlight, mid, shadow] = sea === 'bay' ? ['#76eceb', '#1c8dc3', '#266caa'] as const : waterColors[sea]
+  p.box(mid, 0, horizon, w, surface - horizon)
+  p.box(highlight, 0, horizon + 2, w, 2)
 
   for (let i = 0; i < w * 0.85; i++) {
     const x = r(0, w)
     const bright = Math.abs(x - w * 0.765) < r(10, 43)
-    p.box(bright ? '#fffac1' : r(0, 1) ? '#76eceb' : '#266caa', x, r(horizon, surface), r(1, 19))
+    p.box(bright ? '#fffac1' : r(0, 1) ? highlight : shadow, x, r(horizon, surface), r(1, 19))
   }
+}
+
+export function drawRoute(canvas: HTMLCanvasElement, sea: Sea) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Could not draw sea preview')
+  shoreline(new Pixels(ctx), random(), canvas.width, canvas.height, false, sea)
+}
+
+function landscape(p: Pixels, w: number, h: number, surface: number, menu: boolean, sea: Sea) {
+  const r = random()
+  shoreline(p, r, w, surface, menu, sea)
 
   const water = p.ctx.createLinearGradient(0, surface, 0, h)
-  water.addColorStop(0, '#12dbdf')
-  water.addColorStop(0.11, '#02aace')
-  water.addColorStop(0.34, '#0478b6')
-  water.addColorStop(0.67, '#064687')
-  water.addColorStop(1, '#071b4e')
+  const colors = waterColors[sea]
+
+  water.addColorStop(0, colors[0])
+  water.addColorStop(0.11, colors[1])
+  water.addColorStop(0.34, colors[2])
+  water.addColorStop(0.67, colors[3])
+  water.addColorStop(1, colors[4])
   p.ctx.fillStyle = water
   p.ctx.fillRect(0, surface, w, h - surface)
 
@@ -272,6 +293,7 @@ function landscape(p: Pixels, w: number, h: number, surface: number, menu: boole
   }
 
   reef(p, r, w, h, surface, menu || h > 650)
+  regionalFloor(p, r, w, h, sea)
 }
 
 export class Ocean {
@@ -281,17 +303,21 @@ export class Ocean {
   width: number
   height: number
   surface: number
+
+  private sea: Sea
+
   time = 0
 
-  constructor(scene: Scene, surface: number, menu: boolean) {
+  constructor(scene: Scene, surface: number, menu: boolean, sea: Sea = 'bay') {
     const { width, height } = scene.scale
 
     this.width = width
     this.height = height
 
     this.surface = surface
+    this.sea = sea
     if (scene.textures.exists('ocean')) scene.textures.remove('ocean')
-    texture(scene, 'ocean', width, height, p => landscape(p, width, height, surface, menu))
+    texture(scene, 'ocean', width, height, p => landscape(p, width, height, surface, menu, sea))
     this.backdrop = scene.add.image(0, 0, 'ocean').setOrigin(0).setDepth(-2)
     this.g = scene.add.graphics().setDepth(-1)
   }
@@ -303,9 +329,22 @@ export class Ocean {
 
   draw(ms: number) {
     const t = this.time = ms / 1000
-    const { g, width: w, height: h, surface } = this
+    const { g, width: w, height: h, surface, sea } = this
 
     g.clear()
+
+    if (sea === 'storm' || sea === 'ice' || sea === 'lava') {
+      const rain = sea === 'storm'
+      const ash = sea === 'lava'
+
+      g.fillStyle(ash ? 0xffb42b : 0xf1ffff, rain ? 0.4 : 0.85)
+
+      for (let i = 0; i < (rain ? 110 : 65); i++) {
+        const x = Math.round((i * 137 + t * (rain ? 72 : 11)) % w)
+        const y = (i * 97 + t * (rain ? 220 : 12 + i % 25)) % surface
+        g.fillRect(x, Math.round(ash ? surface - y : y), rain ? 1 : 2, rain ? 7 : 2)
+      }
+    }
 
     for (let i = 0; i < 65; i++) {
       const x = Math.round((i * 137 + t * 15) % w)
@@ -314,9 +353,11 @@ export class Ocean {
     }
 
     for (let x = 0; x < w; x += 4) {
-      const y = surface + Math.round(1.3 * Math.sin(x * 0.1 + t * 3) + Math.sin(x * 0.27 - t * 2))
+      const swell = sea === 'storm' ? Math.sin(x * 0.04 - t * 4) * 3 : 0
+      const y = surface + Math.round(swell + 1.3 * Math.sin(x * 0.1 + t * 3) + Math.sin(x * 0.27 - t * 2))
+
       g.fillStyle(0x0367a8).fillRect(x, y, 4, 4)
-      g.fillStyle(0xaeffff).fillRect(x, y - 1, 4, 2)
+      g.fillStyle(sea === 'lava' || sea === 'port' ? 0xffc78a : 0xaeffff).fillRect(x, y - 1, 4, 2)
       if (y <= surface) g.fillStyle(0xffffff).fillRect(x, y - 2, 4, 2)
     }
 

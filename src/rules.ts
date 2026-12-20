@@ -4,6 +4,9 @@ export const SURFACE = 112
 export const MAGAZINE = 3
 export const CHARGE_RADIUS = 30
 export const MINE_RADIUS = 80
+export const LEVELS_PER_SEA = 6
+export const seas = ['bay', 'port', 'ice', 'trench', 'storm', 'lava'] as const
+export type Sea = typeof seas[number]
 
 export const boats = {
   patrol: { hp: 1, speed: 45, scale: 0.86, points: 100 },
@@ -21,8 +24,15 @@ interface Mission {
   lanes: number[]
   interval: [number, number]
   mineLimit: number
+  tactic?: 'reverse' | 'surge' | 'dive' | 'pincer' | 'ambush' | 'elite'
+  bossHp?: number
   bossShot?: Shot
 }
+
+const shallows = [183, 245, 307, 369]
+const channel = [195, 271, 348]
+const deep = [230, 304, 371]
+const arena = [185, 274, 355]
 
 export const missions: Mission[] = [
   {
@@ -52,17 +62,187 @@ export const missions: Mission[] = [
 
   {
     fleet: ['raider', 'boss', 'scout', 'armor', 'raider'],
-    lanes: [185, 274, 355], interval: [3, 5], mineLimit: 7,
+    lanes: arena, interval: [3, 5], mineLimit: 7,
     bossShot: 'seeker',
   },
+
+  // Sunset Harbor
+  {
+    fleet: ['patrol', 'scout', 'patrol', 'scout', 'armor', 'patrol', 'scout'],
+    lanes: channel, interval: [4, 7], mineLimit: 5, tactic: 'reverse',
+  },
+
+  {
+    fleet: ['patrol', 'raider', 'patrol', 'armor', 'patrol', 'scout', 'raider', 'armor'],
+    lanes: [208, 290, 362], interval: [4, 6], mineLimit: 5, tactic: 'surge',
+  },
+
+  {
+    fleet: ['scout', 'patrol', 'scout', 'raider', 'scout', 'armor', 'scout', 'patrol', 'raider'],
+    lanes: shallows, interval: [3.5, 6], mineLimit: 6,
+  },
+
+  {
+    fleet: ['raider', 'raider', 'armor', 'armor', 'scout', 'scout', 'raider', 'raider', 'armor', 'armor'],
+    lanes: [190, 252, 311, 369], interval: [3.5, 6], mineLimit: 6, tactic: 'pincer',
+  },
+
+  {
+    fleet: ['armor', 'scout', 'armor', 'raider', 'patrol', 'scout', 'raider', 'armor', 'scout', 'armor', 'raider', 'scout'],
+    lanes: shallows, interval: [3, 5], mineLimit: 7, tactic: 'reverse',
+  },
+
+  {
+    fleet: ['scout', 'boss', 'armor', 'raider', 'scout', 'armor'],
+    lanes: arena, interval: [3, 5], mineLimit: 7, bossHp: 9,
+  },
+
+  // Glacier Fjord
+  {
+    fleet: ['patrol', 'armor', 'scout', 'patrol', 'scout', 'raider', 'armor', 'patrol'],
+    lanes: channel, interval: [4, 7], mineLimit: 5,
+  },
+
+  {
+    fleet: ['scout', 'armor', 'patrol', 'scout', 'raider', 'patrol', 'armor', 'patrol', 'scout'],
+    lanes: [200, 282, 355], interval: [4, 6], mineLimit: 5, tactic: 'reverse',
+  },
+
+  {
+    fleet: ['raider', 'patrol', 'armor', 'scout', 'scout', 'patrol', 'armor', 'raider', 'patrol'],
+    lanes: deep, interval: [3.5, 6], mineLimit: 6, tactic: 'dive',
+  },
+
+  {
+    fleet: ['patrol', 'scout', 'raider', 'raider', 'scout', 'armor', 'raider', 'patrol', 'scout', 'raider'],
+    lanes: shallows, interval: [3.5, 5.5], mineLimit: 6, tactic: 'ambush',
+  },
+
+  {
+    fleet: ['armor', 'armor', 'scout', 'armor', 'raider', 'armor', 'scout', 'armor', 'raider', 'armor', 'armor'],
+    lanes: [192, 252, 312, 374], interval: [3, 5.5], mineLimit: 7,
+  },
+
+  {
+    fleet: ['armor', 'boss', 'patrol', 'raider', 'scout', 'armor'],
+    lanes: arena, interval: [3, 5], mineLimit: 7, bossHp: 10,
+  },
+
+  // Luminous Trench
+  {
+    fleet: ['scout', 'patrol', 'raider', 'armor', 'patrol', 'scout', 'raider', 'scout'],
+    lanes: deep, interval: [4, 6], mineLimit: 5, tactic: 'dive',
+  },
+
+  {
+    fleet: ['patrol', 'raider', 'armor', 'scout', 'armor', 'scout', 'patrol', 'raider', 'scout'],
+    lanes: channel, interval: [4, 6], mineLimit: 5,
+  },
+
+  {
+    fleet: ['patrol', 'armor', 'raider', 'scout', 'raider', 'armor', 'scout', 'patrol', 'armor', 'raider'],
+    lanes: [210, 289, 365], interval: [3.5, 6], mineLimit: 6, tactic: 'surge',
+  },
+
+  {
+    fleet: ['scout', 'armor', 'raider', 'scout', 'patrol', 'armor', 'raider', 'scout', 'raider', 'armor'],
+    lanes: channel, interval: [3.5, 5.5], mineLimit: 6,
+  },
+
+  {
+    fleet: ['raider', 'scout', 'raider', 'armor', 'raider', 'patrol', 'scout', 'armor', 'raider', 'scout', 'armor', 'raider'],
+    lanes: shallows, interval: [3, 5.5], mineLimit: 7, tactic: 'ambush',
+  },
+
+  {
+    fleet: ['raider', 'boss', 'scout', 'armor', 'scout', 'armor', 'raider'],
+    lanes: arena, interval: [3, 4.5], mineLimit: 7, bossHp: 10,
+  },
+
+  // Storm Front
+  {
+    fleet: ['patrol', 'raider', 'scout', 'patrol', 'armor', 'raider', 'armor', 'scout', 'raider'],
+    lanes: channel, interval: [3.5, 6], mineLimit: 6, tactic: 'surge',
+  },
+
+  {
+    fleet: ['scout', 'patrol', 'armor', 'raider', 'patrol', 'scout', 'armor', 'patrol', 'raider', 'scout'],
+    lanes: deep, interval: [3.5, 6], mineLimit: 6,
+  },
+
+  {
+    fleet: ['patrol', 'armor', 'raider', 'scout', 'scout', 'patrol', 'armor', 'scout', 'raider', 'armor'],
+    lanes: channel, interval: [3.5, 5.5], mineLimit: 6,
+  },
+
+  {
+    fleet: ['scout', 'scout', 'raider', 'raider', 'armor', 'armor', 'scout', 'raider', 'patrol', 'armor', 'raider', 'scout'],
+    lanes: shallows, interval: [3, 5], mineLimit: 7, tactic: 'pincer',
+  },
+
+  {
+    fleet: ['raider', 'patrol', 'armor', 'scout', 'raider', 'armor', 'scout', 'patrol', 'armor', 'raider', 'armor', 'scout', 'raider'],
+    lanes: [190, 250, 310, 370], interval: [3, 5], mineLimit: 7, tactic: 'dive',
+  },
+
+  {
+    fleet: ['scout', 'boss', 'raider', 'armor', 'raider', 'scout', 'armor'],
+    lanes: arena, interval: [2.8, 4.5], mineLimit: 8, bossHp: 11,
+  },
+
+  // Magma Abyss
+  {
+    fleet: ['armor', 'scout', 'raider', 'patrol', 'armor', 'patrol', 'raider', 'armor', 'scout', 'raider'],
+    lanes: channel, interval: [3.5, 5.5], mineLimit: 6,
+  },
+
+  {
+    fleet: ['patrol', 'scout', 'raider', 'armor', 'patrol', 'scout', 'patrol', 'raider'],
+    lanes: channel, interval: [3.5, 5.5], mineLimit: 6, tactic: 'elite',
+  },
+
+  {
+    fleet: ['raider', 'raider', 'patrol', 'scout', 'raider', 'scout', 'armor', 'raider', 'patrol', 'scout', 'raider', 'armor'],
+    lanes: shallows, interval: [3, 5], mineLimit: 7, tactic: 'ambush',
+  },
+
+  {
+    fleet: ['scout', 'raider', 'patrol', 'scout', 'raider', 'armor', 'raider', 'scout', 'armor', 'raider', 'scout'],
+    lanes: [190, 263, 325, 379], interval: [2.8, 5], mineLimit: 7, tactic: 'surge',
+  },
+
+  {
+    fleet: ['raider', 'scout', 'armor', 'patrol', 'scout', 'patrol', 'raider', 'armor', 'raider', 'scout', 'armor', 'patrol'],
+    lanes: shallows, interval: [3, 5], mineLimit: 8, tactic: 'elite',
+  },
+
+  {
+    fleet: ['armor', 'boss', 'raider', 'scout', 'raider', 'armor', 'scout', 'raider'],
+    lanes: arena, interval: [2.8, 4.2], mineLimit: 8, bossHp: 14,
+  },
 ]
+
+export function seaIndex(level: number) {
+  return Math.floor(level / LEVELS_PER_SEA)
+}
+
+export function pace(level: number) {
+  // Ease into each new mechanic instead of scaling mine speed linearly for 36 levels.
+  const sea = seaIndex(level)
+  return sea === 0 ? level : 3 + (sea - 1) * 0.6 + (level % LEVELS_PER_SEA) * 0.5
+}
+
+export function hullStrength(mission: Mission, kind: Kind) {
+  if (kind === 'boss') return mission.bossHp ?? boats.boss.hp
+  return boats[kind].hp + (mission.tactic === 'elite' ? 1 : 0)
+}
 
 export function salvo(mission: Mission, kind: Kind, hp: number): { shot: Shot; offset: number }[] {
   if (kind !== 'boss') return [{ shot: 'mine', offset: 0 }]
 
   const shot = mission.bossShot ?? 'mine'
 
-  return hp > boats.boss.hp / 2
+  return hp > hullStrength(mission, kind) / 2
     ? [{ shot, offset: 0 }]
     : [{ shot, offset: 46 }, { shot: 'mine', offset: -46 }]
 }

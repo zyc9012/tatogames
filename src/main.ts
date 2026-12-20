@@ -1,10 +1,11 @@
 import { CANVAS, Game, Scale } from 'phaser'
 
+import { drawRoute } from './art/ocean.ts'
 import { Battle } from './battle.ts'
 import { Harbor } from './harbor.ts'
 import { words } from './locale.ts'
 import { profile, save, storageError } from './profile.ts'
-import { HEIGHT, missions, WIDTH } from './rules.ts'
+import { HEIGHT, missions, seaIndex, seas, WIDTH } from './rules.ts'
 import { enableSound, play } from './sound.ts'
 import { indicators, layout, type View } from './ui.ts'
 import './style.css'
@@ -30,6 +31,7 @@ const game = new Game({
 })
 
 let view: View = 'home'
+let selectedSea = 0
 
 const keys = new Set<string>()
 const pointers = new Map<number, string>()
@@ -62,7 +64,8 @@ function render(next: View) {
   document.title = t.title
   document.body.classList.toggle('combat', ['playing', 'paused', 'lost', 'won'].includes(view))
 
-  ui.innerHTML = layout(next, battle)
+  ui.innerHTML = layout(next, battle, selectedSea)
+  if (view === 'levels') drawRoute(ui.querySelector<HTMLCanvasElement>('.sea-route canvas')!, seas[selectedSea]!)
   notice.textContent = storageError ? t.unavailable : ''
 }
 
@@ -80,12 +83,26 @@ function start(level: number) {
 }
 
 function menu(destination: 'home' | 'levels') {
+  if (destination === 'levels') {
+    const next = profile.stars.indexOf(0)
+    selectedSea = seaIndex(view === 'home' ? (next < 0 ? missions.length - 1 : next) : battle.level)
+  }
+
   if (!game.scene.isActive('harbor')) {
     game.scene.stop('battle')
     game.scene.start('harbor')
   }
 
   render(destination)
+}
+
+function turnPage(direction: number) {
+  const next = selectedSea + direction
+  if (next < 0 || next >= seas.length) return
+
+  selectedSea = next
+  render('levels')
+  play('click')
 }
 
 function pause() {
@@ -147,6 +164,8 @@ ui.addEventListener('click', event => {
     case 'full': void fullscreen(); break
     case 'home': menu('home'); break
     case 'levels': menu('levels'); break
+    case 'previous-sea': return turnPage(-1)
+    case 'next-sea': return turnPage(1)
     case 'help': render('help'); break
     case 'pause': pause(); break
     case 'start': return start(Math.max(0, profile.stars.indexOf(0)))
@@ -162,6 +181,12 @@ window.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey) return
 
   const code = event.code
+
+  if (view === 'levels' && (code === 'ArrowLeft' || code === 'ArrowRight')) {
+    event.preventDefault()
+    if (!event.repeat) turnPage(code === 'ArrowLeft' ? -1 : 1)
+    return
+  }
 
   if (view === 'playing' && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space'].includes(code)) {
     event.preventDefault()

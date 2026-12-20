@@ -1,5 +1,5 @@
 import type { Language } from './locale.ts'
-import { missions } from './rules.ts'
+import { LEVELS_PER_SEA, missions } from './rules.ts'
 
 interface Profile {
   language: Language
@@ -29,7 +29,7 @@ function load(): Profile {
     if (data && (data.language === 'zh' || data.language === 'en') &&
       typeof data.sound === 'boolean' && typeof data.high === 'number' &&
       Number.isSafeInteger(data.high) && data.high >= 0 &&
-      Array.isArray(data.stars) && data.stars.length === missions.length &&
+      Array.isArray(data.stars) && (data.stars.length === LEVELS_PER_SEA || data.stars.length === missions.length) &&
       data.stars.every(n => Number.isInteger(n) && n >= 0 && n <= 3)) {
       return { language: data.language, sound: data.sound, high: data.high, stars: data.stars }
     }
@@ -45,6 +45,11 @@ function load(): Profile {
 }
 
 export const profile = load()
+
+if (profile.stars.length < missions.length) {
+  profile.stars.push(...missions.slice(profile.stars.length).map(() => 0))
+  save()
+}
 
 export function save() {
   try {

@@ -283,6 +283,7 @@ kbd.space { min-width: 4.9rem; font-size: .84rem; }
 #indicators { padding: .5rem 0; }
 .mission, .stat { padding: 0 1.35rem; }
 .mission { gap: .85rem; font-size: 1.18rem; }
+.mission .eyebrow { margin: 0 0 .14rem; }
 
 .mission b {
   background: var(--gold);
@@ -372,6 +373,53 @@ h2 {
 .panel .keys { margin-top: 1.75rem; }
 .eyebrow { margin-bottom: .65rem; }
 .panel.levels { width: min(44rem, 100%); }
+.levels h2 { margin-bottom: 1rem; }
+
+.sea-route {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  min-height: 6rem;
+  padding: .48rem .9rem;
+  border: .15rem solid #061b39;
+  border-radius: .5rem;
+  background: #063662;
+  text-shadow: 0 2px 2px #02152c;
+}
+
+.sea-route canvas, .sea-route::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  image-rendering: pixelated;
+}
+
+.sea-route::after {
+  content: "";
+  background: linear-gradient(90deg, transparent, #07143424 21%, #071434df 44%, #071434df 56%, #07143424 79%, transparent);
+}
+
+.sea-route .tool:disabled { opacity: .42; }
+
+.sea-route span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .36rem;
+  font-size: .82rem;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.sea-route h3 { margin: .12rem 0; font-size: 1.5rem; }
+.sea-rating { color: var(--gold); }
 
 .level-grid {
   display: grid;
@@ -380,6 +428,7 @@ h2 {
 }
 
 .level {
+  position: relative;
   flex-direction: column;
   gap: .52rem;
   background: #124d81;
@@ -390,6 +439,18 @@ h2 {
 }
 
 .level b { font-size: 1.8rem; }
+
+.level small {
+  position: absolute;
+  top: .24rem;
+  right: .38rem;
+  font-size: .65rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.level:has(small):enabled { background: #532e54; border-color: #ff9655; }
+.level:enabled small { color: #ffc279; }
 .level:disabled { background: #0c2749; border-color: #254e78; color: #8dabc6; }
 .level:disabled b { color: #6790b4; }
 .rating { display: flex; gap: .36rem; color: #88c0e3; font-size: 1.2rem; }
@@ -454,6 +515,9 @@ h2 {
   .keys div + div::before { display: none; }
   .keys div { gap: .14rem; }
   .level-grid { grid-template-columns: repeat(2, 1fr); }
+  .level { min-height: 7.25rem; }
+  .sea-route { padding-inline: .45rem; }
+  .sea-route h3 { font-size: 1.2rem; }
   .panel { padding: 1.8rem 1rem; }
   h2 { font-size: 1.6rem; }
   .mission, .stat { padding: 0 .56rem; }
@@ -468,6 +532,9 @@ h2 {
   .panel-wrap { padding: .5rem 1rem 1rem; }
   .panel { padding: 1.2rem; }
   .level { min-height: 6.3rem; }
+  .panel.levels { padding-block: .75rem; }
+  .levels h2, .sea-route { margin-bottom: .7rem; }
+  .level-grid { grid-template-columns: repeat(3, 1fr); }
   .keys { margin-top: 1rem; }
 }
 

@@ -2,7 +2,7 @@ import type { Battle } from './battle.ts'
 import { icon, type Icon } from './icons.ts'
 import { words, type Text } from './locale.ts'
 import { profile } from './profile.ts'
-import { MAGAZINE, missions } from './rules.ts'
+import { LEVELS_PER_SEA, MAGAZINE, missions, seas } from './rules.ts'
 import { wordmark } from './wordmark.ts'
 
 export type View = 'home' | 'levels' | 'help' | 'playing' | 'paused' | 'won' | 'lost'
@@ -14,8 +14,8 @@ function action(command: string, image: Icon, label: string, primary = false) {
     <span>${icon(image)}${label}</span></button>`
 }
 
-function tool(command: string, image: Icon, label: string) {
-  return `<button data-action="${command}" title="${label}" aria-label="${label}" class="tool">${icon(image)}</button>`
+function tool(command: string, image: Icon, label: string, disabled = false) {
+  return `<button data-action="${command}" title="${label}" aria-label="${label}" class="tool" ${disabled ? 'disabled' : ''}>${icon(image)}</button>`
 }
 
 function tools(t: Text, view: View) {
@@ -42,13 +42,30 @@ function keys(t: Text) {
   </div>`
 }
 
-function levels(t: Text) {
+function levels(t: Text, page: number) {
+  const sea = seas[page]!
+  const start = page * LEVELS_PER_SEA
+  const end = start + LEVELS_PER_SEA
+  const stars = profile.stars.slice(start, end).reduce((sum, rating) => sum + rating, 0)
+
   return `<h2>${t.select}</h2>
-    <div class="level-grid">${missions.map((_, i) => {
+    <div class="sea-route" data-sea="${sea}">
+      <canvas width="768" height="116" aria-hidden="true"></canvas>
+      ${tool('previous-sea', 'left', t.previousSea, page === 0)}
+      <div aria-live="polite">
+        <span>${t.sea} ${number(page + 1)} / ${number(seas.length)}</span>
+        <h3>${t.seas[sea]}</h3>
+        <span class="sea-rating">${icon('star')} ${stars}/${LEVELS_PER_SEA * 3}</span>
+      </div>
+      ${tool('next-sea', 'right', t.nextSea, page === seas.length - 1)}
+    </div>
+    <div class="level-grid">${missions.slice(start, end).map((mission, offset) => {
+      const i = start + offset
       const locked = i > 0 && profile.stars[i - 1] === 0
       const count = profile.stars[i]!
 
       return `<button class="level" data-action="level" data-index="${i}" ${locked ? 'disabled' : ''}>
+        ${mission.fleet.includes('boss') ? `<small>${t.flagship}</small>` : ''}
         <b>${number(i + 1)}</b><span>${t.names[i]}</span>
         <span class="rating" aria-label="${locked ? t.locked : `${count}/3`}">
           ${locked ? icon('lock') : [1, 2, 3].map(n => `<i class="${n <= count ? 'earned' : ''}">${icon('star')}</i>`).join('')}
@@ -69,9 +86,11 @@ function help(t: Text) {
 function result(t: Text, battle: Battle, won: boolean) {
   const { score, level } = battle
   const last = level === missions.length - 1
+  const endOfSea = (level + 1) % LEVELS_PER_SEA === 0
+  const winTitle = last ? t.victory : endOfSea ? t.seaClear : t.win
 
-  return `<p class="eyebrow">${number(level + 1)} &nbsp; ${t.names[level]}</p>
-    <h2>${won ? last ? t.victory : t.win : t.lost}</h2>
+  return `<p class="eyebrow">${t.seas[battle.sea]} · ${number(level + 1)} &nbsp; ${t.names[level]}</p>
+    <h2>${won ? winTitle : t.lost}</h2>
     ${won ? `<div class="medals">${score.stars.map((earned, i) =>
       `<div class="${earned ? 'earned' : ''}">${icon('star')}<span>${t.stars[i]}</span></div>`
     ).join('')}</div>` : `<p>${battle.hitBySeeker ? t.seekerDefeat : t.defeat}</p>`}
@@ -82,7 +101,7 @@ function result(t: Text, battle: Battle, won: boolean) {
       <span>${t.combo}<b>×${score.bestCombo}</b></span>
     </div>
     <div class="actions">
-      ${won && !last ? action('next', 'right', t.next, true) : action('retry', 'retry', t.retry, true)}
+      ${won && !last ? action('next', 'right', endOfSea ? t.nextSea : t.next, true) : action('retry', 'retry', t.retry, true)}
       ${action('levels', 'levels', t.select)}
     </div>
     <div class="links">
@@ -95,7 +114,8 @@ export function indicators(battle: Battle) {
   const t = words[profile.language]
   const { level, score } = battle
 
-  return `<div class="mission"><b>${number(level + 1)}</b><strong>${t.names[level]}</strong></div>
+  return `<div class="mission"><b>${number(level + 1)}</b>
+      <strong><small class="eyebrow">${t.seas[battle.sea]}</small>${t.names[level]}</strong></div>
     <div class="stat"><small>${t.sunk}</small><b>${score.sunk}/${battle.mission.fleet.length}</b></div>
     <div class="stat points"><small>${t.score}</small><b>${number(score.points, 6)}</b>
       ${score.combo > 1 ? `<em>×${score.combo}</em>` : ''}</div>
@@ -105,7 +125,7 @@ export function indicators(battle: Battle) {
     </div>`
 }
 
-export function layout(view: View, battle: Battle) {
+export function layout(view: View, battle: Battle, selectedSea: number) {
   const t = words[profile.language]
 
   if (view === 'playing') {
@@ -135,7 +155,7 @@ export function layout(view: View, battle: Battle) {
   let content: string
 
   if (view === 'help' || view === 'levels') {
-    content = `${tool('home', 'close', t.back)}${view === 'help' ? help(t) : levels(t)}`
+    content = `${tool('home', 'close', t.back)}${view === 'help' ? help(t) : levels(t, selectedSea)}`
   } else if (view === 'paused') {
     content = `<h2>${t.paused}</h2><div class="actions">
       ${action('pause', 'play', t.resume, true)}
