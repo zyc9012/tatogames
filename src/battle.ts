@@ -4,7 +4,7 @@ import { Ocean } from './art/ocean.ts'
 import { makeSprites } from './art/sprites.ts'
 import {
   boats, chainMines, CHARGE_RADIUS, HEIGHT, inBlast, type Kind, MAGAZINE,
-  MINE_RADIUS, missions, type Point, Score, SURFACE, WIDTH,
+  MINE_RADIUS, missions, type Point, salvo, Score, seekerCourse, SURFACE, WIDTH,
 } from './rules.ts'
 import { play } from './sound.ts'
 
@@ -29,6 +29,7 @@ export class Battle extends Scene {
   direction = 0
   dropRequested = false
   ending = false
+  hitBySeeker = false
 
   private ocean!: Ocean
   private marks!: GameObjects.Graphics
@@ -63,6 +64,7 @@ export class Battle extends Scene {
   create({ level }: { level: number }) {
     this.level = level
     this.ending = false
+    this.hitBySeeker = false
     this.score = new Score()
     this.fleet = []
     this.charges = []
@@ -154,18 +156,20 @@ export class Battle extends Scene {
         play('ping')
       }
 
-      this.warning(image.x, image.y - image.displayHeight * 0.72)
+      const seeker = kind === 'boss' && this.mission.bossShot === 'seeker'
+      this.warning(image.x, image.y - image.displayHeight * 0.72, seeker)
       this.ocean.trail(image.x, image.y - 5, 0, -36)
     }
 
     if (this.elapsed < enemy.fireAt) return
 
-    const offsets = kind === 'boss' && hp <= 4 ? [-46, 46] : [0]
+    const shots = salvo(this.mission, kind, hp)
 
-    if (this.mines.length + offsets.length <= this.mission.mineLimit) {
-      for (const dx of offsets) {
-        const mine = this.physics.add.image(image.x + dx * this.unit, image.y - 14 * image.scale, 'mine')
+    if (this.mines.length + shots.length <= this.mission.mineLimit) {
+      for (const { shot, offset } of shots) {
+        const mine = this.physics.add.image(image.x + dir * offset * this.unit, image.y - 14 * image.scale, shot)
           .setScale(0.82 * this.unit).setCircle(9, 3, 3).setVelocityY((-62 - 5 * this.level) * this.depthScale)
+        if (shot === 'seeker') mine.setDepth(1)
         this.mines.push(mine)
       }
     }
@@ -185,11 +189,69 @@ export class Battle extends Scene {
     for (let i = 0; i < hp; i++) this.marks.fillRect(x + i * 8, y + 2, 7, 3)
   }
 
-  private warning(x: number, y: number) {
+  private warning(x: number, y: number, seeker = false) {
     const bright = Math.floor(this.elapsed / 140) % 2
-    this.marks.fillStyle(0x7f1634).fillCircle(x, y - 5, 8)
-    this.marks.fillStyle(bright ? 0xff3928 : 0xed6c29).fillCircle(x, y - 5, 7)
+    this.marks.fillStyle(seeker ? 0x401353 : 0x7f1634).fillCircle(x, y - 5, 8)
+
+    const color = seeker ? (bright ? 0xef45ff : 0x8b38ef) : (bright ? 0xff3928 : 0xed6c29)
+    this.marks.fillStyle(color).fillCircle(x, y - 5, 7)
     this.marks.fillStyle(0xffffc6).fillRect(x - 1, y - 10, 3, 6).fillRect(x - 1, y - 3, 3, 2)
+  }
+
+  private seekerSight(mine: Sprite, x: number, locked: boolean) {
+    const y = this.ocean.surface
+    const color = locked ? 0xffcf38 : 0xff8cff
+    const r = Math.round(10 * this.unit)
+    const distance = Math.hypot(x - mine.x, y - mine.y)
+    const trail = this.ocean.g
+
+    for (let d = r * 1.5; d < distance - r; d += r) {
+      const px = Math.round(x + (mine.x - x) * d / distance)
+      const py = Math.round(y + (mine.y - y) * d / distance)
+      trail.fillStyle(0x240f42, 0.7).fillRect(px - 2, py - 2, 4, 4)
+      trail.fillStyle(color).fillRect(px - 1, py - 1, 2, 2)
+    }
+
+    const g = this.marks
+
+    for (const width of [4, 2]) {
+      g.lineStyle(width, width === 4 ? 0x240f42 : color)
+
+      if (locked) {
+        g.beginPath().moveTo(x, y - r).lineTo(x + r, y).lineTo(x, y + r)
+          .lineTo(x - r, y).closePath().strokePath()
+      } else {
+        g.strokeCircle(x, y, r)
+      }
+
+      g.lineBetween(x - 4, y, x + 4, y).lineBetween(x, y - 4, x, y + 4)
+    }
+  }
+
+  private guideMine(mine: Sprite, seeker: boolean) {
+    const depth = mine.y - this.ocean.surface
+    let alert = depth < 46 * this.depthScale
+
+    if (seeker) {
+      const velocity = mine.body!.velocity
+      const course = seekerCourse(mine.x, velocity.x, this.ship.x, depth / -velocity.y)
+
+      mine.setVelocityX(course.vx).setRotation(Math.atan2(course.vx, -velocity.y))
+      this.seekerSight(mine, course.impactX, course.locked)
+      alert = course.locked
+    } else if (alert) {
+      this.warning(mine.x, this.ocean.surface - 4)
+    }
+
+    if (alert && !mine.getData('alerted')) {
+      play('alarm')
+      mine.setData('alerted', true)
+    }
+
+    const dx = -Math.sin(mine.rotation)
+    const dy = Math.cos(mine.rotation)
+
+    this.ocean.trail(mine.x + dx * 10, mine.y + dy * 10, dx * 24, dy * 24)
   }
 
   private guide() {
@@ -342,9 +404,10 @@ export class Battle extends Scene {
     for (const enemy of this.fleet) this.patrol(enemy)
 
     for (const mine of this.mines) {
-      this.ocean.trail(mine.x, mine.y + 10, 0, 24)
+      const seeker = mine.texture.key === 'seeker'
 
       if (this.physics.overlap(mine, this.ship)) {
+        this.hitBySeeker = seeker
         mine.destroy()
         this.finish(false)
         return
@@ -352,13 +415,8 @@ export class Battle extends Scene {
 
       if (mine.y <= this.ocean.surface) {
         mine.destroy()
-      } else if (mine.y < this.ocean.surface + 46 * this.depthScale) {
-        if (!mine.getData('alerted')) {
-          play('alarm')
-          mine.setData('alerted', true)
-        }
-
-        this.warning(mine.x, this.ocean.surface - 4)
+      } else {
+        this.guideMine(mine, seeker)
       }
     }
 

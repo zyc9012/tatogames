@@ -1,7 +1,47 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { chainMines, inBlast, Score } from '../src/rules.ts'
+import { chainMines, inBlast, missions, salvo, Score, seekerCourse } from '../src/rules.ts'
+
+test('only the flagship launches seekers and its damaged salvo still covers both ends', () => {
+  const mission = missions[5]!
+
+  for (const kind of mission.fleet) {
+    if (kind !== 'boss') assert.deepEqual(salvo(mission, kind, 1), [{ shot: 'mine', offset: 0 }])
+  }
+
+  assert.deepEqual(salvo(mission, 'boss', 5), [{ shot: 'seeker', offset: 0 }])
+
+  for (const hp of [4, 2]) {
+    const shots = salvo(mission, 'boss', hp)
+    assert.deepEqual(shots.map(s => s.shot), ['seeker', 'mine'])
+    assert.ok(shots[0]!.offset > 0 && shots[1]!.offset < 0)
+  }
+})
+
+test('a seeker follows a reversal but holds its marked course for the last 0.8 seconds', () => {
+  const first = seekerCourse(380, 0, 460, 1.6)
+
+  assert.ok(first.vx > 0 && !first.locked)
+
+  const turn = seekerCourse(400, first.vx, 328, 1.2)
+  assert.ok(turn.vx < 0 && !turn.locked)
+
+  const lock = seekerCourse(376, turn.vx, 630, 0.8)
+  assert.ok(lock.locked)
+  assert.equal(lock.impactX, 328)
+
+  const late = seekerCourse(346, lock.vx, 610, 0.3)
+  assert.equal(late.impactX, lock.impactX)
+})
+
+test('a distant ship can outrun a seeker in either direction and the sight shows its true range', () => {
+  for (const direction of [-1, 1]) {
+    const course = seekerCourse(380, 0, 380 + 320 * direction, 1)
+    assert.ok(course.vx * direction > 0 && course.vx * direction < 222)
+    assert.equal(course.impactX, 380 + course.vx)
+  }
+})
 
 test('a charge ignites a connected chain once, even if two mines reach the same neighbor', () => {
   const a = { x: 20, y: 0 }

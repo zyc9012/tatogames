@@ -205,6 +205,30 @@ function mine(p: Pixels) {
   p.box('#ffe574', 11, 11, 3, 3)
 }
 
+function seeker(p: Pixels) {
+  const violet = '#a54cff'
+  const pink = '#ff96ff'
+
+  p.box(ink, 10, 0, 4, 21)
+  p.box(ink, 8, 2, 8, 18)
+  p.box(ink, 6, 6, 12, 12)
+
+  for (let i = 0; i < 5; i++) {
+    p.box(ink, 5 - i, 11 + i, 14 + i * 2, 7)
+    p.box(violet, 6 - i, 13 + i, 12 + i * 2, 3)
+  }
+
+  p.box(pink, 10, 3, 4, 5)
+  p.box(white, 11, 2, 2, 5)
+  p.box(violet, 8, 7, 8, 11)
+  p.box('#521477', 13, 8, 3, 10)
+  p.box(white, 9, 8, 2, 8)
+  p.box(ink, 8, 10, 8, 3)
+  p.box(pink, 9, 11, 6)
+  p.box(pink, 10, 19, 4, 3)
+  p.box(white, 11, 19, 2, 5)
+}
+
 export function makeSprites(scene: Scene) {
   if (scene.textures.exists('ship')) return
 
@@ -215,6 +239,7 @@ export function makeSprites(scene: Scene) {
   }
 
   texture(scene, 'mine', 24, 24, mine)
+  texture(scene, 'seeker', 24, 24, seeker)
 
   texture(scene, 'charge', 14, 20, p => {
     p.box(ink, 0, 0, 14, 5)

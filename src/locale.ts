@@ -29,6 +29,7 @@ const en = {
   lost: 'Ship sunk',
 
   defeat: 'A mine hit your hull. Dodge it or intercept it with a bomb.',
+  seekerDefeat: 'A homing missile hit you. Once the gold diamond appears, the missile stops turning. Steer clear of the mark.',
   win: 'Level clear',
   victory: 'All seas clear!',
   stars: ['Sink the fleet', '60% accuracy', 'Mine-assisted kill'],
@@ -41,7 +42,7 @@ const en = {
     'Hit a rising mine to set off a chain reaction.',
     'Armored submarines take two hits.',
     'Raiders dash just after launching a mine.',
-    'Watch both ends of the flagship as its armor breaks.',
+    'Intercept the purple missile with a bomb or dodge when the gold diamond appears.',
   ],
 
   instructions: [
@@ -88,6 +89,7 @@ export const words: Record<Language, Text> = {
     lost: '军舰沉没',
 
     defeat: '水雷击中了船体。下次试试提前躲避，或用炸弹拦截。',
+    seekerDefeat: '追踪弹击中了军舰。金色菱形出现后，追踪弹就不再转向了，立即驶离标记。',
     win: '关卡完成',
     victory: '全海域通关！',
     stars: ['击沉全部潜艇', '命中率达到 60%', '借雷击沉潜艇'],
@@ -100,7 +102,7 @@ export const words: Record<Language, Text> = {
       '击中上浮的水雷，可以引发连锁爆炸。',
       '装甲潜艇需要命中两次才能击沉。',
       '突击潜艇发射水雷后会突然加速。',
-      '旗舰耐久下降后，艇首和艇尾会同时发雷。',
+      '紫色追踪弹可用炸弹拦截。准星变成金色菱形时，立即闪避。',
     ],
 
     instructions: [

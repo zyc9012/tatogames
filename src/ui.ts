@@ -74,7 +74,7 @@ function result(t: Text, battle: Battle, won: boolean) {
     <h2>${won ? last ? t.victory : t.win : t.lost}</h2>
     ${won ? `<div class="medals">${score.stars.map((earned, i) =>
       `<div class="${earned ? 'earned' : ''}">${icon('star')}<span>${t.stars[i]}</span></div>`
-    ).join('')}</div>` : `<p>${t.defeat}</p>`}
+    ).join('')}</div>` : `<p>${battle.hitBySeeker ? t.seekerDefeat : t.defeat}</p>`}
     <div class="summary">
       <span>${t.score}<b>${score.points}</b></span>
       <span>${t.sunk}<b>${score.sunk}/${battle.mission.fleet.length}</b></span>

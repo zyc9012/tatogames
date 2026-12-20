@@ -14,12 +14,14 @@ export const boats = {
 }
 
 export type Kind = keyof typeof boats
+type Shot = 'mine' | 'seeker'
 
 interface Mission {
   fleet: Kind[]
   lanes: number[]
   interval: [number, number]
   mineLimit: number
+  bossShot?: Shot
 }
 
 export const missions: Mission[] = [
@@ -51,8 +53,26 @@ export const missions: Mission[] = [
   {
     fleet: ['raider', 'boss', 'scout', 'armor', 'raider'],
     lanes: [185, 274, 355], interval: [3, 5], mineLimit: 7,
+    bossShot: 'seeker',
   },
 ]
+
+export function salvo(mission: Mission, kind: Kind, hp: number): { shot: Shot; offset: number }[] {
+  if (kind !== 'boss') return [{ shot: 'mine', offset: 0 }]
+
+  const shot = mission.bossShot ?? 'mine'
+
+  return hp > boats.boss.hp / 2
+    ? [{ shot, offset: 0 }]
+    : [{ shot, offset: 46 }, { shot: 'mine', offset: -46 }]
+}
+
+export function seekerCourse(x: number, velocityX: number, shipX: number, secondsLeft: number) {
+  // Hold the final heading so the marked impact point stays put when the ship dodges.
+  const locked = secondsLeft <= 0.8
+  const vx = locked ? velocityX : Math.max(-180, Math.min(180, (shipX - x) / secondsLeft))
+  return { vx, impactX: x + vx * secondsLeft, locked }
+}
 
 export type Point = { x: number; y: number }
 type Hull = Point & { width: number; height: number }
