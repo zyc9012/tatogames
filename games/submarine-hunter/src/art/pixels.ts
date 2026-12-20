@@ -1,10 +1,66 @@
-import type { Scene } from 'phaser'
+import type { GameObjects, Scene, Textures } from 'phaser'
+
+export function fitCanvas(scene: Scene, width: number, height: number) {
+  // Keep the world in game units, but rasterize at screen resolution. On large
+  // displays leave only an integer enlargement to the browser.
+  const density = Math.min(innerWidth / width, innerHeight / height) * devicePixelRatio
+  const zoom = density / Math.max(1, Math.ceil(Math.max(width, height) * density / 1920))
+  scene.scale.resize(Math.round(width * zoom), Math.round(height * zoom))
+  scene.cameras.main.setOrigin(0).setZoom(zoom).setRoundPixels(false)
+}
+
+// Phaser's roundPixels snaps world coordinates before zoom. Snap the displayed
+// top-left instead and restore the unrounded positions before the next physics step.
+export function alignSprite(image: GameObjects.Image) {
+  const camera = image.scene.cameras.main
+  let x: number
+  let y: number
+
+  const snap = () => {
+    x = image.x
+    y = image.y
+
+    const { zoom, matrixCombined } = camera
+    const left = x * zoom + matrixCombined.e - image.displayOriginX
+    const top = y * zoom + matrixCombined.f - image.displayOriginY
+
+    image.setPosition(x + (Math.round(left) - left) / zoom, y + (Math.round(top) - top) / zoom)
+  }
+
+  const restore = () => image.setPosition(x, y)
+
+  camera.on('prerender', snap)
+  camera.on('postrender', restore)
+
+  image.once('destroy', () => {
+    camera.off('prerender', snap)
+    camera.off('postrender', restore)
+  })
+}
+
+function isCanvasTexture(texture: Textures.Texture): texture is Textures.CanvasTexture {
+  return 'getContext' in texture && 'setSize' in texture
+}
 
 export function texture(scene: Scene, name: string, width: number, height: number, paint: (p: Pixels) => void) {
-  const canvas = scene.textures.createCanvas(name, width, height)
+  const current = scene.textures.exists(name) && scene.textures.get(name)
+
+  const canvas = current && isCanvasTexture(current)
+    ? current.setSize(width, height)
+    : scene.textures.createCanvas(name, width, height)
+
   if (!canvas) throw new Error(`Could not create texture: ${name}`)
+
+  canvas.getContext().clearRect(0, 0, width, height)
   paint(new Pixels(canvas.getContext()))
   canvas.refresh()
+}
+
+// Round the pitch once, not the window positions individually.
+export function rowCenters(center: number, count: number, pitch: number, scale: number) {
+  const step = Math.round(pitch * scale)
+  const start = Math.round(center * scale - (count - 1) * step / 2)
+  return Array.from({ length: count }, (_, i) => start + i * step)
 }
 
 // Integer scanlines keep the edges crisp when Phaser scales a sprite.

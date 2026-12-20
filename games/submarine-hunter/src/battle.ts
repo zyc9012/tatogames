@@ -1,7 +1,8 @@
 import { Math as PMath, Scene, type GameObjects, type Physics } from 'phaser'
 
 import { Ocean } from './art/ocean.ts'
-import { makeSprites, shotColors } from './art/sprites.ts'
+import { alignSprite, fitCanvas } from './art/pixels.ts'
+import { makeCharge, makeMines, makeVessels, shotColors } from './art/sprites.ts'
 import { Conditions } from './conditions.ts'
 import {
   boats, chainMines, CHARGE_RADIUS, type Hazard, HEIGHT, hullStrength, inBlast, type Kind, type Launch, MAGAZINE,
@@ -15,6 +16,8 @@ type Mine = Sprite & { shot: Shot; releaseAt: number; targetX: number }
 
 const SPLIT_TIME = 0.95
 const SHARD_SPEED = 102
+const SHIP_SCALE = 0.76
+const MINE_SCALE = 0.82
 const fieldHeight = () => PMath.Clamp(Math.round(WIDTH * window.innerHeight / window.innerWidth), 352, 1320)
 
 interface Enemy {
@@ -86,13 +89,12 @@ export class Battle extends Scene {
     this.charges = []
     this.mines = []
     this.deployed = this.elapsed = 0
-    makeSprites(this)
 
     this.setField(fieldHeight())
-
     this.ship = this.physics.add.image(WIDTH / 2, this.ocean.surface + 1, 'ship')
-      .setScale(0.76 * this.unit).setOrigin(0.5, 0.96).setBodySize(112, 12).setOffset(8, 35)
       .setCollideWorldBounds(true).setDragX(1450).setMaxVelocity(222, 0)
+    this.sizeSprite(this.ship, 'ship')
+    alignSprite(this.ship)
 
     this.conditions = new Conditions(this.mission, this.ship)
     this.marks = this.add.graphics().setDepth(2)
@@ -101,29 +103,72 @@ export class Battle extends Scene {
   }
 
   private setField(height: number) {
-    this.scale.resize(WIDTH, height)
+    fitCanvas(this, WIDTH, height)
     this.physics.world.setBounds(0, 0, WIDTH, height)
 
     // Lane positions and vertical speeds scale with depth. Hulls and blast radii use a capped scale.
     this.depthScale = height / HEIGHT
     this.unit = PMath.Clamp(height / 720, 1, 1.45)
-    this.ocean = new Ocean(this, Math.round(SURFACE * this.depthScale), false, this.sea)
+    this.ocean = new Ocean(this, WIDTH, height, Math.round(SURFACE * this.depthScale), false, this.sea)
+
+    makeVessels(this, SHIP_SCALE * this.unit, kind => boats[kind].scale * this.unit, this.sea)
+    makeCharge(this, this.unit)
+    makeMines(this, MINE_SCALE * this.unit)
+  }
+
+  private sizeSprite(image: Sprite, kind: 'ship' | 'charge' | 'mine' | Kind) {
+    // Art is already at display resolution. Keep the hitboxes in the original world units.
+    const zoom = this.cameras.main.zoom
+    const size = zoom * this.unit
+
+    image.setSizeToFrame().setScale(1 / zoom)
+
+    if (kind === 'charge') {
+      image.setOrigin(0.5).setBodySize(10 * size, 18 * size)
+    } else if (kind === 'mine') {
+      const radius = 9 * MINE_SCALE * size
+      const offset = image.width / 2 - radius
+      image.setOrigin(0.5).setCircle(radius, offset, offset)
+    } else if (kind === 'ship') {
+      const scale = size * SHIP_SCALE
+      image.setOrigin(0.5, 0.96).setBodySize(112 * scale, 12 * scale)
+        .setOffset(image.displayOriginX - 56 * scale, image.displayOriginY + (35 - 48 * 0.96) * scale)
+    } else {
+      // The hull is centered at y = 25 in the 38-pixel design, below the periscope.
+      const scale = size * boats[kind].scale
+      image.setOrigin(0.5, 25 / 38).setBodySize(90 * scale, 20 * scale)
+        .setOffset(image.displayOriginX - 45 * scale, image.displayOriginY - 10 * scale)
+    }
+
+    // Charges can collide in the same frame they spawn, after Arcade's normal pre-update.
+    if (image.body && 'preUpdate' in image.body) image.body.preUpdate(false, 0)
   }
 
   resize() {
     const height = fieldHeight()
-    if (this.ending || height === this.ocean.height) return
+    if (this.ending) return
 
     // Scale depth and vertical velocity together so time to impact survives rotation.
     const ratio = height / this.ocean.height
-    const oldUnit = this.unit
-
     this.ocean.destroy()
     this.setField(height)
-    this.ship.setY(this.ocean.surface + 1).setScale(0.76 * this.unit)
+    this.ship.setY(this.ocean.surface + 1)
+    this.sizeSprite(this.ship, 'ship')
+
+    for (const { image, kind, decoy } of this.fleet) {
+      this.sizeSprite(image, kind)
+      decoy?.setSizeToFrame().updateDisplayOrigin().setScale(image.scale)
+    }
+
+    for (const charge of this.charges) this.sizeSprite(charge, 'charge')
+
+    for (const mine of this.mines) {
+      if (mine.shot === 'mine') this.sizeSprite(mine, 'mine')
+      else mine.setScale(MINE_SCALE * this.unit)
+    }
 
     for (const image of [...this.fleet.map(e => e.image), ...this.charges, ...this.mines]) {
-      image.setY(image.y * ratio).setScale(image.scale * this.unit / oldUnit)
+      image.setY(image.y * ratio)
       image.setVelocityY(image.body!.velocity.y * ratio)
     }
   }
@@ -155,17 +200,17 @@ export class Battle extends Scene {
     if (tactic === 'pincer') delay = 2400 + Math.floor(lane / 2) * 900
     if (tactic === 'ambush') delay = PMath.Between(1250, 2200)
 
-    const texture = kind === 'boss' && this.sea !== 'bay' ? `boss-${this.sea}` : kind
-
-    // The hull is centered at y = 25 in the 38-pixel sprite, below the periscope.
-    const image = this.physics.add.image(x, y, texture).setOrigin(0.5, 25 / 38)
-      .setScale(spec.scale * this.unit).setBodySize(90, 20).setOffset(5, 15)
+    const image = this.physics.add.image(x, y, kind)
       .setVelocityX(dir * speed).setBounceX(1).setCollideWorldBounds(true).setFlipX(dir < 0)
+    this.sizeSprite(image, kind)
+    alignSprite(image)
 
     // Decoys have no physics body, so charges pass through them.
     const decoy = this.mission.sonar === 'decoy' && kind !== 'boss'
-      ? this.add.image(WIDTH - x, y, texture).setOrigin(0.5, 25 / 38).setAlpha(0.42).setVisible(false)
+      ? this.add.image(WIDTH - x, y, kind).setOrigin(0.5, 25 / 38).setAlpha(0.42).setVisible(false)
       : null
+
+    if (decoy) alignSprite(decoy)
 
     this.fleet.push({
       image, decoy, lane, kind, speed, hp: hullStrength(this.mission, kind),
@@ -215,7 +260,7 @@ export class Battle extends Scene {
     const shots = salvo(this.mission, kind, hp, enemy.round)
 
     if (mineSlots(this.mines) + this.pendingSlots + mineSlots(shots) <= this.mission.mineLimit) {
-      for (const launch of shots) this.fire(image, dir, launch)
+      for (const launch of shots) this.fire(enemy, dir, launch)
       enemy.round++
     }
 
@@ -225,12 +270,12 @@ export class Battle extends Scene {
     enemy.warned = false
   }
 
-  private fire(image: Sprite, dir: number, launch: Launch) {
+  private fire({ image, kind }: Enemy, dir: number, launch: Launch) {
     const { shot, offset, vx = 0, delay } = launch
 
     const shoot = () => {
       if (!this.ending && image.active) {
-        this.launch(shot, image.x + dir * offset * this.unit, image.y - 14 * image.scale, dir * vx)
+        this.launch(shot, image.x + dir * offset * this.unit, image.y - 14 * boats[kind].scale * this.unit, dir * vx)
         play('launch')
       }
     }
@@ -249,9 +294,15 @@ export class Battle extends Scene {
 
   private launch(shot: Shot, x: number, y: number, vx: number) {
     const vy = (-62 - 5 * pace(this.level)) * this.depthScale
-    const image = this.physics.add.image(x, y, shot)
-      .setScale(0.82 * this.unit).setCircle(9, 3, 3).setVelocity(vx, vy)
-    if (shot !== 'mine') image.setDepth(1)
+    const image = this.physics.add.image(x, y, shot).setVelocity(vx, vy)
+
+    if (shot === 'mine') {
+      this.sizeSprite(image, 'mine')
+      alignSprite(image)
+    } else {
+      image.setScale(MINE_SCALE * this.unit).setCircle(9, 3, 3).setDepth(1)
+    }
+
     this.mines.push(Object.assign(image, { shot, releaseAt: 0, targetX: x }))
   }
 
@@ -386,7 +437,9 @@ export class Battle extends Scene {
   private chargesStep() {
     if (this.dropRequested && this.ammo) {
       const charge = this.physics.add.image(this.ship.x, this.ocean.surface + 8 * this.unit, 'charge')
-        .setScale(this.unit).setBodySize(10, 18).setVelocityY(142 * this.depthScale)
+        .setDepth(2).setVelocityY(142 * this.depthScale)
+      this.sizeSprite(charge, 'charge')
+      alignSprite(charge)
       this.charges.push(charge)
       this.score.shots++
       play('drop')
@@ -448,7 +501,7 @@ export class Battle extends Scene {
     this.mines = this.mines.filter(m => m.active)
     this.explode(charge, CHARGE_RADIUS * this.unit)
     play('boom')
-    this.cameras.main.shake(130, chain.length ? 0.006 : 0.003)
+    this.shake(130, chain.length ? 0.006 : 0.003)
 
     const before = this.score.points
     this.score.hit(this.elapsed, chain.length, kills)
@@ -485,6 +538,12 @@ export class Battle extends Scene {
     }
   }
 
+  private shake(duration: number, intensity: number) {
+    // Phaser scales the shake by zoom both in the effect and in the camera transform.
+    const camera = this.cameras.main
+    camera.shake(duration, intensity / camera.zoom ** 2)
+  }
+
   private finish(won: boolean) {
     this.ending = true
 
@@ -495,7 +554,7 @@ export class Battle extends Scene {
     if (!won) {
       this.explode(this.ship, 74)
       this.ship.setVisible(false)
-      this.cameras.main.shake(360, 0.012)
+      this.shake(360, 0.012)
       play('boom')
     }
 
@@ -529,7 +588,7 @@ export class Battle extends Scene {
     this.ship.setAccelerationX(this.direction * 1260)
     if (this.direction) this.ship.setFlipX(this.direction < 0)
 
-    this.ocean.wake(this.ship.x, this.ship.scale, this.ship.flipX ? -1 : 1)
+    this.ocean.wake(this.ship.x, SHIP_SCALE * this.unit, this.ship.flipX ? -1 : 1)
     if (this.level === 0) this.guide()
     for (const enemy of this.fleet) this.patrol(enemy)
 

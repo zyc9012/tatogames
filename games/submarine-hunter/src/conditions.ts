@@ -29,7 +29,7 @@ export class Conditions {
       if (!body || !('setBoundsRectangle' in body)) throw new Error('Ice requires a moving hull')
 
       // Only the ship uses these moving bounds. Submarines can still pass under the ice.
-      this.channel.setTo(0, 0, WIDTH, ship.scene.scale.height)
+      this.channel.setTo(0, 0, WIDTH, body.world.bounds.height)
       body.setBoundsRectangle(this.channel)
     }
   }

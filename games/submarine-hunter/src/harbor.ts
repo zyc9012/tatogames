@@ -1,7 +1,8 @@
 import { Scene, type GameObjects } from 'phaser'
 
 import { Ocean } from './art/ocean.ts'
-import { makeSprites } from './art/sprites.ts'
+import { alignSprite, fitCanvas } from './art/pixels.ts'
+import { makeMines, makeVessels } from './art/sprites.ts'
 import { HEIGHT } from './rules.ts'
 
 export class Harbor extends Scene {
@@ -19,19 +20,23 @@ export class Harbor extends Scene {
     const w = Math.max(320, Math.round(HEIGHT * aspect))
     const h = Math.max(HEIGHT, Math.round(320 / aspect))
 
-    this.scale.resize(w, h)
-    makeSprites(this)
-    this.ocean = new Ocean(this, Math.round(h * 0.46), true)
+    fitCanvas(this, w, h)
+    this.ocean = new Ocean(this, w, h, Math.round(h * 0.46), true)
 
     const subSize = Math.min(1.54, w * 0.00215)
-    this.ship = this.add.image(w / 2, 0, 'ship').setOrigin(0.5, 0.96).setScale(Math.min(1.54, w / 229))
+    makeVessels(this, Math.min(1.54, w / 229), kind => kind === 'raider' ? subSize * 0.88 : subSize)
+    makeMines(this, Math.min(w / 406, 1.28))
+
+    const scale = 1 / this.cameras.main.zoom
+    this.ship = this.add.image(w / 2, 0, 'ship').setOrigin(0.5, 0.96).setScale(scale)
 
     this.subs = [
-      this.add.image(0, 0, 'patrol').setScale(subSize),
-      this.add.image(0, 0, 'raider').setScale(subSize * 0.88).setFlipX(true),
+      this.add.image(0, 0, 'patrol').setScale(scale),
+      this.add.image(0, 0, 'raider').setScale(scale).setFlipX(true),
     ]
 
-    this.mines = [0, 1].map(() => this.add.image(0, 0, 'mine').setScale(Math.min(w / 406, 1.28)))
+    this.mines = [0, 1].map(() => this.add.image(0, 0, 'mine').setScale(scale))
+    for (const image of [this.ship, ...this.subs, ...this.mines]) alignSprite(image)
   }
 
   update(ms: number) {
@@ -41,7 +46,7 @@ export class Harbor extends Scene {
 
     this.ocean.draw(ms)
     this.ship.setPosition(w * 0.5 + Math.sin(t * 0.32) * 8, surface + Math.sin(t * 2.3))
-    this.ocean.wake(this.ship.x, this.ship.scale, 1)
+    this.ocean.wake(this.ship.x, this.ship.displayWidth / 128, 1)
 
     this.subs.forEach((sub, i) => {
       const sign = i === 0 ? 1 : -1
@@ -49,7 +54,7 @@ export class Harbor extends Scene {
       const y = h * (i === 0 ? (narrow ? 0.533 : 0.625) : (narrow ? 0.83 : 0.739))
 
       sub.setPosition(x, y + Math.sin(t * 1.1 + i * 3) * 3)
-      this.ocean.trail(sub.x - sub.displayWidth * 0.49 * sign, sub.y + 6 * sub.scale, -sign * 48, -8)
+      this.ocean.trail(sub.x - sub.displayWidth * 0.49 * sign, sub.y + sub.displayWidth * 0.06, -sign * 48, -8)
     })
 
     this.mines.forEach((mine, i) => {

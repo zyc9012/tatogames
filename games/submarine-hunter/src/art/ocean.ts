@@ -309,9 +309,7 @@ export class Ocean {
 
   time = 0
 
-  constructor(scene: Scene, surface: number, menu: boolean, sea: Sea = 'bay') {
-    const { width, height } = scene.scale
-
+  constructor(scene: Scene, width: number, height: number, surface: number, menu: boolean, sea: Sea = 'bay') {
     this.width = width
     this.height = height
 
@@ -319,7 +317,6 @@ export class Ocean {
     this.sea = sea
 
     // Bake the landscape once per size. Waves and trails share the graphics layer above it.
-    if (scene.textures.exists('ocean')) scene.textures.remove('ocean')
     texture(scene, 'ocean', width, height, p => landscape(p, width, height, surface, menu, sea))
     this.backdrop = scene.add.image(0, 0, 'ocean').setOrigin(0).setDepth(-2)
     this.g = scene.add.graphics().setDepth(-1)
