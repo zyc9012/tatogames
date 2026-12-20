@@ -150,7 +150,39 @@ const flagships = {
   lava: ['#592540', '#cb5251', '#ff9b16'],
 } as const
 
-function submarine(p: HullPixels, kind: Kind, sea: Sea) {
+export function drawSubmarineHull(p: Pick<Pixels, 'box'>, scale: number, interior: Pick<Path2D, 'rect'>) {
+  const left = Math.round(11 * scale)
+  const top = Math.round(13 * scale)
+  const width = Math.round(100 * scale) - left
+  const height = Math.round(38 * scale) - top
+
+  // A short level deck joins the two elliptical ends without square shoulders.
+  const rx = width / 2 - Math.round(8 * scale)
+  const ry = height / 2
+  const stroke = Math.max(1, Math.round(2 * scale))
+  const edge = (dy: number) => rx * (1 - Math.sqrt(1 - (dy / ry) ** 2))
+
+  for (let y = 0; y < height; y++) {
+    const dy = Math.abs(y + 0.5 - ry)
+    const x = Math.round(edge(dy))
+
+    p.box(ink, left + x, top + y, width - 2 * x)
+    if (y < stroke || y >= height - stroke) continue
+
+    // Fit a circular brush inside the ellipse. Shrinking both radii thins the sloping edges.
+    let inset = x + stroke
+
+    for (let d = 1; d <= stroke; d++) {
+      const reach = Math.sqrt(stroke ** 2 - d ** 2)
+      inset = Math.max(inset, Math.round(edge(dy + d) + reach))
+    }
+
+    interior.rect(left + inset, top + y, width - 2 * inset, 1)
+  }
+}
+
+function submarine(pixels: Pixels, scale: number, kind: Kind, sea: Sea) {
+  const p = new HullPixels(pixels.ctx, scale)
   const [base, light, stripe] = kind === 'boss' ? flagships[sea] : liveries[kind]
   const heavy = kind === 'boss' || kind === 'armor'
 
@@ -194,31 +226,37 @@ function submarine(p: HullPixels, kind: Kind, sea: Sea) {
     p.line(ink, 72, 12, 83, 8, 2)
   }
 
-  p.oval(ink, 55, 25, 44, 12)
-  p.box(ink, 33, 13, 44, 25)
-  p.oval(base, 55, 25, 42, 10)
-  p.box(base, 33, 15, 45, 21)
+  if (kind === 'boss' && (sea === 'port' || sea === 'ice' || sea === 'lava')) {
+    const count = sea === 'lava' ? 6 : 3
+
+    for (let i = 0; i < count; i++) {
+      const x = i < 3 ? 66 + i * 7 : 9 + i * 7
+      p.line(ink, x, 15, x - 5, 5, 4)
+      p.line(sea === 'ice' ? white : stripe, x + 1, 14, x - 4, 6, 2)
+    }
+  }
+
+  const interior = new Path2D()
+  drawSubmarineHull(pixels, scale, interior)
+  p.ctx.save()
+  p.ctx.clip(interior)
+  p.box(light, 11, 13, 89, 10)
+  p.box(base, 11, 23, 89, 6)
+  p.box('#122e51', 11, 29, 89, 9)
   p.oval(light, 56, 21, 39, 6)
-  p.box(light, 33, 15, 45, 8)
-  p.box(white, 36, 15, 39)
-  p.box(light, 26, 17, 8)
   p.oval('#122e51', 55, 29, 39, 6)
-  p.box('#122e51', 32, 28, 46, 7)
-  p.box('#254968', 40, 33, 36, 2)
+  p.box(white, 40, 16, 32)
+  p.box('#254968', 11, 33, 89, 5)
 
   p.box(stripe, 21, 27, 72, 2)
-
-  p.box(ink, 10, 22, 20, 6)
-  p.box(base, 10, 23, 19, 3)
-  p.box(light, 11, 23, 16)
-  p.box(ink, 33, 17, 2, 15)
+  p.box(ink, 33, 19, 2, 13)
   p.box(stripe, 35, 16, 4, 17)
 
   const ghost = kind === 'boss' && sea === 'trench'
-  if (ghost) p.box(ink, 40, 17, 43, 10)
+  if (ghost) p.box(ink, 40, 18, 43, 9)
 
   p.row(62, ghost ? 3 : 4, ghost ? 14 : 11, () => {
-    if (heavy) p.box(ink, -4, 17, 8, 10)
+    if (heavy) p.box(ink, -4, 18, 8, 9)
     p.box(ink, -4, 20, 8, 4)
     p.box(ink, -3, 19, 6, 6)
     p.box(ink, -2, 18, 4, 8)
@@ -233,31 +271,26 @@ function submarine(p: HullPixels, kind: Kind, sea: Sea) {
     }
   })
 
-  p.box(ink, 86, 21, 11, 4)
-  p.box(stripe, 88, 22, 7, 2)
-  p.box(white, 83, 17, 5)
-  p.box(ink, 86, 29, 7)
+  p.box(ink, 84, 22, 9, 4)
+  p.box(stripe, 86, 23, 5, 2)
+  p.box(white, 83, 19, 4)
+  p.box(ink, 84, 29, 5)
 
-  if (kind === 'raider' || (kind === 'boss' && sea !== 'storm')) {
+  if (kind === 'boss' && sea === 'storm') {
+    p.row(61, 3, 13, () => {
+      p.line(stripe, -6, 30, -1, 33, 2)
+      p.line(stripe, -1, 33, 4, 30, 2)
+    })
+  } else if (kind === 'raider' || kind === 'boss') {
     p.row(61, 4, 9, () => p.line(stripe, -2, 33, 1, 30, 2))
   }
 
-  if (kind === 'boss' && sea !== 'bay' && !ghost) {
-    if (sea === 'storm') {
-      p.row(61, 3, 13, () => {
-        p.line(stripe, -6, 30, -1, 33, 2)
-        p.line(stripe, -1, 33, 4, 30, 2)
-      })
-    } else {
-      const count = sea === 'lava' ? 6 : 3
+  p.ctx.restore()
 
-      for (let i = 0; i < count; i++) {
-        const x = i < 3 ? 66 + i * 7 : 9 + i * 7
-        p.line(ink, x, 15, x - 5, 5, 4)
-        p.line(sea === 'ice' ? white : stripe, x + 1, 14, x - 4, 6, 2)
-      }
-    }
-  }
+  // The stern plane crosses the rim in front of the hull.
+  p.box(ink, 10, 22, 20, 6)
+  p.box(base, 10, 23, 19, 3)
+  p.box(light, 11, 23, 16)
 }
 
 export function drawCharge(p: Pick<Pixels, 'box'>, width: number, height: number) {
@@ -404,7 +437,7 @@ export function makeVessels(scene: Scene, shipScale: number, subScale: (kind: Ki
   for (const kind of Object.keys(boats) as Kind[]) {
     const size = subScale(kind) * zoom
     texture(scene, kind, Math.round(100 * size), Math.round(38 * size),
-      p => submarine(new HullPixels(p.ctx, size), kind, sea))
+      p => submarine(p, size, kind, sea))
   }
 }
 

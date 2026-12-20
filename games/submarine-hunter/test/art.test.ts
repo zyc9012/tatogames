@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { type Pixels, rowCenters, snapSprite } from '../src/art/pixels.ts'
-import { drawCharge, drawMine } from '../src/art/sprites.ts'
+import { drawCharge, drawMine, drawSubmarineHull } from '../src/art/sprites.ts'
 
 function raster(width: number, height: number, paint: (p: Pick<Pixels, 'box'>) => void) {
   const rows = Array.from({ length: height }, () => Array<string>(width).fill(''))
@@ -28,6 +28,36 @@ test('fractional zoom keeps each window row centered on an evenly spaced pixel g
 
       const midpoint = (row[0]! + row[count - 1]!) / 2
       assert.ok(Math.abs(midpoint - center * scale) <= 0.5)
+    }
+  }
+})
+
+test('submarine paint leaves an even rim around both elliptical ends at fractional zoom', () => {
+  for (const scale of [0.508, 0.69, 0.86, 1, 1.43, 1.54, 2.584, 3.04, 3.875]) {
+    const pixels = raster(Math.round(100 * scale), Math.round(38 * scale), p => {
+      drawSubmarineHull(p, scale, { rect: (x, y, w, h) => p.box('paint', x, y, w, h) })
+    })
+
+    const rows = pixels.filter(row => row.some(Boolean))
+    const edge = rows.map(row => row.findIndex(Boolean))
+    const left = Math.min(...edge)
+    const stroke = rows.findIndex(row => row.includes('paint'))
+
+    assert.equal(stroke, Math.round(2 * scale))
+    assert.deepEqual(rows, [...rows].reverse())
+
+    for (const [y, row] of rows.entries()) {
+      const hull = row.slice(left)
+
+      assert.deepEqual(hull, [...hull].reverse())
+
+      const x = row.indexOf('paint')
+      if (x < 0) continue
+
+      // On a slope the nearest point on the rim may be several scanlines away.
+      const distance = Math.min(...edge.map((outer, i) => Math.hypot(x - outer, y - i)))
+
+      assert.ok(Math.abs(distance - stroke) < 1, `scale ${scale}, row ${y}: ${distance}px`)
     }
   }
 })
