@@ -1,6 +1,6 @@
 import type { Scene } from 'phaser'
 
-import type { Kind } from '../rules.ts'
+import { type Kind, type Sea, seas, type Shot } from '../rules.ts'
 import { texture, type Pixels } from './pixels.ts'
 
 const ink = '#071b39'
@@ -104,8 +104,17 @@ const liveries = {
   boss: ['#413956', '#96748e', '#ff4733'],
 } as const
 
-function submarine(p: Pixels, kind: Kind) {
-  const [base, light, stripe] = liveries[kind]
+const flagships = {
+  bay: liveries.boss,
+  port: ['#9d292f', '#ff9866', '#ffcc39'],
+  ice: ['#3284bf', '#e5feff', '#76faff'],
+  trench: ['#322766', '#9e6bde', '#42ffbc'],
+  storm: ['#263c6a', '#7b97bd', '#ffdc35'],
+  lava: ['#592540', '#cb5251', '#ff9b16'],
+} as const
+
+function submarine(p: Pixels, kind: Kind, sea: Sea = 'bay') {
+  const [base, light, stripe] = kind === 'boss' ? flagships[sea] : liveries[kind]
   const heavy = kind === 'boss' || kind === 'armor'
 
   p.box(ink, 4, 24, 17, 4)
@@ -183,6 +192,30 @@ function submarine(p: Pixels, kind: Kind) {
   if (kind === 'raider' || kind === 'boss') {
     for (let x = 45; x < 79; x += 9) p.line(stripe, x, 33, x + 3, 30, 2)
   }
+
+  if (kind === 'boss' && sea !== 'bay') {
+    if (sea === 'trench') {
+      p.box(ink, 40, 18, 43, 10)
+
+      for (let i = 0; i < 3; i++) {
+        p.oval(stripe, 47 + i * 14, 23, 5, 3)
+        p.box(ink, 46 + i * 14, 20, 2, 7)
+      }
+    } else if (sea === 'storm') {
+      for (let x = 41; x < 80; x += 13) {
+        p.line(stripe, x, 19, x + 7, 25, 2)
+        p.line(stripe, x + 6, 25, x + 12, 19, 2)
+      }
+    } else {
+      const count = sea === 'lava' ? 6 : 3
+
+      for (let i = 0; i < count; i++) {
+        const x = i < 3 ? 66 + i * 7 : 9 + i * 7
+        p.line(ink, x, 15, x - 5, 5, 4)
+        p.line(sea === 'ice' ? white : stripe, x + 1, 14, x - 4, 6, 2)
+      }
+    }
+  }
 }
 
 function mine(p: Pixels) {
@@ -229,6 +262,45 @@ function seeker(p: Pixels) {
   p.box(white, 11, 19, 2, 5)
 }
 
+const specials = ['fan', 'split', 'shard', 'hover', 'cross'] as const
+
+export const shotColors: Record<Shot, number> = {
+  mine: 0xff3928, seeker: 0xef45ff, fan: 0xff8a21, split: 0x54efff,
+  shard: 0x54efff, hover: 0x48ff9b, cross: 0xffdf35,
+}
+
+function special(p: Pixels, shot: typeof specials[number]) {
+  const color = `#${shotColors[shot].toString(16)}`
+
+  if (shot === 'hover') {
+    p.oval(ink, 12, 12, 10)
+    p.oval(color, 12, 12, 8)
+    p.oval('#123554', 12, 12, 5)
+    p.box(ink, 0, 9, 24, 6)
+    p.box(color, 1, 11, 22, 2)
+    p.box(white, 10, 5, 4, 4)
+  } else if (shot === 'split' || shot === 'shard') {
+    for (const x of shot === 'split' ? [7, 17] : [12]) {
+      for (let y = 1; y <= 21; y++) {
+        const half = 5 - Math.floor(Math.abs(y - 11) / 2)
+        p.box(ink, x - half - 1, y, half * 2 + 3)
+        if (half > 0) p.box(color, x - half + 1, y, half * 2 - 1)
+      }
+
+      p.box(white, x - 1, 7, 2, 7)
+    }
+  } else {
+    for (const sign of [-1, 1]) {
+      p.line(ink, 9, 2, 9 + sign * 8, 14, 6)
+      p.line(color, 11, 4, 11 + sign * 8, 15, 3)
+    }
+
+    p.box(ink, 9, 6, 7, 17)
+    p.box(shot === 'fan' ? '#ff5735' : color, 11, 9, 3, 12)
+    p.box(white, 11, 4, 3, 7)
+  }
+}
+
 export function makeSprites(scene: Scene) {
   if (scene.textures.exists('ship')) return
 
@@ -238,8 +310,13 @@ export function makeSprites(scene: Scene) {
     texture(scene, kind, 100, 38, p => submarine(p, kind))
   }
 
+  for (const sea of seas) {
+    if (sea !== 'bay') texture(scene, `boss-${sea}`, 100, 38, p => submarine(p, 'boss', sea))
+  }
+
   texture(scene, 'mine', 24, 24, mine)
   texture(scene, 'seeker', 24, 24, seeker)
+  for (const shot of specials) texture(scene, shot, 24, 24, p => special(p, shot))
 
   texture(scene, 'charge', 14, 20, p => {
     p.box(ink, 0, 0, 14, 5)

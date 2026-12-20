@@ -1,7 +1,46 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { chainMines, inBlast, missions, salvo, Score, seekerCourse } from '../src/rules.ts'
+import { chainMines, inBlast, mineSlots, missions, salvo, Score, seekerCourse } from '../src/rules.ts'
+
+test('fan mines diverge, while crossing mines trade sides and alternate with delayed shots', () => {
+  const fan = salvo(missions[11]!, 'boss', 9)
+  const cross = salvo(missions[29]!, 'boss', 11)
+
+  assert.ok(fan.some(s => s.vx! < 0) && fan.some(s => s.vx! > 0))
+
+  for (const { offset, vx = 0 } of fan) assert.ok(offset * vx >= 0)
+  for (const { offset, vx = 0 } of cross) assert.ok(offset * (offset + vx) < 0)
+
+  const burst = salvo(missions[29]!, 'boss', 11, 1)
+
+  assert.ok(!burst[0]!.delay && burst[1]!.delay! > 0 && burst[2]!.delay! > burst[1]!.delay!)
+  assert.deepEqual(salvo(missions[29]!, 'boss', 11, 2), cross)
+})
+
+test('the ice flagship reserves room for every shard, even before the mines split', () => {
+  const ice = missions[17]!
+
+  assert.equal(mineSlots(salvo(ice, 'boss', 6)), 2)
+
+  const pair = salvo(ice, 'boss', 5)
+  assert.equal(mineSlots([...pair, { shot: 'mine', offset: 0 }]), 5)
+  assert.ok(mineSlots(pair) <= ice.mineLimit)
+})
+
+test('the final flagship uses every earlier attack without giving them to its escorts', () => {
+  const last = missions.at(-1)!
+  const earlier = missions.slice(0, -1).filter(m => m.boss)
+  const attacks = earlier.flatMap(m => m.boss!.attacks.map((_, i) => salvo(m, 'boss', 1, i)))
+  const rotation = attacks.map((_, i) => salvo(last, 'boss', 1, i))
+
+  assert.deepEqual(rotation, attacks)
+  assert.deepEqual(salvo(last, 'boss', 1, rotation.length), rotation[0])
+
+  for (const kind of last.fleet) {
+    if (kind !== 'boss') assert.deepEqual(salvo(last, kind, 1, 3), [{ shot: 'mine', offset: 0 }])
+  }
+})
 
 test('only the flagship launches seekers and its damaged salvo still covers both ends', () => {
   const mission = missions[5]!

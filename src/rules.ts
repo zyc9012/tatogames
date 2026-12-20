@@ -17,7 +17,15 @@ export const boats = {
 }
 
 export type Kind = keyof typeof boats
-type Shot = 'mine' | 'seeker'
+export type Shot = 'mine' | 'seeker' | 'fan' | 'split' | 'shard' | 'hover' | 'cross'
+type Attack = Exclude<Shot, 'mine' | 'shard'> | 'barrage'
+
+export interface Launch {
+  shot: Shot
+  offset: number
+  vx?: number
+  delay?: number
+}
 
 interface Mission {
   fleet: Kind[]
@@ -25,8 +33,7 @@ interface Mission {
   interval: [number, number]
   mineLimit: number
   tactic?: 'reverse' | 'surge' | 'dive' | 'pincer' | 'ambush' | 'elite'
-  bossHp?: number
-  bossShot?: Shot
+  boss?: { hp: number; attacks: [Attack, ...Attack[]] }
 }
 
 const shallows = [183, 245, 307, 369]
@@ -63,7 +70,7 @@ export const missions: Mission[] = [
   {
     fleet: ['raider', 'boss', 'scout', 'armor', 'raider'],
     lanes: arena, interval: [3, 5], mineLimit: 7,
-    bossShot: 'seeker',
+    boss: { hp: boats.boss.hp, attacks: ['seeker'] },
   },
 
   // Sunset Harbor
@@ -94,7 +101,8 @@ export const missions: Mission[] = [
 
   {
     fleet: ['scout', 'boss', 'armor', 'raider', 'scout', 'armor'],
-    lanes: arena, interval: [3, 5], mineLimit: 7, bossHp: 9,
+    lanes: arena, interval: [3, 5], mineLimit: 7,
+    boss: { hp: 9, attacks: ['fan'] },
   },
 
   // Glacier Fjord
@@ -125,7 +133,8 @@ export const missions: Mission[] = [
 
   {
     fleet: ['armor', 'boss', 'patrol', 'raider', 'scout', 'armor'],
-    lanes: arena, interval: [3, 5], mineLimit: 7, bossHp: 10,
+    lanes: arena, interval: [3, 5], mineLimit: 7,
+    boss: { hp: 10, attacks: ['split'] },
   },
 
   // Luminous Trench
@@ -156,7 +165,8 @@ export const missions: Mission[] = [
 
   {
     fleet: ['raider', 'boss', 'scout', 'armor', 'scout', 'armor', 'raider'],
-    lanes: arena, interval: [3, 4.5], mineLimit: 7, bossHp: 10,
+    lanes: arena, interval: [3, 4.5], mineLimit: 7,
+    boss: { hp: 10, attacks: ['hover'] },
   },
 
   // Storm Front
@@ -187,7 +197,8 @@ export const missions: Mission[] = [
 
   {
     fleet: ['scout', 'boss', 'raider', 'armor', 'raider', 'scout', 'armor'],
-    lanes: arena, interval: [2.8, 4.5], mineLimit: 8, bossHp: 11,
+    lanes: arena, interval: [2.8, 4.5], mineLimit: 8,
+    boss: { hp: 11, attacks: ['cross', 'barrage'] },
   },
 
   // Magma Abyss
@@ -218,7 +229,8 @@ export const missions: Mission[] = [
 
   {
     fleet: ['armor', 'boss', 'raider', 'scout', 'raider', 'armor', 'scout', 'raider'],
-    lanes: arena, interval: [2.8, 4.2], mineLimit: 8, bossHp: 14,
+    lanes: arena, interval: [2.8, 4.2], mineLimit: 8,
+    boss: { hp: 14, attacks: ['seeker', 'fan', 'split', 'hover', 'cross', 'barrage'] },
   },
 ]
 
@@ -233,18 +245,48 @@ export function pace(level: number) {
 }
 
 export function hullStrength(mission: Mission, kind: Kind) {
-  if (kind === 'boss') return mission.bossHp ?? boats.boss.hp
+  if (kind === 'boss' && mission.boss) return mission.boss.hp
   return boats[kind].hp + (mission.tactic === 'elite' ? 1 : 0)
 }
 
-export function salvo(mission: Mission, kind: Kind, hp: number): { shot: Shot; offset: number }[] {
+export function salvo(mission: Mission, kind: Kind, hp: number, round = 0): Launch[] {
   if (kind !== 'boss') return [{ shot: 'mine', offset: 0 }]
+  if (!mission.boss) throw new Error('Missing flagship loadout')
 
-  const shot = mission.bossShot ?? 'mine'
+  const { attacks } = mission.boss
+  const shot = attacks[round % attacks.length]!
+  const damaged = hp <= mission.boss.hp / 2
 
-  return hp > hullStrength(mission, kind) / 2
-    ? [{ shot, offset: 0 }]
-    : [{ shot, offset: 46 }, { shot: 'mine', offset: -46 }]
+  switch (shot) {
+    case 'seeker':
+    case 'hover':
+      return damaged ? [{ shot, offset: 46 }, { shot: 'mine', offset: -46 }] : [{ shot, offset: 0 }]
+
+    case 'fan': {
+      const spread = damaged ? 100 : 78
+      return [{ shot, offset: -20, vx: -spread }, { shot, offset: 0 }, { shot, offset: 20, vx: spread }]
+    }
+
+    case 'split':
+      return damaged ? [{ shot, offset: -46 }, { shot, offset: 46 }] : [{ shot, offset: 0 }]
+
+    case 'cross': {
+      const speed = damaged ? 145 : 116
+      return [{ shot, offset: -46, vx: speed }, { shot, offset: 46, vx: -speed }]
+    }
+
+    case 'barrage':
+      return [
+        { shot: 'cross', offset: -46, vx: -45 },
+        { shot: 'cross', offset: 0, delay: 360 },
+        { shot: 'cross', offset: 46, vx: 45, delay: 720 },
+      ]
+  }
+}
+
+export function mineSlots(shots: { shot: Shot }[]) {
+  // A splitting mine reserves both child slots before launch.
+  return shots.reduce((sum, { shot }) => sum + (shot === 'split' ? 2 : 1), 0)
 }
 
 export function seekerCourse(x: number, velocityX: number, shipX: number, secondsLeft: number) {

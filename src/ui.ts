@@ -65,7 +65,7 @@ function levels(t: Text, page: number) {
       const count = profile.stars[i]!
 
       return `<button class="level" data-action="level" data-index="${i}" ${locked ? 'disabled' : ''}>
-        ${mission.fleet.includes('boss') ? `<small>${t.flagship}</small>` : ''}
+        ${mission.boss ? `<small>${t.flagship}</small>` : ''}
         <b>${number(i + 1)}</b><span>${t.names[i]}</span>
         <span class="rating" aria-label="${locked ? t.locked : `${count}/3`}">
           ${locked ? icon('lock') : [1, 2, 3].map(n => `<i class="${n <= count ? 'earned' : ''}">${icon('star')}</i>`).join('')}
@@ -93,7 +93,7 @@ function result(t: Text, battle: Battle, won: boolean) {
     <h2>${won ? winTitle : t.lost}</h2>
     ${won ? `<div class="medals">${score.stars.map((earned, i) =>
       `<div class="${earned ? 'earned' : ''}">${icon('star')}<span>${t.stars[i]}</span></div>`
-    ).join('')}</div>` : `<p>${battle.hitBySeeker ? t.seekerDefeat : t.defeat}</p>`}
+    ).join('')}</div>` : `<p>${t.defeat[battle.loss]}</p>`}
     <div class="summary">
       <span>${t.score}<b>${score.points}</b></span>
       <span>${t.sunk}<b>${score.sunk}/${battle.mission.fleet.length}</b></span>
