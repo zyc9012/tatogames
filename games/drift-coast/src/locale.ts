@@ -7,7 +7,7 @@ const en = {
   left: 'Steer left', right: 'Steer right', lap: 'Lap', laps: 'laps', go: 'Go!',
   lapName: (n: number) => `Lap ${n}`,
   touchTip: 'Auto throttle  ·  Hold Drift while steering to charge nitro',
-  ready: 'Shift to boost', tap: 'Tap Nitro', boosting: 'Boost!', slow: 'Off track', hit: 'Barrier!',
+  ready: 'Space to boost', tap: 'Tap Nitro', boosting: 'Boost!', slow: 'Off track', hit: 'Barrier!',
 
   paused: 'Race paused', finish: 'Finish!', record: 'New record!', best: 'Previous best',
   fastest: 'Best lap', resume: 'Resume', retry: 'Race again', menu: 'Main menu',
@@ -16,7 +16,7 @@ const en = {
   driveHelp: 'Use ↑ or W to accelerate, ← → or A D to steer, and ↓ or S to brake. Hold the throttle during the countdown to launch at GO.',
   mobileHelp: 'On touchscreens, acceleration is automatic. Use the arrows to steer and hold Brake to slow down.',
   boosts: 'Drift & boost',
-  driftHelp: 'At speed, hold Space or Drift while turning. Release to straighten up. When the meter fills, press Shift or tap Nitro for a burst of speed.',
+  driftHelp: 'At speed, hold Shift or Drift while turning. Release to straighten up. When the meter fills, press Space or tap Nitro for a burst of speed.',
   pads: 'Aim for the blue arrows for a free boost. The shoulders and barriers slow you down.',
   shortcuts: 'P / Esc to pause  ·  R to restart',
 
@@ -34,7 +34,7 @@ const zh: typeof en = {
   left: '左转', right: '右转', lap: '圈数', laps: '圈', go: '出发！',
   lapName: n => `第 ${n} 圈`,
   touchTip: '自动油门 · 转向时按住漂移集气，充满后点击氮气加速',
-  ready: '按 Shift 加速', tap: '点击氮气', boosting: '加速！', slow: '驶离赛道', hit: '碰到护栏！',
+  ready: '按空格加速', tap: '点击氮气', boosting: '加速！', slow: '驶离赛道', hit: '碰到护栏！',
 
   paused: '比赛暂停', finish: '完成比赛！', record: '刷新纪录！', best: '此前最佳',
   fastest: '历史最快单圈', resume: '继续比赛', retry: '再跑一次', menu: '返回主菜单',
@@ -43,7 +43,7 @@ const zh: typeof en = {
   driveHelp: '↑ 或 W 加速，← → 或 A D 转向，↓ 或 S 刹车。倒计时期间可以提前按住油门，发令时立即起步。',
   mobileHelp: '触屏模式自动加速，按左右箭头转向，按住刹车减速。',
   boosts: '漂移与加速',
-  driftHelp: '提速后，转向时按住空格或「漂移」收紧弯道并集气，出弯时松开。集满后按 Shift 或点击「氮气」加速。',
+  driftHelp: '提速后，转向时按住 Shift 或「漂移」收紧弯道并集气，出弯时松开。集满后按空格或点击「氮气」加速。',
   pads: '驶过蓝色箭头可免费加速。尽量避开路肩和护栏，保持车速。',
   shortcuts: 'P / Esc 暂停 · R 重新开始',
 

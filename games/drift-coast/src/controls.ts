@@ -3,7 +3,7 @@ import type { Input } from './race.ts'
 const bindings: Record<string, string> = {
   ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  Space: 'drift', ShiftLeft: 'nitro', ShiftRight: 'nitro',
+  ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'nitro',
 }
 
 const keys = new Set<string>()
