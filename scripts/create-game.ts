@@ -27,7 +27,6 @@ json('package.json', {
 
   scripts: {
     typecheck: 'tsc --noEmit',
-
     build: 'npm run typecheck && vite build --base ./',
   },
 
@@ -46,33 +45,46 @@ json('game.json', {
   description: { zh: '开发中', en: 'In development' },
   category: 'arcade',
   controls: ['keyboard'],
-  cover: 'cover.webp',
+  icon: 'icon.svg',
   published: false,
 } satisfies Game)
+
+writeFileSync(join(folder, 'icon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#282353"/>
+  <path fill="#ffd45b" d="M11 7v18l14-9z"/>
+</svg>
+`)
 
 writeFileSync(join(folder, 'index.html'), `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+
     <title>TatoGames</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
   </head>
+
   <body>
     <a href="../../">TatoGames</a>
     <h1></h1>
+
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
 `)
 
 writeFileSync(join(folder, 'src/main.ts'), `import { preferredLanguage, rememberGame } from '@tatogames/platform'
+
 import { id, title } from '../game.json'
 
 const language = preferredLanguage()
+
 document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
 document.title = title[language]
 document.querySelector('h1')!.textContent = title[language]
 document.querySelector('a')!.textContent = language === 'zh' ? '返回大厅' : 'Back to games'
+
 rememberGame(id)
 `)
 

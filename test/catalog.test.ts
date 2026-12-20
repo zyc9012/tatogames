@@ -24,21 +24,20 @@ function library(t: TestContext) {
       description: { en: 'Description', zh: '说明' },
       category: 'arcade',
       controls: ['keyboard'],
-      cover: 'cover.webp',
+      icon: 'icon.svg',
       published: true,
       ...fields,
     }
 
     writeFileSync(join(root, 'game.json'), JSON.stringify(game))
-
     writeFileSync(join(root, 'index.html'), '<!doctype html>')
-    if (game.published) writeFileSync(join(root, 'cover.webp'), id)
+    if (game.published) writeFileSync(join(root, 'icon.svg'), `<svg><title>${id}</title></svg>`)
   }
 
   return { site, add, read: () => catalog(dir) }
 }
 
-test('discovers new entries and skips drafts that have no cover', t => {
+test('discovers new entries and skips drafts that have no icon', t => {
   const { add, read } = library(t)
   add('wave')
   add('draft', { published: false })
@@ -50,12 +49,13 @@ test('discovers new entries and skips drafts that have no cover', t => {
   assert.deepEqual(read().map(game => game.id), ['orbit', 'wave'])
 })
 
-test('rejects mismatched game IDs, missing translations and invalid cover paths', t => {
+test('rejects mismatched game IDs, missing translations and invalid SVG icons', t => {
   for (const [fields, message] of [
     [{ id: 'different' }, /Invalid id/],
     [{ title: { en: 'Wave', zh: ' ' } }, /Invalid title/],
-    [{ cover: '../other/cover.png' }, /Invalid cover/],
-    [{ cover: 'missing.webp' }, /Missing game file/],
+    [{ icon: '../other/icon.svg' }, /Invalid icon/],
+    [{ icon: 'art.png' }, /Invalid icon/],
+    [{ icon: 'missing.svg' }, /Missing game file/],
   ] as const) {
     const { add, read } = library(t)
     add('wave', fields)
@@ -126,7 +126,7 @@ test('the production site shares engine URLs only between their consumers', t =>
   assert.notEqual(wave('engine:phaser'), wave('play:wave'))
   assert.equal(wave('engine:three'), undefined)
 
-  assert.equal(readFileSync(join(dist, 'games/orbit/cover.webp'), 'utf8'), 'orbit')
+  assert.equal(readFileSync(join(dist, 'games/orbit/icon.svg'), 'utf8'), '<svg><title>orbit</title></svg>')
   assert.equal(existsSync(join(dist, 'games/draft')), false)
 
   publish('towers', 'three')

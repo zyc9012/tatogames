@@ -41,8 +41,8 @@ npm run dev
 ```text
 index.html                  大厅入口
 portal/                     大厅界面、双语文字和像素背景
-games/submarine-hunter/     独立的 Phaser 4 游戏、封面、配置和测试
-games/twisty-cube/          独立的 Three.js 魔方游戏、封面、配置和测试
+games/submarine-hunter/     独立的 Phaser 4 游戏、图标、配置和测试
+games/twisty-cube/          独立的 Three.js 魔方游戏、图标、配置和测试
 packages/platform/          语言偏好和最近游玩记录，不依赖游戏引擎
 scripts/                    游戏发现、构建和脚手架
 test/                       平台测试
@@ -60,17 +60,17 @@ test/                       平台测试
 
 2. 在 `games/my-game/` 内开发。只在需要的工作区安装引擎，例如 3D 游戏可使用 `npm install three -w @tatogames/my-game`。不需要引擎的游戏可直接使用 DOM 或 Canvas。
 3. 填写 `game.json`，参考[现有游戏配置](./games/submarine-hunter/game.json)。`id` 必须与目录名一致，`title` 和 `description` 均须提供 `zh`、`en`。`category` 可选 `arcade`、`action`、`casual`、`puzzle`、`strategy`；`controls` 按实际支持填写 `keyboard`、`touch`、`mouse`。
-4. 放入 16:9 静态封面，`cover` 只填同目录的文件名，支持 WebP、PNG、JPEG 和 SVG。完善双语操作说明、返回大厅入口和游戏测试。
+4. 替换脚手架生成的 `icon.svg`。大厅和游戏标签页共用一个轻量 SVG 图标，不再单独制作封面。`icon` 只填游戏目录中的 SVG 文件名；若改名，同步修改 `index.html` 中的图标链接。完善双语操作说明、返回大厅入口和游戏测试。
 5. 将 `published` 改为 `true`，执行 `npm test` 和 `npm run build`。大厅会自动发现游戏，不需要修改列表或路由。草稿仅供本地开发，不进入生产构建。
 
 协作、代码注释、存档和提交规范见 [AGENTS.md](./AGENTS.md)。
 
 ## 构建与部署
 
-- [站点脚本](./scripts/site.ts) 将大厅和已发布游戏的 HTML 作为同一次 Vite 多页面构建的入口。大厅只加载平台代码和静态封面，不加载游戏引擎。
-- 游戏入口和封面保留在 `dist/games/<id>/`。`dist/assets/` 存放共享模块、样式等资源。Phaser 和 Three.js 分开打包，使用同一引擎的游戏可复用相同的文件；只有部分游戏使用的扩展按需拆分。依赖仍声明在使用它的工作区。
+- [站点脚本](./scripts/site.ts) 将大厅和已发布游戏的 HTML 作为同一次 Vite 多页面构建的入口。大厅只加载平台代码和游戏图标，不加载游戏引擎。
+- 游戏入口和图标保留在 `dist/games/<id>/`。`dist/assets/` 存放共享模块、样式等资源。Phaser 和 Three.js 分开打包，使用同一引擎的游戏可复用相同的文件；只有部分游戏使用的扩展按需拆分。依赖仍声明在使用它的工作区。
 - 将整个 `dist/` 一起部署，不要单独复制游戏子目录。支持挂在子路径下，服务器需为目录 URL 提供 `index.html`，不要把游戏路径统一重写到大厅。
-- 建议对带内容哈希的资源设置长期缓存（`Cache-Control: public, max-age=31536000, immutable`）。HTML 和固定文件名的封面应允许重新验证，避免发布后继续引用旧版本。
+- 建议对带内容哈希的资源设置长期缓存（`Cache-Control: public, max-age=31536000, immutable`）。HTML 和固定文件名的图标应允许重新验证，避免发布后继续引用旧版本。
 
 ## 存档
 

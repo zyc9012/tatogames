@@ -12,7 +12,7 @@ export interface Game {
   description: Record<Language, string>
   category: typeof categories[number]
   controls: (typeof controls[number])[]
-  cover: string
+  icon: string
   published: boolean
 }
 
@@ -33,8 +33,9 @@ function validate(data: unknown, id: string): asserts data is Game {
   if (!('controls' in data) || !Array.isArray(data.controls) || !data.controls.length ||
     !data.controls.every(control => controls.includes(control))) throw fail('controls')
 
-  if (!('cover' in data) || typeof data.cover !== 'string' ||
-    !/^[\w-]+\.(png|webp|jpe?g|svg)$/.test(data.cover)) throw fail('cover filename')
+  if (!('icon' in data) || typeof data.icon !== 'string' || !/^[\w-]+\.svg$/.test(data.icon)) {
+    throw fail('icon filename')
+  }
 }
 
 export function catalog(directory = 'games'): Game[] {
@@ -57,7 +58,7 @@ export function catalog(directory = 'games'): Game[] {
     validate(game, entry.name)
     if (!game.published) continue
 
-    for (const asset of ['index.html', game.cover]) {
+    for (const asset of ['index.html', game.icon]) {
       const path = join(folder, asset)
       if (!statSync(path, { throwIfNoEntry: false })?.isFile()) throw new Error(`Missing game file: ${path}`)
     }

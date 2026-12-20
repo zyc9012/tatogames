@@ -91,8 +91,8 @@ if (command === 'preview' || command === 'dev') {
     },
   })
 
-  for (const { id, cover } of games) {
-    const path = join('games', id, cover)
+  for (const { id, icon } of games) {
+    const path = join('games', id, icon)
     copyFileSync(path, join('dist', path))
   }
 } else {

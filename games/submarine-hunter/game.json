@@ -5,11 +5,11 @@
     "en": "Submarine Hunter"
   },
   "description": {
-    "zh": "驾驶军舰，预判潜艇航线，投下深水炸弹。穿越六大海域，挑战 36 个关卡。",
-    "en": "Steer your ship, lead your shots and dodge rising mines across 36 levels in six seas."
+    "zh": "投弹猎潜，躲避水雷，挑战六大海域的 36 个关卡。",
+    "en": "Hunt submarines and dodge mines across 36 missions in six seas."
   },
   "category": "arcade",
   "controls": ["keyboard", "touch"],
-  "cover": "ship.svg",
+  "icon": "ship.svg",
   "published": true
 }

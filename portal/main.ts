@@ -53,7 +53,7 @@ function card(game: Game) {
   const link = row.querySelector('a')!
 
   link.href = `./games/${game.id}/`
-  row.querySelector('img')!.src = link.href + game.cover
+  row.querySelector('img')!.src = link.href + game.icon
   row.querySelector('.category')!.textContent = t.genres[game.category]
   row.querySelector('h2')!.textContent = game.title[language]
   row.querySelector('p')!.textContent = game.description[language]

@@ -11,7 +11,8 @@ These rules apply to the entire repository, including new games.
 - Navigate through real links: `./games/<id>/` from the lobby and `../../` from the game's
   main menu. Direct visits, refresh, browser Back and subdirectory deployments must work.
 - Declare each engine in the workspaces that use it. Never import a game's runtime, CSS,
-  audio or engine into the lobby. A static cover is enough.
+  audio or engine into the lobby. Set `icon` in `game.json` to the game's local SVG favicon
+  filename and reuse it in the lobby. Do not add separate covers or embedded bitmaps.
 - Build the lobby and published game HTML entries together in one Vite multi-page build.
   Share hashed chunks only among their consumers. Keep engines separate, not in a single
   vendor bundle, and verify that games do not preload unrelated engines or add-ons.
@@ -22,7 +23,7 @@ These rules apply to the entire repository, including new games.
 
 - Support English (`en`) and Simplified Chinese (`zh`, HTML `zh-CN`) from the first playable
   version. Localize metadata, controls, accessible labels, instructions, errors and results.
-  Update both languages together. Avoid embedded text in covers and sprites.
+  Update both languages together. Avoid embedded text in icons and sprites.
 - Use `@tatogames/platform` for language selection and recent visits. Respect the player's
   choice across pages and use the browser locale when there is no saved preference.
 - Explain the goal and controls in the game. Make restart and return to the lobby obvious;
@@ -32,7 +33,7 @@ These rules apply to the entire repository, including new games.
   inputs in `game.json`. Test portrait, landscape, keyboard focus, text wrapping and
   pointer cancellation. Avoid color-only instructions and support reduced motion for decoration.
 - Keep gameplay independent of display refresh rate. Preserve timing and progress on resize.
-  Use original or appropriately licensed assets and keep covers lightweight.
+  Use original or appropriately licensed assets and keep SVG icons lightweight.
 
 ## Persistence
 
@@ -50,6 +51,10 @@ These rules apply to the entire repository, including new games.
   amount of concise **English** commentary: explain non-obvious decisions, state transitions,
   coordinate systems, timing units and invariants. For example, explain why a splitting mine
   reserves two slots. Do not narrate obvious statements or leave stale comments.
+- Use one blank line between logical sections, including within longer functions. For example,
+  separate input validation, state updates and rendering. Keep tightly related statements
+  together rather than inserting a blank line after every line. Separate distinct CSS rule
+  groups and major HTML sections the same way.
 - Add focused regression tests for changed behavior. Run `npm test` and `npm run build`
   before committing code. For UI or routing changes, verify a production preview, direct
   game URLs, returning to the lobby, both languages and isolation of engine requests.
