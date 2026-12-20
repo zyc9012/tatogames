@@ -22,6 +22,7 @@ const fieldHeight = () => PMath.Clamp(Math.round(WIDTH * window.innerHeight / wi
 
 interface Enemy {
   image: Sprite
+  bar: GameObjects.Graphics | undefined
   decoy: GameObjects.Image | null
   lane: number
   kind: Kind
@@ -155,8 +156,10 @@ export class Battle extends Scene {
     this.ship.setY(this.ocean.surface + 1)
     this.sizeSprite(this.ship, 'ship')
 
-    for (const { image, kind, decoy } of this.fleet) {
+    for (const enemy of this.fleet) {
+      const { image, kind, decoy } = enemy
       this.sizeSprite(image, kind)
+      this.health(enemy)
       decoy?.setSizeToFrame().updateDisplayOrigin().setScale(image.scale)
     }
 
@@ -203,7 +206,10 @@ export class Battle extends Scene {
     const image = this.physics.add.image(x, y, kind)
       .setVelocityX(dir * speed).setBounceX(1).setCollideWorldBounds(true).setFlipX(dir < 0)
     this.sizeSprite(image, kind)
-    alignSprite(image)
+
+    const hp = hullStrength(this.mission, kind)
+    const bar = hp > 1 ? this.add.graphics().setDepth(2) : undefined
+    alignSprite(image, bar)
 
     // Decoys have no physics body, so charges pass through them.
     const decoy = this.mission.sonar === 'decoy' && kind !== 'boss'
@@ -212,11 +218,14 @@ export class Battle extends Scene {
 
     if (decoy) alignSprite(decoy)
 
-    this.fleet.push({
-      image, decoy, lane, kind, speed, hp: hullStrength(this.mission, kind),
+    const enemy = {
+      image, bar, decoy, lane, kind, speed, hp,
       fireAt: this.elapsed + delay,
       warned: false, round: 0, dashUntil: 0,
-    })
+    }
+
+    this.health(enemy)
+    this.fleet.push(enemy)
   }
 
   private patrol(enemy: Enemy) {
@@ -238,12 +247,12 @@ export class Battle extends Scene {
 
     if (sonar && kind !== 'boss') {
       image.setAlpha(hidden ? (sonar === 'cloak' ? 0.05 : 0.42) : 1)
+      enemy.bar?.setVisible(!hidden)
       enemy.decoy?.setVisible(Boolean(hidden)).setScale(image.scale).setFlipX(!image.flipX)
         .setPosition(WIDTH - image.x, image.y)
     }
 
     this.ocean.trail(image.x - dir * image.displayWidth * 0.49, image.y, -30 * dir, -6)
-    if (!hidden && hullStrength(this.mission, kind) > 1) this.health(enemy)
 
     if (this.level < 3 && enemy.fireAt - this.elapsed <= 800) {
       if (!enemy.warned) {
@@ -306,14 +315,25 @@ export class Battle extends Scene {
     this.mines.push(Object.assign(image, { shot, releaseAt: 0, targetX: x }))
   }
 
-  private health({ image, kind, hp }: Enemy) {
-    const total = hullStrength(this.mission, kind)
-    const x = Math.round(image.x - total * 4)
-    const y = Math.round(image.y + image.displayHeight * 0.39)
+  private health({ image, bar, kind, hp }: Enemy) {
+    if (!bar) return
 
-    this.marks.fillStyle(0x04112c).fillRect(x - 2, y, total * 8 + 3, 7)
-    this.marks.fillStyle(hp <= total / 2 ? 0xff5b40 : 0xffca3d)
-    for (let i = 0; i < hp; i++) this.marks.fillRect(x + i * 8, y + 2, 7, 3)
+    const total = hullStrength(this.mission, kind)
+
+    const zoom = this.cameras.main.zoom
+    const gap = Math.max(1, Math.round(zoom))
+    const pad = Math.max(1, Math.round(2 * zoom))
+    const step = Math.round(8 * zoom)
+    const height = Math.round(3 * zoom)
+
+    const width = total * step - gap + 2 * pad
+    const x = Math.round((image.width - width) / 2)
+    const y = Math.round(image.displayOriginY + image.height * 0.39)
+
+    bar.clear().setScale(1 / zoom)
+    bar.fillStyle(0x04112c).fillRect(x, y, width, height + 2 * pad)
+    bar.fillStyle(hp <= total / 2 ? 0xff5b40 : 0xffca3d)
+    for (let i = 0; i < hp; i++) bar.fillRect(x + pad + i * step, y + pad, step - gap, height)
   }
 
   private launchWarning(x: number, y: number) {
@@ -487,6 +507,7 @@ export class Battle extends Scene {
         enemy.image.destroy()
         this.time.delayedCall(this.mission.tactic === 'ambush' ? 350 : 900, () => this.spawn(enemy.lane))
       } else {
+        this.health(enemy)
         this.tweens.add({ targets: enemy.image, alpha: 0.35, yoyo: true, duration: 90, repeat: 1 })
       }
     }
@@ -550,6 +571,7 @@ export class Battle extends Scene {
     // Pause physics only: the explosion and the timer that opens the results still need to run.
     this.physics.pause()
     this.marks.clear()
+    for (const enemy of this.fleet) enemy.bar?.setVisible(false)
 
     if (!won) {
       this.explode(this.ship, 74)

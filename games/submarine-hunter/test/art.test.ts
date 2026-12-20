@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type Pixels, rowCenters } from '../src/art/pixels.ts'
+import { type Pixels, rowCenters, snapSprite } from '../src/art/pixels.ts'
 import { drawCharge, drawMine } from '../src/art/sprites.ts'
 
 function raster(width: number, height: number, paint: (p: Pick<Pixels, 'box'>) => void) {
@@ -28,6 +28,25 @@ test('fractional zoom keeps each window row centered on an evenly spaced pixel g
 
       const midpoint = (row[0]! + row[count - 1]!) / 2
       assert.ok(Math.abs(midpoint - center * scale) <= 0.5)
+    }
+  }
+})
+
+test('a health bar follows the same screen pixels as its hull through a turn and camera shake', () => {
+  const bar = { x: 0, y: 0 }
+
+  for (const zoom of [0.625, 4 / 3, 2.5]) {
+    for (const [x, shift] of [[302.45, 0], [303.22, 0.4], [303.99, -0.6], [303.22, 0]] as const) {
+      const hull = { x, y: 190.3 + shift, displayOriginX: 66.5, displayOriginY: 33.25 }
+      snapSprite(hull, zoom, { e: shift, f: -shift }, bar)
+
+      const left = bar.x * zoom + shift
+      const top = bar.y * zoom - shift
+
+      assert.ok(Math.abs(left - Math.round(left)) < 1e-9)
+      assert.ok(Math.abs(top - Math.round(top)) < 1e-9)
+      assert.ok(Math.abs((hull.x - bar.x) * zoom - hull.displayOriginX) < 1e-9)
+      assert.ok(Math.abs((hull.y - bar.y) * zoom - hull.displayOriginY) < 1e-9)
     }
   }
 })

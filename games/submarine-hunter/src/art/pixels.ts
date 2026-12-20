@@ -1,5 +1,7 @@
 import type { GameObjects, Scene, Textures } from 'phaser'
 
+import type { Point } from '../rules.ts'
+
 export function fitCanvas(scene: Scene, width: number, height: number) {
   // Keep the world in game units, but rasterize at screen resolution. On large
   // displays leave only an integer enlargement to the browser.
@@ -9,9 +11,25 @@ export function fitCanvas(scene: Scene, width: number, height: number) {
   scene.cameras.main.setOrigin(0).setZoom(zoom).setRoundPixels(false)
 }
 
-// Phaser's roundPixels snaps world coordinates before zoom. Snap the displayed
-// top-left instead and restore the unrounded positions before the next physics step.
-export function alignSprite(image: GameObjects.Image) {
+// The sprite and its overlay share one rounded screen corner, even during camera shake.
+export function snapSprite(
+  image: Pick<GameObjects.Image, 'x' | 'y' | 'displayOriginX' | 'displayOriginY'>,
+  zoom: number, translation: { e: number; f: number }, overlay?: Point,
+) {
+  const left = Math.round(image.x * zoom + translation.e - image.displayOriginX) - translation.e
+  const top = Math.round(image.y * zoom + translation.f - image.displayOriginY) - translation.f
+
+  image.x = (left + image.displayOriginX) / zoom
+  image.y = (top + image.displayOriginY) / zoom
+
+  if (overlay) {
+    overlay.x = left / zoom
+    overlay.y = top / zoom
+  }
+}
+
+// Snap after Arcade moves the sprite and restore world coordinates before the next step.
+export function alignSprite(image: GameObjects.Image, overlay?: GameObjects.Graphics) {
   const camera = image.scene.cameras.main
   let x: number
   let y: number
@@ -19,12 +37,7 @@ export function alignSprite(image: GameObjects.Image) {
   const snap = () => {
     x = image.x
     y = image.y
-
-    const { zoom, matrixCombined } = camera
-    const left = x * zoom + matrixCombined.e - image.displayOriginX
-    const top = y * zoom + matrixCombined.f - image.displayOriginY
-
-    image.setPosition(x + (Math.round(left) - left) / zoom, y + (Math.round(top) - top) / zoom)
+    snapSprite(image, camera.zoom, camera.matrixCombined, overlay)
   }
 
   const restore = () => image.setPosition(x, y)
@@ -35,6 +48,7 @@ export function alignSprite(image: GameObjects.Image) {
   image.once('destroy', () => {
     camera.off('prerender', snap)
     camera.off('postrender', restore)
+    overlay?.destroy()
   })
 }
 
