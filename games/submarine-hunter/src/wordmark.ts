@@ -1,4 +1,4 @@
-import type { Language } from './locale.ts'
+import type { Language } from '@tatogames/platform'
 
 const letters: Record<string, string> = {
   S: 'M1 0H7V1H8V3H5V2H3V4H7V5H8V9H7V10H1V9H0V7H3V8H5V6H1V5H0V1H1Z',

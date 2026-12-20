@@ -1,5 +1,7 @@
 import { CANVAS, Game, Scale } from 'phaser'
+import { rememberGame, setLanguage } from '@tatogames/platform'
 
+import { id } from '../game.json'
 import { drawRoute } from './art/ocean.ts'
 import { Battle } from './battle.ts'
 import { Harbor } from './harbor.ts'
@@ -153,6 +155,7 @@ ui.addEventListener('click', event => {
     case 'en':
     case 'zh':
       profile.language = command
+      setLanguage(command)
       save()
       render(view)
       break
@@ -209,7 +212,8 @@ window.addEventListener('keydown', event => {
     else if (code === 'Escape' && view !== 'home') menu('home')
   } else if (code === 'KeyR' && (view === 'lost' || view === 'won' || view === 'paused')) {
     start(battle.level)
-  } else if ((code === 'Enter' || code === 'Space') && !(event.target instanceof HTMLButtonElement)) {
+  } else if ((code === 'Enter' || code === 'Space') &&
+    !(event.target instanceof HTMLElement && event.target.closest('button, a'))) {
     event.preventDefault()
     enableSound(profile.sound)
 
@@ -264,3 +268,4 @@ window.addEventListener('resize', () => {
 })
 
 render('home')
+rememberGame(id)

@@ -1,19 +1,28 @@
 {
-  "name": "submarine-hunter",
+  "name": "tatogames",
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "games/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "test": "node --test test/*.test.ts"
+    "dev": "vite games/submarine-hunter",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "preview": "vite preview games/submarine-hunter",
+    "test": "npm test --workspaces --if-present"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   },
   "dependencies": {
-    "phaser": "^4.3.0"
+    "@tatogames/platform": "*"
   }
 }

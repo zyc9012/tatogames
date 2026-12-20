@@ -139,7 +139,12 @@ export function layout(view: View, battle: Battle, selectedSea: number) {
   }
 
   const best = `<div class="best">${icon('trophy')}<div><small>${t.high}</small><b>${number(profile.high, 6)}</b></div></div>`
-  const header = `<header>${best}${tools(t, view)}</header>`
+
+  const lobby = view === 'home'
+    ? `<a class="tool lobby" href="../../" aria-label="${t.lobby}" title="${t.lobby}">${icon('left')}</a>`
+    : ''
+
+  const header = `<header><div class="status">${lobby}${best}</div>${tools(t, view)}</header>`
 
   if (view === 'home') {
     const resume = profile.stars.indexOf(0) > 0

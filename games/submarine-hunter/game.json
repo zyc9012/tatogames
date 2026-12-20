@@ -1,0 +1,15 @@
+{
+  "id": "submarine-hunter",
+  "title": {
+    "zh": "逆潮猎潜",
+    "en": "Submarine Hunter"
+  },
+  "description": {
+    "zh": "驾驶军舰，预判潜艇航线，投下深水炸弹。穿越六大海域，挑战 36 个关卡。",
+    "en": "Steer your ship, lead your shots and dodge rising mines across 36 levels in six seas."
+  },
+  "category": "arcade",
+  "controls": ["keyboard", "touch"],
+  "cover": "ship.svg",
+  "published": true
+}

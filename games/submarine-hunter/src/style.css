@@ -94,12 +94,14 @@ header {
   z-index: 2;
 }
 
-.tools, .languages, .best, #indicators, .mission, .ammo {
+.status, .tools, .languages, .best, #indicators, .mission, .ammo {
   display: flex;
   align-items: center;
 }
 
-.tools { gap: .72rem; }
+.status, .tools { gap: .72rem; }
+.lobby { display: grid; place-items: center; color: inherit; }
+.lobby:hover, .lobby:focus-visible { filter: brightness(1.2); }
 
 .tool, .languages, .best, #indicators, .touch button {
   background: linear-gradient(#14497d, #0a2e59);
@@ -510,7 +512,7 @@ h2 {
 @media (max-width: 720px) {
   :root { font-size: clamp(12px, 3.6vw, 16px); }
   header, .hud { padding: .9rem .72rem; gap: .38rem; }
-  .tools { gap: .36rem; }
+  .status, .tools { gap: .36rem; }
   .tool { width: 2.48rem; font-size: 1.16rem; }
   .tool, .languages { height: 2.48rem; }
   .languages button { width: 2.45rem; font-size: .87rem; }

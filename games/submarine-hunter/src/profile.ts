@@ -1,4 +1,5 @@
-import type { Language } from './locale.ts'
+import { preferredLanguage, type Language } from '@tatogames/platform'
+
 import { missions } from './rules.ts'
 
 interface Profile {
@@ -45,6 +46,9 @@ function load(): Profile {
 }
 
 export const profile = load()
+
+// Honor an existing game preference until the player chooses a platform language.
+profile.language = preferredLanguage(profile.language)
 
 export function save() {
   try {

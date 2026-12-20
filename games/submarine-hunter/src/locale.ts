@@ -1,7 +1,8 @@
-export type Language = 'zh' | 'en'
+import type { Language } from '@tatogames/platform'
 
 const en = {
   title: 'Submarine Hunter',
+  lobby: 'Back to games',
   high: 'High score',
   start: 'Start game',
   continue: 'Continue',
@@ -119,6 +120,7 @@ export const words: Record<Language, Text> = {
   en,
   zh: {
     title: '逆潮猎潜',
+    lobby: '返回大厅',
     high: '最高分',
     start: '开始游戏',
     continue: '继续游戏',
