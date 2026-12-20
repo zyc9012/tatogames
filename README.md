@@ -26,6 +26,9 @@ npm run dev
 
 ## 游戏
 
+- [漂移海岸 / Drift Coast](http://127.0.0.1:5173/games/drift-coast/)：在珊瑚湾挑战三圈卡丁车计时赛，需要 WebGL 2。完赛后记录最快单圈和三圈总成绩；再次出发时可与自己的最佳幽灵车比拼走线。
+  - `↑` / `W` 加速，`↓` / `S` 刹车，`←` / `→` 或 `A` / `D` 转向。转弯时按住 `Space` 漂移集气，充满后按 `Shift` 加速。蓝色箭头可免费加速。
+  - 触屏自动加速，使用屏幕按键转向、刹车、漂移和使用氮气。`P` / `Esc` 暂停或继续，`R` 重新开始。
 - [逆潮猎潜 / Submarine Hunter](http://127.0.0.1:5173/games/submarine-hunter/)：6 个海域、36 个关卡。使用 `←` / `→` 或 `A` / `D` 移动，`Space` 投弹，`P` 暂停，失败后按 `R` 重试。触屏设备可使用屏幕按键。
 - [幻彩魔方 / Twisty Cube](http://127.0.0.1:5173/games/twisty-cube/)：支持二阶、三阶、四阶，需要 WebGL 2。拖动色块拧动一层，拖动空白处或按住右键拖动来旋转视角。打乱后从第一步开始计时，六面各自同色即完成。各阶进度和最佳用时独立保存。
   - `U D L R F B` 分别转动上、下、左、右、前、后面，按住 `Shift` 反转。视角改变时，按键仍对应初始方位。
@@ -41,6 +44,7 @@ npm run dev
 ```text
 index.html                  大厅入口
 portal/                     大厅界面、双语文字和像素背景
+games/drift-coast/          独立的 Three.js 卡丁车计时赛、图标、配置和测试
 games/submarine-hunter/     独立的 Phaser 4 游戏、图标、配置和测试
 games/twisty-cube/          独立的 Three.js 魔方游戏、图标、配置和测试
 packages/platform/          语言偏好和最近游玩记录，不依赖游戏引擎
@@ -74,5 +78,5 @@ test/                       平台测试
 
 ## 存档
 
-- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。两款游戏分别使用 `submarine-hunter.v2` 和 `twisty-cube.v1` 保存进度。
+- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。各游戏独立保存进度：`drift-coast.v1`（含最佳幽灵车轨迹）、`submarine-hunter.v2` 和 `twisty-cube.v1`。
 - 存档位于浏览器的 `localStorage`。协议、域名、端口相同即可沿用原有进度；切换端口或从 `127.0.0.1` 换成 `localhost` 会使用不同的存储。

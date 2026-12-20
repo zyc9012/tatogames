@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#091d40">
+
+    <title>Drift Coast</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./src/style.css">
+  </head>
+
+  <body data-mode="home">
+    <canvas id="world" data-label="track"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+
+    <header>
+      <a class="tool" href="../../" data-label="lobby">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+      </a>
+
+      <div class="tools">
+        <div class="languages" role="group" aria-label="Language / 语言">
+          <button lang="zh-CN" aria-label="简体中文">中文</button>
+          <button lang="en" aria-label="English">EN</button>
+        </div>
+
+        <button class="tool" id="guide" data-label="help" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.3.7-1.5 1.2-1.5 2.1M12 17h.01"/>
+          </svg>
+        </button>
+
+        <button class="tool" id="sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="on" d="M16 8q3 4 0 8m3-11q6 7 0 14"/>
+            <path class="off" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+
+        <button class="tool" id="pause" data-label="pause" aria-keyshortcuts="P Escape">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="5" stroke-linecap="butt" d="M7.5 4v16m9-16v16"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="home">
+      <div class="brand">
+        <div class="mode"><i class="checks"></i><span data-text="mode"></span></div>
+        <h1><span data-text="first"></span><span data-text="second"></span></h1>
+      </div>
+
+      <section class="launch">
+        <div class="course">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="2.8"/>
+          </svg>
+          <strong data-text="track"></strong>
+          <span id="length"></span>
+        </div>
+
+        <button id="start" class="primary" disabled>
+          <span data-text="start"></span>
+          <svg viewBox="0 0 28 24" aria-hidden="true"><path stroke-width="4.5" d="m4 4 8 8-8 8m11-16 8 8-8 8"/></svg>
+        </button>
+
+        <button id="ghost" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 21V11a8 8 0 0 1 16 0v10l-4-3-4 3-4-3zM9 10v2m6-2v2"/>
+          </svg>
+          <span data-text="ghost"></span>
+          <b id="personal"></b>
+          <i aria-hidden="true"></i>
+        </button>
+      </section>
+    </main>
+
+    <footer>
+      <div class="keys">
+        <span><kbd>↑</kbd><span data-text="gas"></span></span>
+        <span><kbd>←</kbd><kbd>→</kbd><span data-text="steer"></span></span>
+        <span><kbd>↓</kbd><span data-text="brake"></span></span>
+        <span><kbd>Space</kbd><span data-text="drift"></span></span>
+        <span><kbd>Shift</kbd><span data-text="nitro"></span></span>
+      </div>
+      <p class="touch-tip" data-text="touchTip"></p>
+    </footer>
+
+    <div id="hud" hidden>
+      <div class="timing">
+        <div class="lap"><i class="checks"></i><span data-text="lap"></span><b id="lap"></b></div>
+        <div id="clock">00:00.000</div>
+        <div id="gap" hidden></div>
+      </div>
+
+      <svg id="map" viewBox="-40 -208 430 420" aria-hidden="true">
+        <defs><path id="route"/></defs>
+        <use class="outline" href="#route"/>
+        <use href="#route"/>
+        <path class="line" d="M-13-2h26"/>
+        <circle id="rival" r="14"/>
+        <path id="marker" d="M0-28 20 19 0 12-20 19Z"/>
+      </svg>
+
+      <div class="dashboard">
+        <div id="action"></div>
+        <div class="speed"><b id="speed">0</b> km/h</div>
+        <div id="tank"><div id="fuel"></div></div>
+        <div class="nitro">
+          <span data-text="nitro"></span>
+          <span id="percent"></span>
+        </div>
+      </div>
+
+      <div id="prompt" role="status"></div>
+      <div id="touch">
+        <div class="steering">
+          <button data-hold="left" data-label="left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4-8 8 8 8"/></svg></button>
+          <button data-hold="right" data-label="right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button>
+        </div>
+        <div class="pedals">
+          <button data-hold="nitro" data-text="nitro"></button>
+          <button data-hold="brake" data-text="brake"></button>
+          <button data-hold="drift" data-text="drift"></button>
+        </div>
+      </div>
+    </div>
+
+    <section id="sheet" class="panel" hidden>
+      <div class="mode"><i class="checks"></i><span data-text="track"></span></div>
+      <h2 id="headline" role="status"></h2>
+
+      <div id="results" hidden>
+        <div id="total"></div>
+        <p id="difference"></p>
+        <ol id="splits"></ol>
+        <p class="fastest"><span data-text="fastest"></span><b id="fastest"></b></p>
+      </div>
+
+      <button id="resume" class="primary" data-text="resume"></button>
+      <button id="retry" aria-keyshortcuts="R" data-text="retry"></button>
+      <button id="menu" data-text="menu"></button>
+    </section>
+
+    <dialog class="panel" aria-labelledby="instructions">
+      <form method="dialog">
+        <h2 id="instructions" data-text="help"></h2>
+        <button class="tool" data-label="close" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
+      </form>
+
+      <p data-text="goal"></p>
+      <h3 data-text="controls"></h3>
+      <p data-text="driveHelp"></p>
+      <p data-text="mobileHelp"></p>
+      <h3 data-text="boosts"></h3>
+      <p data-text="driftHelp"></p>
+      <p data-text="pads"></p>
+      <p class="shortcuts" data-text="shortcuts"></p>
+    </dialog>
+
+    <p id="notice" role="alert"></p>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
