@@ -333,9 +333,13 @@ export function aimedContact(balls: Ball[], aim: Direction, table = poolTable) {
   return null
 }
 
+export interface ObjectPath extends Point {
+  target: Ball
+}
+
 // The cue is leaving the collision. Trace only the struck ball's first
 // leg, using the same cut-induced throw and pocket jaws as a real shot.
-export function objectPath(balls: Ball[], aim: Direction, table: Table) {
+export function objectPath(balls: Ball[], aim: Direction, table: Table): ObjectPath | null {
   const contact = aimedContact(balls, aim, table)
   if (!contact) return null
 
@@ -349,11 +353,9 @@ export function objectPath(balls: Ball[], aim: Direction, table: Table) {
   probe.vz /= speed
   const others = balls.filter(b => b.id && b !== target)
   const hit = firstContact([probe, ...others], 2 * Math.hypot(table.halfWidth, table.halfLength), table)
-  if (!hit) return null
+  if (!hit || hit.time <= 1e-7) return null
 
-  // Keep a direction even when the target is frozen to another ball.
-  const distance = Math.max(hit.time, 0.001)
-  return { target, x: target.x + distance * probe.vx, z: target.z + distance * probe.vz }
+  return { target, x: target.x + hit.time * probe.vx, z: target.z + hit.time * probe.vz }
 }
 
 function push(a: Ball, b: Ball | undefined, nx: number, nz: number, impulse: number) {

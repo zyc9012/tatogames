@@ -130,7 +130,7 @@ const en = {
   quality: 'Graphics quality', performance: 'Performance', balanced: 'Balanced', high: 'High',
   sensitivity: 'Aim sensitivity', power: 'Stroke sensitivity', spinStrength: 'Spin strength',
   aimGuide: 'Show object ball direction in practice',
-  guideHelp: 'The arrow estimates the first path at 3.5 m/s (7 m/s for jumps). Your stroke speed can change the contact.',
+  guideHelp: 'A translucent band one ball wide shows the initial path on the cloth. It assumes 3.5 m/s, or 7 m/s for a possible jump. Actual speed affects contact.',
   cueDots: 'Show dots on the cue ball', invert: 'Invert vertical view', follow: 'Lift camera after a shot',
 
   storage: 'Local storage unavailable. Settings and setups may not be saved.',
@@ -271,7 +271,7 @@ const zh: typeof en = {
   quality: '画质', performance: '性能优先', balanced: '均衡', high: '高画质',
   sensitivity: '瞄准灵敏度', power: '出杆灵敏度', spinStrength: '旋转强度',
   aimGuide: '自由练习时显示目标球方向',
-  guideHelp: '箭头按 3.5 m/s（跳球 7 m/s）预估目标球的初始方向。实际出杆速度会影响碰撞位置。',
+  guideHelp: '台呢上的半透明色带与球等宽，按 3.5 m/s（可能越球时按 7 m/s）预估目标球的初始方向。实际出杆速度会影响碰撞位置。',
   cueDots: '在母球上显示瞄点', invert: '反转垂直视角', follow: '击球后自动升高视角',
 
   storage: '本地存储不可用，设置和球型可能无法保存。',

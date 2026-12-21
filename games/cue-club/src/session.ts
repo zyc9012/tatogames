@@ -1,6 +1,6 @@
 import type { Call } from './game.ts'
 import { Match } from './match.ts'
-import { ball, maxElevation, offTable } from './physics.ts'
+import { ball, maxElevation, objectPath, offTable, type ObjectPath } from './physics.ts'
 import { Practice } from './practice.ts'
 import { profile } from './profile.ts'
 import { sound } from './sound.ts'
@@ -21,6 +21,7 @@ export class Session {
   fine = false
   free: { point: Point; camera: Aim } | null = null
   stroke = new Stroke()
+  guide: ObjectPath | null = null
 
   cursor = { x: 0, y: 0 }
   draft: Call = { ball: null, pocket: null }
@@ -307,7 +308,9 @@ export class Session {
       balls[this.selected] = ball(this.selected, this.candidate.x, this.candidate.z)
     }
 
-    view.draw(balls, focus, aim, this.overhead, pull, ease(this.rise), game.table)
+    this.guide = profile.aimGuide && !this.match && this.state === 'playing' && !game.rolling && pull !== null
+      ? objectPath(balls, aim, game.table) : null
+    view.draw(balls, focus, aim, this.overhead, pull, ease(this.rise), game.table, this.guide)
     return pocketed
   }
 }

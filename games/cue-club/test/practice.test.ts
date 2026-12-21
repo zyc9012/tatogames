@@ -464,6 +464,16 @@ test('a ball on a pocket shelf is not auto-called through a cushion', () => {
   assert.equal(hits[0]?.type, 'rail')
 })
 
+test('a target frozen to its blocker has no free path to paint on the cloth', () => {
+  const game = new Practice()
+  game.straight()
+  const target = game.balls[1]!
+  assert.ok(game.place(2, { x: target.x + 2 * radius, z: target.z }))
+  assert.equal(objectPath(game.balls, game.shotAim(), game.table), null)
+  game.remove(2)
+  assert.equal(objectPath(game.balls, game.shotAim(), game.table)?.target, target)
+})
+
 test('the practice guide follows the first cut on each table, stopping at a ball, jaw or pocket', () => {
   for (const mode of ['eight', 'nine', 'snooker'] as const) {
     const game = new Practice(mode)

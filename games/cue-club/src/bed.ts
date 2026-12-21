@@ -1,6 +1,6 @@
 import {
   BoxGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh,
-  MeshBasicMaterial, MeshPhongMaterial, Path, RepeatWrapping, ShaderMaterial, Shape, ShapeGeometry, Vector2,
+  MeshBasicMaterial, MeshPhongMaterial, Path, RepeatWrapping, ShaderMaterial, Shape, ShapeGeometry, Vector2, type Vector4,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -9,7 +9,7 @@ import { batchProps, freezeProps } from './props.ts'
 import { colours, spots } from './snooker-table.ts'
 import { baulk, dRadius, headSpot, radius, railBack, type Table } from './table.ts'
 
-function cloth(table: Table) {
+function cloth(table: Table, guide: Vector4) {
   const { halfWidth, halfLength, snooker, pockets } = table
   const weave = texture(256, 256, ctx => {
     ctx.fillStyle = '#858585'
@@ -31,6 +31,8 @@ function cloth(table: Table) {
     uniforms: {
       weave: { value: weave },
       felt: { value: new Color(feltColor(snooker)) },
+      guide: { value: guide },
+      ballRadius: { value: table.radius },
       width: { value: halfWidth },
       lengthZ: { value: halfLength },
       corner: { value: new Vector2(pockets[5]!.x, pockets[5]!.z) },
@@ -51,6 +53,8 @@ function cloth(table: Table) {
     fragmentShader: `
       uniform sampler2D weave;
       uniform vec3 felt;
+      uniform vec4 guide;
+      uniform float ballRadius;
       uniform float width, lengthZ, line, arc;
       uniform vec2 corner, middle, lips;
       uniform vec2 spots[6];
@@ -70,7 +74,19 @@ function cloth(table: Table) {
         float nap = texture2D(weave, cloth * 5.6).r - .25;
         float fibers = texture2D(weave, cloth * vec2(1.45, .87)).r - .25;
         float sheen = pow(1. - abs(eye.y), 3.) * (.1 + .06 * eye.z);
-        vec3 color = felt * light * (1. + sheen + .55 * nap + .22 * fibers);
+        // The swept ball footprint in cloth metres, shaded under the weave
+        // and shadows. A zero-length segment disables it.
+        vec3 dye = felt;
+        float span2 = dot(guide.zw, guide.zw);
+        if (span2 > 0.) {
+          vec2 delta = cloth - guide.xy;
+          float t = clamp(dot(delta, guide.zw) / span2, 0., 1.);
+          float edgeDistance = length(delta - t * guide.zw) - ballRadius;
+          float aa = .5 * fwidth(edgeDistance) + .00001;
+          float coverage = 1. - smoothstep(-aa, aa, edgeDistance);
+          dye = mix(felt, vec3(.92, .98, .95), coverage * mix(.22, .14, t));
+        }
+        vec3 color = dye * light * (1. + sheen + .55 * nap + .22 * fibers);
 
         float pixel = fwidth(cloth.y) + .00001;
         float mark = abs(cloth.y - line);
@@ -135,7 +151,7 @@ function surround({ halfWidth, halfLength, pockets }: Table) {
   return shape
 }
 
-export function buildTable(layout: Table) {
+export function buildTable(layout: Table, guide: Vector4) {
   const { halfWidth, halfLength, radius, pockets, cushions, railHeight, snooker } = layout
   const table = new Group()
   const wood = timber()
@@ -176,7 +192,7 @@ export function buildTable(layout: Table) {
     table.add(cup)
   }
 
-  const felt = new Mesh(new ShapeGeometry(bed, 40), cloth(layout))
+  const felt = new Mesh(new ShapeGeometry(bed, 40), cloth(layout, guide))
   felt.rotation.x = -Math.PI / 2
   table.add(felt, slab(surround(layout), railHeight, 0.003, leather))
 

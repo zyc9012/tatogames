@@ -1,12 +1,12 @@
 import {
   Color, CubeCamera, Euler, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, Raycaster, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3,
+  PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, Raycaster, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, Vector4,
   WebGLCubeRenderTarget, WebGLRenderer, type CanvasTexture, type IUniform,
 } from 'three'
 
 import { buildCue, buildTable } from './bed.ts'
 import { ballPaint, feltColor, shaftShadow, snookerPaints, softShadow, texture } from './materials.ts'
-import type { Ball } from './physics.ts'
+import type { Ball, ObjectPath } from './physics.ts'
 import type { Quality } from './profile.ts'
 import { room } from './room.ts'
 import { valueOf } from './snooker-table.ts'
@@ -93,7 +93,8 @@ export class View {
   private camera = new PerspectiveCamera(fov, 1, 0.009, 24)
   private table = new Group()
   private layout = poolTable
-  private poolBed = buildTable(poolTable)
+  private guide = new Vector4(0, 0, 0, 0)
+  private poolBed = buildTable(poolTable, this.guide)
   private snookerBed?: Group
   private poolResin: ShaderMaterial[] = []
   private snookerResin: ShaderMaterial[] = []
@@ -156,7 +157,7 @@ export class View {
   private switchTable(layout: Table) {
     if (layout === this.layout) return
     if (!this.snookerBed) {
-      this.snookerBed = buildTable(layout)
+      this.snookerBed = buildTable(layout, this.guide)
       this.scene.add(this.snookerBed)
       // Unnumbered reds share a single material, as do the two cue balls.
       this.snookerResin = snookerPaints.map((color, value) => {
@@ -183,6 +184,8 @@ export class View {
   }
 
   private reflect() {
+    // Never bake a transient practice guide into the room reflection.
+    this.guide.set(0, 0, 0, 0)
     this.table.visible = false
     this.probe.update(this.renderer, this.scene)
     this.table.visible = true
@@ -205,12 +208,10 @@ export class View {
   }
 
   project(point: Point, height = this.layout.radius) {
-    const p = new Vector3(point.x, height, point.z).applyMatrix4(this.camera.matrixWorldInverse)
-    const radius = this.layout.radius * this.camera.projectionMatrix.elements[5] * this.height / (-2 * p.z)
-    p.applyMatrix4(this.camera.projectionMatrix)
+    const p = new Vector3(point.x, height, point.z).project(this.camera)
     if (p.z < -1 || p.z > 1) return null
 
-    return { x: (p.x + 1) * this.width / 2, y: (1 - p.y) * this.height / 2, radius }
+    return { x: (p.x + 1) * this.width / 2, y: (1 - p.y) * this.height / 2 }
   }
 
   // Used in the top-down layout editor and call mode. Pick on the plane
@@ -291,8 +292,14 @@ export class View {
     this.camera.fov = MathUtils.lerp(fov, MathUtils.radToDeg(angle), rise)
   }
 
-  draw(balls: Ball[], focus: Point, aim: Aim, overhead: boolean, pull: number | null, rise: number, layout: Table) {
+  draw(balls: Ball[], focus: Point, aim: Aim, overhead: boolean, pull: number | null, rise: number, layout: Table,
+    path: ObjectPath | null) {
     this.switchTable(layout)
+    if (path) {
+      const { x, z } = path.target
+      this.guide.set(x, z, path.x - x, path.z - z)
+    } else this.guide.set(0, 0, 0, 0)
+
     const { radius, pockets, halfWidth, halfLength } = layout
     this.cue.visible = this.cueShade.visible = pull !== null
     if (pull !== null) this.positionCue(focus, aim, pull)
