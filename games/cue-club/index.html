@@ -117,6 +117,13 @@
             </svg>
             <span></span>
           </button>
+          <button id="computer" class="secondary" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="7" width="16" height="13" rx="4"/>
+              <path d="M12 7V3m-2 0h4M4 12H2v3h2m16-3h2v3h-2M9 12v2m6-2v2"/>
+            </svg>
+            <span data-text="computer"></span>
+          </button>
           <button id="versus" class="secondary" data-text="versus"></button>
           <button id="accept" class="primary" data-text="accept" hidden></button>
           <button id="passBack" class="secondary" data-text="passBack" hidden></button>
@@ -173,17 +180,29 @@
       </div>
     </footer>
 
-    <dialog id="setup" aria-labelledby="setupTitle">
-      <h2 id="setupTitle" data-text="versus"></h2>
-      <p data-text="setupHelp"></p>
+    <dialog id="setup" aria-labelledby="setupTitle" aria-describedby="setupHelp">
+      <h2 id="setupTitle"></h2>
+      <p id="setupHelp"></p>
       <form autocomplete="off">
-        <label><span data-text="one"></span><input id="name0" type="text" maxlength="14" autofocus></label>
-        <label><span data-text="two"></span><input id="name1" type="text" maxlength="14"></label>
+        <label><span id="firstName"></span><input id="name0" type="text" maxlength="14" autofocus></label>
+        <label id="otherName"><span data-text="two"></span><input id="name1" type="text" maxlength="14"></label>
+        <div id="computerOptions" hidden>
+          <label>
+            <span data-text="difficulty"></span>
+            <select id="difficulty">
+              <option value="beginner" data-text="beginner"></option>
+              <option value="amateur" data-text="amateur" selected></option>
+              <option value="pro" data-text="pro"></option>
+              <option value="master" data-text="master"></option>
+            </select>
+          </label>
+          <label><span data-text="fastTurns"></span><input id="fastTurns" type="checkbox"></label>
+        </div>
         <label>
           <span data-text="opener"></span>
           <select id="opener">
-            <option value="0" data-text="one"></option>
-            <option value="1" data-text="two"></option>
+            <option value="0"></option>
+            <option value="1"></option>
           </select>
         </label>
         <label>
@@ -231,6 +250,7 @@
       <p class="practice-only snooker-only" data-text="snookerGoal"></p>
       <p class="match-only eight-only" data-text="matchGoal"></p>
       <p class="match-only nine-only" data-text="nineMatchGoal"></p>
+      <p id="spectateHelp" data-text="spectateHelp" hidden></p>
       <p class="match-only snooker-only" data-text="frameGoal"></p>
       <details class="match-only eight-only">
         <summary data-text="rules"></summary>

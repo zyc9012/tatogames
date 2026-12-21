@@ -3,7 +3,7 @@ import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platfor
 import { id } from '../game.json'
 import { button, display, displayClock, languages, localize, numbers } from './hud.ts'
 import { words } from './locale.ts'
-import { Match, type MatchChoice } from './match.ts'
+import { difficulties, Match, type MatchChoice, type MatchOptions } from './match.ts'
 import { layoutKey, profile, save, storageError } from './profile.ts'
 import { Session, type Gesture, type State } from './session.ts'
 import { enableSound } from './sound.ts'
@@ -21,6 +21,7 @@ const session = new Session()
 
 let language = preferredLanguage()
 let languageError = false
+let computerError = false
 let fallback = false
 let locked = false
 let dragging = false
@@ -39,6 +40,7 @@ function notice(message?: string) {
   const t = words[language]
   let text = storageError || languageError ? t.storage : ''
   if (fallback && session.state === 'playing') text = t.fallback
+  if (computerError && session.match?.computerTurn) text = t.computerError
   if (message) text = message
   if (!desktop) text = t.unavailable
   else if (!context) text = t.webgl
@@ -47,6 +49,7 @@ function notice(message?: string) {
   document.getElementById('notice')!.textContent = text
   button('enter').disabled = !context || context.isContextLost()
   button('versus').disabled = button('enter').disabled
+  button('computer').disabled = button('enter').disabled
 }
 
 function draw(now: number) {
@@ -54,13 +57,24 @@ function draw(now: number) {
   if (!view) return
 
   const match = session.match
-  const turn = match?.turn
   updateClock()
-  const pocketed = !context?.isContextLost() && session.draw(view, Math.max(0, now - last) / 1000)
-  if (match && session.state === 'playing' && (!match.active || turn !== match.turn)) handoff()
+  const turn = match?.turn
+  const refresh = !context?.isContextLost() && session.draw(view, Math.max(0, now - last) / 1000)
+  if (match && session.state === 'playing') {
+    if ((!match.active && !match.computerTurn) || turn !== match.turn) handoff()
+    if (match.computerTurn && !session.animating) {
+      session.computer.think(match, () => {
+        last = performance.now()
+        invalidate()
+      }, error => {
+        console.warn('Cue Club computer turn failed', error)
+        computerError = true
+        pause()
+      })
+    }
+  }
 
-  // Between input events only a pot or the end of a shot changes the HUD.
-  if (hudDirty || pocketed || !session.game.rolling) {
+  if (hudDirty || refresh || !session.game.rolling) {
     display(session, view, language)
     hudDirty = false
   }
@@ -70,6 +84,7 @@ function draw(now: number) {
   }
   last = now
 
+  if (frame) return
   if (session.animating) frame = requestAnimationFrame(draw)
   else scheduleClock()
 }
@@ -87,7 +102,7 @@ function scheduleClock() {
 
   clockUpdate = window.setTimeout(() => {
     updateClock()
-    if (session.state !== 'playing') return
+    if (session.state !== 'playing' || frame) return
     displayClock(match)
     scheduleClock()
   }, Math.ceil((match.secondsLeft % 1 || 1) * 1000))
@@ -107,7 +122,10 @@ function state(next: State) {
   document.body.dataset.state = next
   clockAt = last = performance.now()
 
-  if (next !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock()
+  if (next !== 'playing') {
+    session.computer.stopThinking()
+    if (document.pointerLockElement === canvas) document.exitPointerLock()
+  }
   notice()
   invalidate()
 }
@@ -119,6 +137,14 @@ function pause() {
 
 function handoff() {
   session.resetView()
+  const match = session.match
+  // Keep the user's pointer lock across automatic turns. Only a human
+  // decision or a result needs the mouse back over the menu.
+  if (match?.options.computer && (match.active || match.computerTurn)) {
+    if (session.state === 'playing') state('playing')
+    else play()
+    return
+  }
   focusTurn = true
   state('handoff')
 }
@@ -131,8 +157,9 @@ function unlocked(error: unknown) {
 
 function play() {
   if (!view || context?.isContextLost() || modalOpen() || session.state === 'playing') return
-  if (session.match && !session.match.active) return
+  if (session.match && !session.match.active && !session.match.computerTurn) return
 
+  computerError = false
   state('playing')
   canvas.focus()
   enableSound(profile.sound)
@@ -212,7 +239,7 @@ function safety() {
 
 function pushOut() {
   const { match } = session
-  if (match?.discipline !== 'nine' || match.rolling || session.free || session.gesture !== 'aim') return
+  if (match?.discipline !== 'nine' || match.computerTurn || match.rolling || session.free || session.gesture !== 'aim') return
   session.note = match.pushOut ? null : 'noPush'
   match.togglePushOut()
   invalidate()
@@ -250,7 +277,8 @@ function showPractice() {
 function overhead() {
   session.cancel()
   session.free = null
-  session.top = !session.top
+  if (session.match?.computerTurn) session.spectatorTop = !session.spectatorTop
+  else session.top = !session.top
   invalidate()
 }
 
@@ -458,21 +486,47 @@ button('reset').addEventListener('click', () => reset())
 button('safety').addEventListener('click', safety)
 button('pushOut').addEventListener('click', pushOut)
 
-button('versus').addEventListener('click', () => setup.showModal())
+const computerOptions = document.getElementById('computerOptions')!
+const fastTurns = document.querySelector<HTMLInputElement>('#fastTurns')!
+
+function openSetup(computer: boolean) {
+  const t = words[language]
+  const discipline = session.practice.discipline
+  const game = discipline === 'snooker' ? t.snooker : discipline === 'nine' ? t.nineBall : t.eightBall
+  document.getElementById('setupTitle')!.textContent = `${game} · ${computer ? t.computer : t.versus}`
+  document.getElementById('setupHelp')!.textContent = computer ? t.computerHelp : t.setupHelp
+  document.getElementById('firstName')!.textContent = computer ? t.yourName : t.one
+  document.getElementById('otherName')!.hidden = computer
+  computerOptions.hidden = !computer
+  const opener = document.querySelector<HTMLSelectElement>('#opener')!
+  opener.options[0]!.text = computer ? t.you : t.one
+  opener.options[1]!.text = computer ? t.ai : t.two
+  setup.showModal()
+}
+
+button('versus').addEventListener('click', () => openSetup(false))
+button('computer').addEventListener('click', () => openSetup(true))
 button('cancelSetup').addEventListener('click', () => setup.close())
 button('cancelConfirm').addEventListener('click', () => confirmation.close())
 setup.querySelector('form')!.addEventListener('submit', event => {
   event.preventDefault()
   const value = (id: string) => setup.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!.value.trim()
-  const match = new Match({
+  const options: MatchOptions = {
     discipline: profile.discipline,
-    names: [value('name0'), value('name1')],
+    names: [value('name0'), computerOptions.hidden ? value('name1') : ''],
     opener: value('opener') === '1' ? 1 : 0,
     raceTo: Number(value('raceTo')),
     seconds: Number(value('seconds')),
-  })
+  }
+  if (!computerOptions.hidden) {
+    const selected = value('difficulty')
+    const difficulty = difficulties.find(level => level === selected)
+    if (!difficulty) throw new Error('Unknown computer difficulty')
+    options.computer = { difficulty, fast: fastTurns.checked }
+  }
+
   setup.close()
-  newMatch(match)
+  newMatch(new Match(options))
 })
 
 for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak', 'passBack', 'replace'] satisfies MatchChoice[]) {
@@ -543,6 +597,7 @@ for (const key of ['sensitivity', 'power', 'spinStrength', 'cueDots', 'aimGuide'
       view?.setCueDots(profile.cueDots)
       invalidate()
     }
+    if (key === 'spinStrength' && session.match?.computerTurn) session.computer.reset()
 
     save()
     notice()

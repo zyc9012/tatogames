@@ -8,12 +8,16 @@ import { isColour, snookerRack } from './snooker-table.ts'
 import { aim } from './stroke.ts'
 import { headSpot, inD, pockets, type Point } from './table.ts'
 
+export const difficulties = ['beginner', 'amateur', 'pro', 'master'] as const
+export type Difficulty = typeof difficulties[number]
+
 export interface MatchOptions {
   discipline?: Discipline
   names: [string, string]
   opener: Player
   raceTo: number
   seconds: number
+  computer?: { difficulty: Difficulty; fast: boolean }
 }
 
 export type MatchResult = ReturnType<typeof judge | typeof judgeNine> | SnookerResult | 'conceded' | 'threeFouls'
@@ -54,6 +58,9 @@ export class Match extends Game {
     if (![1, 3, 5].includes(options.raceTo) || ![0, 30, 60].includes(options.seconds)) {
       throw new RangeError('Invalid match format')
     }
+    if (options.computer && (discipline !== 'nine' || !difficulties.includes(options.computer.difficulty))) {
+      throw new RangeError('Invalid computer opponent')
+    }
 
     this.options = options
     this.turn = options.opener
@@ -82,6 +89,11 @@ export class Match extends Game {
 
   get active() {
     return this.winner === null && !this.decision
+  }
+
+  // The second seat also owns the play-or-pass decision after a push-out.
+  get computerTurn() {
+    return !!this.options.computer && this.turn === 1 && this.winner === null
   }
 
   groupFor(player: Player): Group | null {
@@ -341,7 +353,7 @@ export class Match extends Game {
     this.result = 'conceded'
     this.spottedNine = false
     this.pushOut = null
-    this.win(opponent(this.turn))
+    this.win(this.options.computer ? 1 : opponent(this.turn))
   }
 
   nextRack() {

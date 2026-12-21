@@ -1,3 +1,4 @@
+import { Computer } from './computer.ts'
 import type { Call } from './game.ts'
 import { Match } from './match.ts'
 import { ball, maxElevation, objectPath, offTable, type ObjectPath } from './physics.ts'
@@ -14,10 +15,12 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Session {
   private practices = { eight: new Practice(), nine: new Practice('nine'), snooker: new Practice('snooker') }
+  readonly computer = new Computer()
   match: Match | null = null
   state: State = 'ready'
   gesture: Gesture = 'aim'
   top = false
+  spectatorTop = true
   fine = false
   free: { point: Point; camera: Aim } | null = null
   stroke = new Stroke()
@@ -44,11 +47,12 @@ export class Session {
   }
 
   get overhead() {
+    if (this.match?.computerTurn) return this.spectatorTop
     return this.top || this.state === 'edit' || this.gesture === 'call' || this.gesture === 'move'
   }
 
   get animating() {
-    return this.state === 'playing' && (this.game.rolling || !!this.returning)
+    return this.state === 'playing' && (this.game.rolling || !!this.returning || this.computer.animating)
   }
 
   cancel() {
@@ -60,6 +64,8 @@ export class Session {
 
   resetView() {
     this.cancel()
+    this.computer.reset()
+    this.spectatorTop = true
     this.returning = null
     this.note = this.free = null
     this.age = this.rise = 0
@@ -81,7 +87,9 @@ export class Session {
       return
     }
 
-    if (this.gesture !== 'aim' || this.game.rolling) return
+    const watching = this.match?.computerTurn
+    if (watching && action !== 'pan' && action !== 'zoom') return
+    if (this.gesture !== 'aim' || (this.game.rolling && !watching)) return
     if (this.free && action !== 'pan' && action !== 'zoom') return
 
     this.note = null
@@ -93,7 +101,7 @@ export class Session {
       this.note = 'noColour'
       return
     }
-    if (this.match) {
+    if (this.match && !watching) {
       if (!this.match.active) return
       if (action === 'stroke' && !this.match.canStrike) this.note = this.match.frame ? 'needColour' : 'needCall'
       if (action === 'move' && !this.match.hand) this.note = this.match.frame ? 'noDHand' : 'noHand'
@@ -109,9 +117,10 @@ export class Session {
     if (action === 'stroke') this.stroke = new Stroke()
     if (action === 'call') this.draft = { ball: null, pocket: null }
     if (action === 'move') this.selected = 0
-    if (action === 'pan') {
-      this.top = false
-      const { x, z } = this.game.cue
+    if (action === 'pan' || (watching && action === 'zoom')) {
+      if (watching) this.spectatorTop = false
+      else this.top = false
+      const { x, z } = this.game.shotOrigin
       this.free ??= { point: { x, z }, camera: { ...this.game.aim, elevation: 0 } }
     }
   }
@@ -124,20 +133,22 @@ export class Session {
     this.gesture = 'aim'
   }
 
+  private strike(speed: number) {
+    this.age = 0
+    this.game.strike(speed, profile.spinStrength)
+    this.finish('stroke')
+    sound('cue', speed, 0)
+  }
+
   move(dx: number, dy: number, now: number) {
-    if (this.game.rolling) return
+    if (this.match?.computerTurn ? !this.free : this.game.rolling) return
     const camera = this.free?.camera ?? this.game.aim
     const scale = profile.sensitivity * (this.fine ? 0.12 : 1)
 
     switch (this.gesture) {
       case 'stroke': {
         const speed = this.stroke.move(dy, now, profile.power)
-        if (!speed) return
-
-        this.age = 0
-        this.game.strike(speed, profile.spinStrength)
-        this.gesture = 'aim'
-        sound('cue', speed, 0)
+        if (speed) this.strike(speed)
         break
       }
 
@@ -256,20 +267,29 @@ export class Session {
   draw(view: View, seconds: number) {
     const { game } = this
     game.spinStrength = profile.spinStrength
+    let refresh = false
+    if (this.state === 'playing' && this.match?.computerTurn && !game.rolling) {
+      const speed = this.computer.advance(this.match, seconds, reduced.matches)
+      if (speed !== null) {
+        this.strike(speed)
+        seconds = 0
+        refresh = true
+      }
+    }
+
     let aim = this.free?.camera ?? game.shotAim()
     let focus: Point = this.free?.point ?? game.shotOrigin
-    let pocketed = false
 
     if (this.state === 'playing' && game.rolling) {
       this.age += seconds
       game.advance(seconds, hit => {
-        if (hit.type === 'pocket') pocketed = true
+        if (hit.type === 'pocket') refresh = true
         const type = hit.target === offTable ? 'rail' : hit.type
         sound(type, hit.speed, game.balls[hit.ball]!.x / game.table.halfWidth, hit.clusterSize)
       })
 
-      this.rise = profile.follow && !reduced.matches ? Math.max(0, Math.min(1, (this.age - 0.36) / 1.14)) : 0
-      if (!game.rolling) {
+      this.rise = profile.follow && !reduced.matches && !this.free ? Math.max(0, Math.min(1, (this.age - 0.36) / 1.14)) : 0
+      if (!game.rolling && !this.free) {
         this.returning = { from: focus, elevation: aim.elevation, elapsed: 0 }
         aim = game.shotAim()
         focus = game.cue
@@ -296,10 +316,10 @@ export class Session {
     let pull: number | null = null
 
     if (game.rolling) {
-      if (!reduced.matches) pull = followThrough(aim, game.speed, this.age, game.table.radius)
+      if (!this.free && !reduced.matches) pull = followThrough(aim, game.speed, this.age, game.table.radius)
     } else if (!this.free && this.state !== 'edit' && this.state !== 'handoff' &&
       this.gesture !== 'call' && this.gesture !== 'move' && !this.returning) {
-      pull = this.gesture === 'stroke' ? this.stroke.pull * 0.0011 : 0
+      pull = this.gesture === 'stroke' ? this.stroke.pull * 0.0011 : this.computer.pull
     }
 
     let balls = game.balls
@@ -311,6 +331,6 @@ export class Session {
     this.guide = profile.aimGuide && !this.match && this.state === 'playing' && !game.rolling && pull !== null
       ? objectPath(balls, aim, game.table) : null
     view.draw(balls, focus, aim, this.overhead, pull, ease(this.rise), game.table, this.guide)
-    return pocketed
+    return refresh
   }
 }

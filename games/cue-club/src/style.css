@@ -72,7 +72,7 @@ svg {
 }
 
 header, footer, .brand, .tools, .languages, #rack, .readout, .actions, .editor, .keys, .keys > span,
-footer button, .tool, .primary, .choices, form[method="dialog"], dialog label {
+footer button, .tool, .primary, #computer, .choices, form[method="dialog"], dialog label {
   display: flex;
   align-items: center;
 }
@@ -352,6 +352,9 @@ h1:lang(zh) { font-size: 1.3rem; letter-spacing: .13em; }
 }
 
 .secondary { border: 1px solid #f6cf8685; color: var(--gold); background: #fff3d309; }
+#computer { justify-content: center; gap: .46rem; }
+[data-nine]:not([data-match]) #prompt { width: min(94vw, 34rem); }
+[data-watching] .keys { display: none; }
 .primary:hover, .secondary:hover { filter: brightness(1.12); }
 #prompt p { margin-top: .73rem; color: #f1eadf; font-size: .89rem; }
 #turnInfo { margin-bottom: .92rem; overflow-wrap: anywhere; }
@@ -499,7 +502,7 @@ dialog summary { color: var(--gold); cursor: pointer; font-weight: 650; }
 #setup h2, #confirmation h2 { color: var(--gold); }
 dialog .choices { margin-top: 1.3rem; }
 #setup label { padding-block: .4rem; gap: 1rem; }
-#setup input, #setup select {
+#setup input[type="text"], #setup select {
   width: 61%;
   padding: .52rem .65rem;
   font: inherit;
@@ -509,7 +512,8 @@ dialog .choices { margin-top: 1.3rem; }
   border-radius: .45rem;
 }
 
-#setup input { user-select: text; -webkit-user-select: text; cursor: text; }
+#setup input[type="text"] { user-select: text; -webkit-user-select: text; cursor: text; }
+#computerOptions { border-block: 1px solid var(--line); padding-block: .4rem; margin-block: .4rem; }
 #setup select { cursor: pointer; }
 
 dl {
@@ -557,6 +561,11 @@ input[type="range"] { width: 11rem; }
 }
 
 @media (max-height: 620px) {
+  #setup { padding-block: 1rem; }
+  #setup p { margin-block: .6rem; }
+  #setup label { padding-block: .25rem; }
+  #setup .choices { margin-top: .8rem; }
+
   body:not([data-match]) #prompt {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -567,6 +576,7 @@ input[type="range"] { width: 11rem; }
     bottom: calc(var(--bar) + .65rem);
   }
 
+  [data-nine]:not([data-match]) #prompt { width: min(94vw, 55rem); }
   #disciplines { margin: 0; }
   #disciplines button { padding-inline: .7rem; }
   #prompt #firstShot { grid-column: 1 / -1; margin: 0; }

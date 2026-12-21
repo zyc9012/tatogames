@@ -1,5 +1,5 @@
 import { aimedContact, ball, canPlace, defaultSpinStrength, Simulation, type Ball, type Hit } from './physics.ts'
-import { aim, cueElevation, limitSpin, type Aim } from './stroke.ts'
+import { aim, resolveAim, type Aim } from './stroke.ts'
 import { pockets, poolTable, snookerTable, type Point } from './table.ts'
 
 export type Discipline = 'eight' | 'nine' | 'snooker'
@@ -86,11 +86,8 @@ export abstract class Game {
 
   // Turning or moving the ball can free the selected tip without another adjustment.
   shotAim(cue: Point = this.shotOrigin) {
-    const { aim } = this
-    const tip = { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top, this.table) }
     const balls = this.rolling ? this.previous!.balls : this.balls
-    const elevation = cueElevation(balls, cue, tip, this.table)
-    return { ...tip, elevation, spinStrength: this.spinStrength }
+    return { ...resolveAim(balls, cue, this.aim, this.table), spinStrength: this.spinStrength }
   }
 
   strike(speed: number, spinStrength = this.spinStrength) {

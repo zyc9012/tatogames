@@ -5,8 +5,8 @@
     "en": "Cue Club"
   },
   "description": {
-    "zh": "3D 美式 8 球、9 球和斯诺克，支持本地双人对战和自由练习。需电脑键鼠。",
-    "en": "Play 8-ball, 9-ball or snooker in 3D. Practice solo or play locally with a friend. Desktop keyboard and mouse required."
+    "zh": "3D 美式 8 球、9 球和斯诺克，支持自由练习、本地双人及 9 球人机对战。需电脑键鼠。",
+    "en": "Play 8-ball, 9-ball or snooker in 3D. Practice solo, play locally with a friend or face the AI in 9-ball. Desktop keyboard and mouse required."
   },
   "category": "casual",
   "controls": [

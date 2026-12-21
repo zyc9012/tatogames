@@ -78,6 +78,12 @@ export function limitSpin(cue: Point, angle: number, side: number, top: number, 
   return { side: x, top: Math.max(minTop, clamp(top, circleTop(x))), minTop }
 }
 
+// Trial shots and the live cue must clear the same cushions and intervening balls.
+export function resolveAim(balls: Ball[], cue: Point, aim: Aim, table: Table) {
+  const tip = { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top, table) }
+  return { ...tip, elevation: cueElevation(balls, cue, tip, table) }
+}
+
 export function adjustSpin(aim: Aim, dx: number, dy: number, cue: Point, table = poolTable) {
   const start = limitSpin(cue, aim.angle, aim.side, aim.top, table)
   const tip = limitSpin(cue, aim.angle, start.side + dx * 0.005, start.top - dy * 0.005, table)
