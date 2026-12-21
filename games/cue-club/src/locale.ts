@@ -28,7 +28,7 @@ const en = {
   shortcuts: 'Toggle overhead view / repeat the last shot / reset the rack.',
   pauseHelp: 'Release the mouse and pause / open this guide.',
   sensitivity: 'Aim sensitivity', power: 'Stroke sensitivity', spinStrength: 'Spin strength',
-  cueDots: 'Show 9 dots on the cue ball', invert: 'Invert vertical view', follow: 'Lift camera after a shot',
+  cueDots: 'Show dots on the cue ball', invert: 'Invert vertical view', follow: 'Lift camera after a shot',
 
   storage: 'Local storage unavailable. Settings and setups may not be saved.',
   fallback: 'Mouse lock unavailable. Move within the table view. Esc pauses.',
@@ -66,7 +66,7 @@ const zh: typeof en = {
   shortcuts: '切换俯视 / 重练上一杆 / 重新开球。',
   pauseHelp: '释放鼠标并暂停 / 打开操作说明。',
   sensitivity: '瞄准灵敏度', power: '出杆灵敏度', spinStrength: '旋转强度',
-  cueDots: '在母球上显示 9 个瞄点', invert: '反转垂直视角', follow: '击球后自动升高视角',
+  cueDots: '在母球上显示瞄点', invert: '反转垂直视角', follow: '击球后自动升高视角',
 
   storage: '本地存储不可用，设置和球型可能无法保存。',
   fallback: '浏览器未允许锁定鼠标，请在画面内操作，按 Esc 暂停。',

@@ -79,12 +79,12 @@ function paintCueDots(ctx: CanvasRenderingContext2D) {
   const size = 11
   ctx.fillStyle = paints[3]!
 
-  // Stagger three rings of three spots. At cos(latitude) = 2/3 the closest
-  // neighbours are equally spaced. Widen the polar decals to undo UV compression.
-  for (const row of [-1, 0, 1]) {
-    const latitude = row * Math.acos(2 / 3)
-    const y = height * (0.5 - latitude / Math.PI)
-    const offset = row === 0 ? 0.25 : 0.75
+  // Two staggered triangles form a regular octahedron away from the UV poles.
+  // Widen the decals to compensate for horizontal compression at this latitude.
+  const latitude = Math.asin(1 / Math.sqrt(3))
+  for (const row of [-1, 1]) {
+    const y = height * (0.5 - row * latitude / Math.PI)
+    const offset = row > 0 ? 0.25 : 0.75
 
     for (let i = 0; i < 3; i++) {
       const x = width * (i + offset) / 3
