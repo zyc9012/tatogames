@@ -5,6 +5,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 import { feltColor, grain, texture, timber } from './materials.ts'
+import { batchProps, freezeProps } from './props.ts'
 import { colours, spots } from './snooker-table.ts'
 import { baulk, dRadius, headSpot, radius, railBack, type Table } from './table.ts'
 
@@ -153,6 +154,8 @@ export function buildTable(layout: Table) {
     ctx.fillRect(0, 0, 4, 128)
   })
   const dark = new MeshBasicMaterial({ map: lining, side: DoubleSide })
+  const cornerCup = new CylinderGeometry(pockets[0]!.lip, 0, 0.18, 48, 1, true)
+  const middleCup = new CylinderGeometry(pockets[1]!.lip, 0, 0.18, 48, 1, true)
 
   const bed = new Shape()
   const width = halfWidth + 0.11
@@ -168,7 +171,7 @@ export function buildTable(layout: Table) {
     hole.absarc(pocket.x, -pocket.z, pocket.lip, 0, Math.PI * 2, false)
     bed.holes.push(hole)
 
-    const cup = new Mesh(new CylinderGeometry(pocket.lip, 0, 0.18, 48, 1, true), dark)
+    const cup = new Mesh(pocket.z ? cornerCup : middleCup, dark)
     cup.position.set(pocket.x, -0.09, pocket.z)
     table.add(cup)
   }
@@ -177,7 +180,8 @@ export function buildTable(layout: Table) {
   felt.rotation.x = -Math.PI / 2
   table.add(felt, slab(surround(layout), railHeight, 0.003, leather))
 
-  const rail = new RoundedBoxGeometry(1, 1, 1, 3, 0.035)
+  const rail = new RoundedBoxGeometry(1, 1, 1, 2, 0.035)
+  const strip = new BoxGeometry()
   const diamond = new BoxGeometry(0.011, 0.001, 0.011)
 
   for (const points of cushions) {
@@ -222,7 +226,7 @@ export function buildTable(layout: Table) {
     group.add(cap)
 
     for (const sign of [-1, 1]) {
-      const trim = new Mesh(rail, brass)
+      const trim = new Mesh(strip, brass)
       trim.scale.set(0.0021, 0.002, span - 0.028)
       trim.position.set(sign * 0.044, railHeight + 0.002, 0)
       group.add(trim)
@@ -253,7 +257,7 @@ export function buildTable(layout: Table) {
     }
   }
 
-  return table
+  return freezeProps(batchProps(table))
 }
 
 export function buildCue() {

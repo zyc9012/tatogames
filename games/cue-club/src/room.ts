@@ -5,6 +5,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 import { grain, random, texture } from './materials.ts'
+import { batchProps, freezeProps } from './props.ts'
 
 type Context = CanvasRenderingContext2D
 
@@ -285,7 +286,7 @@ function fixtures(side: boolean, fabric: MeshPhongMaterial, silk: MeshBasicMater
     piece(sphere, brass, 0, 0.409, 0.7, 0.023, 0.023, 0.023)
   }
 
-  return group
+  return batchProps(group)
 }
 
 export function room() {
@@ -339,5 +340,5 @@ export function room() {
   floor.position.y = -0.8
   hall.add(floor)
 
-  return hall
+  return freezeProps(hall)
 }

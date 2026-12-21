@@ -516,7 +516,7 @@ dialog summary { color: var(--gold); cursor: pointer; font-weight: 650; }
 #setup h2, #confirmation h2 { color: var(--gold); }
 dialog .choices { margin-top: 1.3rem; }
 #setup label { padding-block: .4rem; gap: 1rem; }
-#setup input, #setup select {
+#setup input, dialog select {
   width: 61%;
   padding: .52rem .65rem;
   font: inherit;
@@ -527,7 +527,8 @@ dialog .choices { margin-top: 1.3rem; }
 }
 
 #setup input { user-select: text; -webkit-user-select: text; cursor: text; }
-#setup select { cursor: pointer; }
+dialog select { cursor: pointer; }
+#quality { width: 11rem; }
 
 dl {
   display: grid;

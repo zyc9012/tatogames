@@ -329,6 +329,7 @@ test('older profiles can enable the practice guide and cue ball dots without cha
   })
 
   const { profile, save, layoutKey } = await import('../src/profile.ts')
+  assert.equal(profile.quality, 'balanced')
   assert.equal(profile.spinStrength, settings.spinStrength)
   assert.equal(profile.cueDots, false)
   assert.equal(profile.aimGuide, false)
@@ -340,11 +341,13 @@ test('older profiles can enable the practice guide and cue ball dots without cha
   profile[layoutKey()] = nineLayout
   profile.cueDots = true
   profile.aimGuide = true
+  profile.quality = 'performance'
   for (const spinStrength of [0, 1, 1.25, 2]) {
     profile.spinStrength = spinStrength
     save()
     assert.deepEqual(JSON.parse(store.get(key)!), {
-      ...settings, spinStrength, cueDots: true, aimGuide: true, discipline: 'nine', nineLayout, snookerLayout: null,
+      ...settings, quality: 'performance', spinStrength, cueDots: true, aimGuide: true, discipline: 'nine',
+      nineLayout, snookerLayout: null,
     })
   }
   profile.discipline = 'snooker'

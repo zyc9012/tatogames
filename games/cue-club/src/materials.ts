@@ -46,7 +46,11 @@ export function grain(ctx: CanvasRenderingContext2D, strength: number) {
   ctx.putImageData(image, 0, 0)
 }
 
+let walnut: CanvasTexture | undefined
+
 export function timber(light = false) {
+  if (!light && walnut) return walnut
+
   const map = texture(512, 1024, ctx => {
     const rand = random(51)
 
@@ -84,6 +88,7 @@ export function timber(light = false) {
   })
 
   map.wrapS = map.wrapT = RepeatWrapping
+  if (!light) walnut = map
   return map
 }
 

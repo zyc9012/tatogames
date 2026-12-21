@@ -1,10 +1,10 @@
 import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platform'
 
 import { id } from '../game.json'
-import { button, display, languages, localize, numbers } from './hud.ts'
+import { button, display, displayClock, languages, localize, numbers } from './hud.ts'
 import { words } from './locale.ts'
 import { Match, type MatchChoice } from './match.ts'
-import { layoutKey, profile, save, storageError } from './profile.ts'
+import { layoutKey, profile, readQuality, save, storageError } from './profile.ts'
 import { Session, type Gesture, type State } from './session.ts'
 import { enableSound } from './sound.ts'
 import { View } from './view.ts'
@@ -15,7 +15,7 @@ const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const confirmation = document.querySelector<HTMLDialogElement>('#confirmation')!
 const desktop = !matchMedia('(pointer: coarse) and (hover: none)').matches
 const context = desktop ? canvas.getContext('webgl2', { antialias: true }) : null
-const view = context ? new View(canvas, context) : null
+const view = context ? new View(canvas, context, profile.quality) : null
 const session = new Session()
 
 let language = preferredLanguage()
@@ -24,6 +24,7 @@ let fallback = false
 let locked = false
 let dragging = false
 let frame = 0
+let hudDirty = true
 let last = 0
 let clockAt = 0
 let clockUpdate = 0
@@ -53,27 +54,41 @@ function draw(now: number) {
   const match = session.match
   const turn = match?.turn
   updateClock()
-  if (!context?.isContextLost()) session.draw(view, Math.max(0, now - last) / 1000)
+  const pocketed = !context?.isContextLost() && session.draw(view, Math.max(0, now - last) / 1000)
   if (match && session.state === 'playing' && (!match.active || turn !== match.turn)) handoff()
 
-  display(session, view, language)
+  // Between input events only a pot or the end of a shot changes the HUD.
+  if (hudDirty || pocketed || !session.game.rolling) {
+    display(session, view, language)
+    hudDirty = false
+  }
   if (focusTurn) {
     focusTurn = false
     document.querySelector<HTMLButtonElement>('#prompt .choices button:not([hidden]):enabled')?.focus()
   }
   last = now
 
-  if (session.animating) invalidate()
-  else if (session.state === 'playing' && match?.secondsLeft) {
-    // On a still table only wake for the next whole second on the shot clock.
-    clockUpdate = window.setTimeout(invalidate, Math.ceil((match.secondsLeft % 1 || 1) * 1000))
-  }
+  if (session.animating) frame = requestAnimationFrame(draw)
+  else scheduleClock()
 }
 
-// A stationary table is rendered only when an input or the layout changes.
 function invalidate() {
   clearTimeout(clockUpdate)
+  hudDirty = true
   if (!frame) frame = requestAnimationFrame(draw)
+}
+
+// A still table needs a clock text update, not another WebGL render.
+function scheduleClock() {
+  const match = session.match
+  if (session.state !== 'playing' || !match?.secondsLeft) return
+
+  clockUpdate = window.setTimeout(() => {
+    updateClock()
+    if (session.state !== 'playing') return
+    displayClock(match)
+    scheduleClock()
+  }, Math.ceil((match.secondsLeft % 1 || 1) * 1000))
 }
 
 function updateClock() {
@@ -475,6 +490,16 @@ button('sound').addEventListener('click', () => {
   invalidate()
 })
 
+const quality = document.querySelector<HTMLSelectElement>('#quality')!
+quality.value = profile.quality
+quality.addEventListener('change', () => {
+  profile.quality = readQuality(quality.value)
+  view?.resize(profile.quality)
+  save()
+  notice()
+  invalidate()
+})
+
 for (const key of ['sensitivity', 'power', 'spinStrength', 'cueDots', 'aimGuide', 'invert', 'follow'] as const) {
   const field = document.querySelector<HTMLInputElement>(`#${key}`)!
   const checkbox = key === 'cueDots' || key === 'aimGuide' || key === 'invert' || key === 'follow'
@@ -544,7 +569,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 })
 
 new ResizeObserver(() => {
-  view?.resize()
+  view?.resize(profile.quality)
   invalidate()
 }).observe(canvas)
 

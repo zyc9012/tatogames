@@ -19,8 +19,16 @@ export function validSpinStrength(value: number) {
   return Number.isFinite(value) && value >= 0 && value <= 2
 }
 
+// All jaw segments lie outside the cushion rectangle. If even the most
+// offset shaft can clear its nearest edge, the entire tip circle is usable.
+export function clearOfCushions(cue: Point, table: Table) {
+  const edge = Math.min(table.halfWidth - Math.abs(cue.x), table.halfLength - Math.abs(cue.z))
+  return (edge - table.radius * maxSpin) * maxCueSlope >= table.cueClearance - table.radius * (1 - maxSpin)
+}
+
 // Invert the rendered butt lift at 35 degrees for this particular shaft line.
 export function minimumTop(cue: Point, angle: number, side = 0, table = poolTable) {
+  if (clearOfCushions(cue, table)) return -maxSpin
   const { distance } = cueLine(cue, angle, side, table)
   const height = table.cueClearance - distance * maxCueSlope
   return clamp(height / table.radius - 1, maxSpin)

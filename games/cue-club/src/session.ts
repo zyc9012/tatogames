@@ -269,11 +269,15 @@ export class Session {
     game.spinStrength = profile.spinStrength
     let aim = this.free?.camera ?? game.shotAim()
     let focus: Point = this.free?.point ?? game.shotOrigin
+    let pocketed = false
 
     if (this.state === 'playing' && game.rolling) {
       this.age += seconds
-      game.advance(seconds, hit => sound(hit.target === offTable ? 'rail' : hit.type, hit.speed,
-        game.balls[hit.ball]!.x / game.table.halfWidth, hit.clusterSize))
+      game.advance(seconds, hit => {
+        if (hit.type === 'pocket') pocketed = true
+        const type = hit.target === offTable ? 'rail' : hit.type
+        sound(type, hit.speed, game.balls[hit.ball]!.x / game.table.halfWidth, hit.clusterSize)
+      })
 
       this.rise = profile.follow && !reduced.matches ? Math.max(0, Math.min(1, (this.age - 0.36) / 1.14)) : 0
       if (!game.rolling) {
@@ -316,5 +320,6 @@ export class Session {
     }
 
     view.draw(balls, focus, aim, this.overhead, pull, ease(this.rise), game.table)
+    return pocketed
   }
 }

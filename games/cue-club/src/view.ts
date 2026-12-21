@@ -1,20 +1,28 @@
 import {
-  Color, CubeCamera, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera,
-  PlaneGeometry, PointLight, Raycaster, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3,
+  Color, CubeCamera, Euler, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, Raycaster, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3,
   WebGLCubeRenderTarget, WebGLRenderer, type CanvasTexture, type IUniform,
 } from 'three'
 
 import { buildCue, buildTable } from './bed.ts'
 import { ballPaint, feltColor, shaftShadow, snookerPaints, softShadow, texture } from './materials.ts'
 import type { Ball } from './physics.ts'
+import type { Quality } from './profile.ts'
 import { room } from './room.ts'
 import { valueOf } from './snooker-table.ts'
 import { restingTilt, type Aim } from './stroke.ts'
 import { cueLine, poolTable, radius, type Point, type Table } from './table.ts'
 
 const up = new Vector3(0, 1, 0)
-const ballGeometry = new SphereGeometry(radius, 64, 48)
+const closeBall = new SphereGeometry(radius, 64, 48)
+const midBall = new SphereGeometry(radius, 32, 24)
+const farBall = new SphereGeometry(radius, 20, 14)
 const shadowGeometry = new PlaneGeometry(0.167, 0.167)
+const qualityLimits = {
+  performance: { ratio: 1, pixels: 1_050_000 },
+  balanced: { ratio: 1.5, pixels: 2_400_000 },
+  high: { ratio: 2, pixels: 4_800_000 },
+}
 
 // A static room reflection plus analytic overhead strip lights. The highlights
 // move across the resin with the camera, independently of the rolling decals.
@@ -100,11 +108,14 @@ export class View {
   private dottedCue = ballPaint(0, true)
   private cuePaint = { value: this.plainCue }
   private balls: Mesh[] = []
-  private shadows: Mesh<PlaneGeometry, MeshBasicMaterial>[] = []
+  private markings: Quaternion[] = []
+  private cueShadow: Mesh<PlaneGeometry, MeshBasicMaterial>
+  private shadows: InstancedMesh<PlaneGeometry, MeshBasicMaterial>
+  private shadowPose = new Matrix4().makeRotationX(-Math.PI / 2)
   private width = 1
   private height = 1
 
-  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, quality: Quality) {
     this.renderer = new WebGLRenderer({ canvas, context, antialias: true })
     this.scene.add(new HemisphereLight(0xfff7e9, 0x9888ad, 1.14))
 
@@ -120,22 +131,26 @@ export class View {
     canvas.addEventListener('webglcontextrestored', () => this.reflect())
 
     const contact = new MeshBasicMaterial({ map: softShadow(), transparent: true, depthWrite: false })
+    this.cueShadow = new Mesh(shadowGeometry, contact.clone())
+    this.cueShadow.rotation.x = -Math.PI / 2
+    this.shadows = new InstancedMesh(shadowGeometry, contact, 21)
+    this.shadows.frustumCulled = false
     for (let id = 0; id <= 21; id++) {
       if (id <= 15) {
         const paint = id === 0 ? this.cuePaint : { value: ballPaint(id) }
         this.poolResin.push(resin(paint, this.environment, this.felt))
       }
-      const sphere = new Mesh(ballGeometry, this.poolResin[id] ?? this.poolResin[0]!)
-      const shadow = new Mesh(shadowGeometry, id === 0 ? contact.clone() : contact)
-      shadow.rotation.x = -Math.PI / 2
-      this.table.add(sphere, shadow)
+      const sphere = new Mesh(midBall, this.poolResin[id] ?? this.poolResin[0]!)
+      this.table.add(sphere)
       this.balls.push(sphere)
-      this.shadows.push(shadow)
+      this.markings.push(new Quaternion().setFromEuler(new Euler(
+        0.25 * Math.cos(id * 5), id === 1 ? -0.15 : Math.sin(id * 11) * 1.6, Math.sin(id * 3) * 1.2, 'YZX',
+      )))
     }
 
-    this.table.add(this.cue, this.cueShade)
+    this.table.add(this.cue, this.cueShade, this.cueShadow, this.shadows)
     this.scene.add(this.table)
-    this.resize()
+    this.resize(quality)
   }
 
   private switchTable(layout: Table) {
@@ -158,11 +173,11 @@ export class View {
     this.felt.value.set(feltColor(layout.snooker))
     this.poolBed.visible = !layout.snooker
     this.snookerBed.visible = layout.snooker
+    this.shadowPose.makeRotationX(-Math.PI / 2).scale(new Vector3().setScalar(layout.radius / radius))
     for (const [id, mesh] of this.balls.entries()) {
       if (layout.snooker) mesh.material = this.snookerResin[id ? valueOf(id) : 0]!
       else if (id <= 15) mesh.material = this.poolResin[id]!
       mesh.scale.setScalar(layout.radius / radius)
-      this.shadows[id]!.scale.setScalar(layout.radius / radius)
     }
     this.reflect()
   }
@@ -177,14 +192,14 @@ export class View {
     this.cuePaint.value = enabled ? this.dottedCue : this.plainCue
   }
 
-  resize() {
+  resize(quality: Quality) {
     const { clientWidth: width, clientHeight: height } = this.renderer.domElement
     if (!width || !height) return
 
     this.width = width
     this.height = height
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(3_000_000 / (width * height))))
-    this.renderer.setSize(width, height, false)
+    const { ratio, pixels } = qualityLimits[quality]
+    this.renderer.setDrawingBufferSize(width, height, Math.min(devicePixelRatio, ratio, Math.sqrt(pixels / (width * height))))
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
   }
@@ -279,33 +294,6 @@ export class View {
   draw(balls: Ball[], focus: Point, aim: Aim, overhead: boolean, pull: number | null, rise: number, layout: Table) {
     this.switchTable(layout)
     const { radius, pockets, halfWidth, halfLength } = layout
-    for (const [id, mesh] of this.balls.entries()) {
-      const b = balls[id]
-      const shadow = this.shadows[id]!
-      mesh.visible = !!b && b.fall < 1
-      shadow.visible = b?.pocket === null
-      if (!b || !mesh.visible) continue
-
-      mesh.position.set(b.x, radius + b.height, b.z)
-      mesh.quaternion.fromArray(b.rotation)
-      mesh.rotateY(b.id === 1 ? -0.15 : Math.sin(b.id * 11) * 1.6)
-      mesh.rotateZ(Math.sin(b.id * 3) * 1.2)
-      mesh.rotateX(0.25 * Math.cos(b.id * 5))
-      // The area lights cast a wider, fainter shadow as the cue ball rises.
-      const spread = 1 + b.height / radius
-      shadow.position.set(b.x + b.x * 0.013 * spread, 0.00025, b.z + b.z * 0.008 * spread)
-      if (!id) {
-        shadow.scale.setScalar(radius / poolTable.radius * Math.sqrt(spread))
-        shadow.material.opacity = 1 / spread
-      }
-
-      if (b.pocket !== null) {
-        const p = pockets[b.pocket]!
-        mesh.position.lerp(new Vector3(p.x, radius, p.z), Math.min(1, b.fall * 2.7))
-        mesh.position.y -= 0.25 * b.fall ** 2
-      }
-    }
-
     this.cue.visible = this.cueShade.visible = pull !== null
     if (pull !== null) this.positionCue(focus, aim, pull)
 
@@ -321,6 +309,37 @@ export class View {
     }
 
     this.camera.updateProjectionMatrix()
+    const projected = radius * this.height * this.renderer.getPixelRatio() * this.camera.projectionMatrix.elements[5] / 2
+    this.shadows.count = 0
+    this.cueShadow.visible = balls[0]!.pocket === null
+    for (const [id, mesh] of this.balls.entries()) {
+      const b = balls[id]
+      mesh.visible = !!b && b.fall < 1
+      if (!b || !mesh.visible) continue
+
+      mesh.position.set(b.x, radius + b.height, b.z)
+      mesh.quaternion.fromArray(b.rotation).multiply(this.markings[id]!)
+      // Select tessellation by rendered radius in pixels, not table dimensions.
+      const pixels = projected / this.camera.position.distanceTo(mesh.position)
+      mesh.geometry = pixels > 52 ? closeBall : pixels > 19 ? midBall : farBall
+
+      if (b.pocket !== null) {
+        const p = pockets[b.pocket]!
+        mesh.position.lerp(new Vector3(p.x, radius, p.z), Math.min(1, b.fall * 2.7))
+        mesh.position.y -= 0.25 * b.fall ** 2
+      } else if (id) {
+        this.shadowPose.setPosition(b.x * 1.013, 0.00025, b.z * 1.008)
+        this.shadows.setMatrixAt(this.shadows.count++, this.shadowPose)
+      } else {
+        // Only the airborne cue shadow needs its own varying opacity.
+        const spread = 1 + b.height / radius
+        this.cueShadow.position.set(b.x + b.x * 0.013 * spread, 0.00025, b.z + b.z * 0.008 * spread)
+        this.cueShadow.scale.setScalar(radius / poolTable.radius * Math.sqrt(spread))
+        this.cueShadow.material.opacity = 1 / spread
+      }
+    }
+
+    this.shadows.instanceMatrix.needsUpdate = true
     this.renderer.render(this.scene, this.camera)
   }
 }

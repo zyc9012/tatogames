@@ -6,7 +6,7 @@ import { words } from './locale.ts'
 import type { Match } from './match.ts'
 import { paints, snookerPaints } from './materials.ts'
 import { lowestBall } from './nine-ball.ts'
-import { maxSpin, minimumTop, objectPath } from './physics.ts'
+import { clearOfCushions, maxSpin, minimumTop, objectPath } from './physics.ts'
 import { layoutKey, profile } from './profile.ts'
 import type { Session } from './session.ts'
 import { redsLeft, valueOf } from './snooker-table.ts'
@@ -94,6 +94,8 @@ function aimLine(session: Session, view: View) {
 // At an angle, opposite sides of the tip circle have different clearance.
 // Sample only for the overlay; the shot uses the exact intersection.
 function spinMask(cue: Point, angle: number, table: Table) {
+  if (clearOfCushions(cue, table)) return ''
+
   const steps = 64
   const heights: number[] = []
   let blocked = false
@@ -155,11 +157,15 @@ function score(match: Match, language: Language) {
     }
   }
 
+  displayClock(match)
+  return names
+}
+
+export function displayClock(match: Match) {
   const clock = element('clock')
-  clock.hidden = !options.seconds || !match.active || match.rolling
+  clock.hidden = !match.options.seconds || !match.active || match.rolling
   clock.classList.toggle('urgent', match.secondsLeft <= 10)
   write(clock, `${Math.ceil(match.secondsLeft)}s`)
-  return names
 }
 
 function nineHint(match: Match, language: Language) {
