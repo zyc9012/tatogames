@@ -1,6 +1,7 @@
 import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platform'
 
 import { id } from '../game.json'
+import { enterFullscreen, type FullscreenKeyboard } from './fullscreen.ts'
 import { button, display, displayClock, languages, localize, numbers } from './hud.ts'
 import { words } from './locale.ts'
 import { difficulties, Match, type MatchChoice, type MatchOptions } from './match.ts'
@@ -14,6 +15,7 @@ const guide = document.querySelector<HTMLDialogElement>('#guide')!
 const settings = document.querySelector<HTMLDialogElement>('#settingsDialog')!
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const confirmation = document.querySelector<HTMLDialogElement>('#confirmation')!
+const { keyboard }: Navigator & { keyboard?: FullscreenKeyboard } = navigator
 const desktop = !matchMedia('(pointer: coarse) and (hover: none)').matches
 const context = desktop ? canvas.getContext('webgl2', { antialias: true }) : null
 const view = context ? new View(canvas, context) : null
@@ -206,7 +208,7 @@ function openPanel(dialog: HTMLDialogElement) {
 async function toggleFullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
+    else await enterFullscreen(document.documentElement, keyboard)
   } catch (error) {
     if (!(error instanceof DOMException || error instanceof TypeError)) throw error
     console.warn('Could not change Cue Club full screen mode', error)
@@ -379,8 +381,9 @@ const gestures: Record<string, Gesture> = { KeyS: 'stroke', KeyE: 'spin', KeyQ: 
 
 window.addEventListener('keydown', event => {
   if (!view || modalOpen() || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
-  if (event.repeat) return
   const code = event.code
+  if (code === 'Escape' && document.fullscreenElement) event.preventDefault()
+  if (event.repeat) return
 
   if (code === 'KeyH') openPanel(guide)
   else if (code === 'KeyO') openPanel(settings)
@@ -394,6 +397,11 @@ window.addEventListener('keydown', event => {
   else if (code === 'KeyT' && session.state !== 'edit') overhead()
   else if (code === 'Enter' && !(event.target instanceof Element && event.target.closest('button, a'))) play()
   else if (session.state === 'playing') {
+    if (code === 'Space' && event.target === canvas) {
+      event.preventDefault()
+      return pause()
+    }
+
     session.fine = event.shiftKey
     if (code === 'KeyF') safety()
     if (code === 'KeyP') pushOut()
@@ -565,6 +573,11 @@ fullscreen.hidden = !document.fullscreenEnabled
 fullscreen.addEventListener('click', toggleFullscreen)
 
 document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) {
+    keyboard?.unlock?.()
+    // Some browsers reserve Escape and never deliver its keydown to the game.
+    pause()
+  }
   notice()
   invalidate()
 })
