@@ -1,111 +1,100 @@
 # TatoGames
 
-TatoGames 是一个支持简体中文和英文的浏览器小游戏合集。大厅只展示已发布的游戏，点击卡片在独立页面启动游戏。无需登录或后端服务。
+TatoGames is a collection of browser games in English and Simplified Chinese. The lobby lists
+published games, each of which opens on its own page. No account or backend is required.
 
-TatoGames is a bilingual browser arcade. The lobby lists published games and loads each game in a separate page, with its own assets and engine.
+## Run locally
 
-## 本地运行
-
-推荐 Node.js 24 LTS 和 npm。在仓库根目录执行：
+Use Node.js 22.18.0 or later (24 LTS recommended) and npm. From the repository root, run:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-打开 [游戏大厅](http://127.0.0.1:5173/) 或直接进入下方游戏。以终端实际打印的端口为准。
+Open the [lobby](http://127.0.0.1:5173/). If the default port is busy, use the URL printed in
+the terminal.
 
-| 命令 | 用途 |
+In the commands below, replace `<id>` with the game's directory name under `games/`.
+
+| Command | Purpose |
 | --- | --- |
-| `npm run dev -- twisty-cube` | 启动开发服务器并打开指定游戏，支持未发布的游戏 |
-| `npm run typecheck` | 检查大厅、脚本和各工作区的 TypeScript 类型 |
-| `npm test` | 运行目录校验测试及各工作区的测试 |
-| `npm test -w @tatogames/submarine-hunter` | 只运行《逆潮猎潜》的测试 |
-| `npm run build` | 类型检查，一次构建大厅和所有已发布游戏的独立页面 |
-| `npm run preview` | 本地预览生产构建，默认端口为 4173 |
+| `npm run dev -- <id>` | Start the dev server and open a game directly, including unpublished drafts. |
+| `npm run typecheck` | Check TypeScript in the lobby, scripts, and workspaces. |
+| `npm test` | Run catalog, build, and workspace tests. |
+| `npm test -w @tatogames/<id>` | Run tests for one game. |
+| `npm run build` | Check types and build the lobby and all published games. |
+| `npm run preview` | Serve the production build locally on port 4173 by default. |
 
-## 游戏
+## Repository layout
 
-- [绅士台球 / Cue Club](http://127.0.0.1:5173/games/cue-club/)：3D 美式 8 球、9 球和斯诺克，均支持自由练习、本地双人和人机对战。需电脑、键鼠和 WebGL 2，不支持手机。
-  - 在开始或练习暂停界面选择玩法，再进入练习或比赛。切换玩法会保留本次练习台面。三种玩法各自可保存一组球型。
-  - 选择任意玩法 →「人机对战」，可选新手、业余（默认）、专业、大师，以及开球方、赛制和每杆时限。AI 在本机 Web Worker 中用相同物理模型试打，无需外部 AI 服务。难度影响路线、走位、防守和击球精度。专业和大师还会分别向后试算最多一杆和两杆。
-  - AI 回合默认俯视，`T` 切换视角，按住 `V` 可自由观察，`Esc` 暂停。普通换手自动交还控制权；遇到推球或开球未满足三球要求，仍由接手方决定是否交还球权。「快速 AI 回合」只缩短出杆前的等待，不加速物理模拟。
-  - 选择「本地双人对战」可设置姓名、首局开球方、单局 / 抢三 / 抢五和每杆时限（默认不限时）。之后轮流开球。换人时交接键鼠，点击开始回合后计时。比赛比分只在本场保留。
-  - 美式台球参考 [WPA 规则](https://wpapool.com/rules/)，斯诺克参考 [WPBSA 规则](https://www.wpbsa.com/rules/)。比赛中不可自由摆球或撤销，`Esc` 暂停后可认输本局或返回练习，`R` 确认后重新比赛。
-  - **8 球**：开球不分组，须进球或至少 4 颗不同目标球碰库。开球进黑 8 可选复位或重开；若同时母球落袋，由对手选择。开球不合规时，对手可接受台面或选择由谁重新开球。
-  - 8 球除开球外，按出杆前显示的目标球和袋口判定，也可按 `F` 声明安全球。合法打进指定球后分组并连杆。先碰本组球，之后须进球或碰库。犯规后对手获得自由球（开球母球落袋为线后自由球）。清完本组后，另起一杆将黑 8 打入指定袋才算获胜。
-  - 8 球 AI 会在出杆前显示指定的球和袋口或声明安全球。开球不合规或黑 8 在开球时落袋，仍由有选择权的一方决定如何继续。
-  - **9 球**：1 号在菱形阵顶端，9 号在置球点。先碰台面最低号球，之后须进球或碰库；合法进球可连杆，打进 9 号即获胜，包括合法开球和组合球，无需指袋。犯规后对手获得全台自由球；同一局内同一玩家连犯两次会收到警告，三次判负。合法击球会清零自己的连续犯规次数。
-  - 9 球开球须进球或至少 4 颗不同的目标球碰库。按 WPA 第 16 条，至少 3 颗不同的目标球须入袋或越过开球线。若仅未满足三球要求，对手可接手（不能推球）或交还球权（开球方可推球）。
-  - 合法开球后第一杆可按 `P` 声明或取消推球（Push Out）。推球不要求先碰最低号球或碰库；若没有犯规，对手可接手或交还球权。犯规、推球或未满足三球要求时进了 9 号球，只复位 9 号球。
-  - **斯诺克**：12 英尺绿台，15 红、6 彩。红球每颗 1 分，进红后选一颗彩球，彩球进袋后复位。最后一红后仍可选彩一次，再依次清黄 2、绿 3、棕 4、蓝 5、粉 6、黑 7。只剩黑球时，进球或犯规后若同分则重新争黑。
-  - 斯诺克无需指袋。打进红球后自动识别瞄准的彩球，按分值键 `2`–`7` 或 `C` / 单击右键后点选可手动指定，`0` 清除。开球、母球落袋和重新争黑时可按住 `M` 在 D 区内摆放母球。
-  - 犯规给对手加 4–7 分，可由对手接手或让犯规方继续打。若形成斯诺克，可指定其他彩球作为自由球，按目标球分值计分。未解到目标球时，由本地玩家协商是否判 Miss 并回摆，保留罚分。若有直线可打，回摆两次后系统会警告，再次未解到则判负。
-  - 斯诺克 AI 会在 D 区摆球、指定彩球或自由球，结合分差和台面剩余分值选择进攻或防守。AI 只在裁判允许、且原球型有直线可打到目标球正面时考虑要求回摆。AI 犯规后由你决定如何继续。
-  - 点击进入瞄准，鼠标左右转向、前后调整视角，按住 `Shift` 微调，按住左键前后移动缩放。按住 `S` 后拉再前推击球，触球瞬间的速度决定力度，提前松开取消。
-  - 按住 `E` 移动鼠标设置击球点。库边或母球后方的球挡杆时，斜线区标出无法击打的位置。限制随瞄准方向、障碍距离和左右加塞变化，转向避开障碍后恢复原先选择的击点。顺库瞄准同侧底袋时，只要杆尾不受阻，贴库也能打中杆和低杆。
-  - 按住 `Q` 上下移动调节杆尾高度（最高 80°）。加塞时母球先向反侧偏移，抬杆会使母球在台面上向加塞侧弯曲。尝试 70–80° 配合低杆侧旋练习扎杆。
-  - 8 球和 9 球中，抬杆角度、出杆速度和击点共同决定母球是否跳起，无需切换模式。按住 `Q` 抬至约 45°，瞄准母球中心附近快速出杆即可练习跳球。母球飞出台面按落袋处理，斯诺克不启用跳球。
-  - 8 球瞄准时根据母球最先碰到的目标球和切球角度自动指袋。翻袋、组合球或想改选时，按一次 `C` 或单击右键，依次单击目标球和袋口，选完自动返回，手动选择在本杆内锁定。选择时点空白处恢复自动；再次按 `C` 则取消改选。触控板无需同时按左右键。
-  - `M` 移动母球，`V` 平移自由视角（按 `S` 返回）。
-  - 点击右上角的问号（`H`）查看操作说明和当前玩法的规则，点击齿轮（`O`）打开设置。浏览器支持全屏时，点击齿轮右侧的按钮可进入或退出全屏。
-  - 在设置中调节「旋转强度」（0%–200%，默认 100%）。设置按实际倍率自动保存（100% 对应 `1`，200% 对应 `2`），只影响出杆时施加的高低杆和侧旋，不改变击球点或出杆速度。
-  - 在设置中勾选「在母球上显示瞄点」，可通过随球转动的红点观察滚动和侧旋。默认关闭，选择会自动保存，不影响球的运动。
-  - 三种自由练习均可在设置中勾选「自由练习时显示目标球方向」。台呢上的半透明色带与球等宽，显示目标球到下一颗球、库边或袋口的预计路径。按 3.5 m/s（可能越球时按 7 m/s）估算，实际出杆速度会影响弧线和落点。默认关闭，选择会自动保存，对战中不显示。
-  - 音效取自 Freesound 的 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 录音：[球碰球（Za-Games）](https://freesound.org/people/Za-Games/sounds/539854/)、[出杆（ChloePieterse）](https://freesound.org/people/ChloePieterse/sounds/763603/)、[碰库（mccarthy）](https://freesound.org/people/mccarthy@bedmas.com/sounds/42364/)、[落袋（ChloePieterse）](https://freesound.org/people/ChloePieterse/sounds/763601/)。碰库柔化起音，落袋保留短促的入袋声并削弱拖尾共振。录音经裁剪、滤波和电平调整后存为 FLAC，首次启用音效时加载，按撞击速度、位置和同时接触的球数混音。
-  - `T` 俯视，`Esc` 暂停并释放鼠标。自由练习不设判罚，可用 `B` 摆球（拖动、右键移除、点击球号放回、保存或载入球型），`Z` 重练上一杆，`R` 重新开球。
-- [漂移海岸 / Drift Coast](http://127.0.0.1:5173/games/drift-coast/)：在珊瑚湾挑战三圈卡丁车计时赛，需要 WebGL 2。完赛后记录最快单圈和三圈总成绩；再次出发时可与自己的最佳幽灵车比拼走线。
-  - `↑` / `W` 加速，`↓` / `S` 刹车，`←` / `→` 或 `A` / `D` 转向。转弯时按住 `Shift` 漂移集气，充满后按 `Space` 使用氮气加速。蓝色箭头可免费加速。
-  - 触屏自动加速，使用屏幕按键转向、刹车、漂移和使用氮气。`P` / `Esc` 暂停或继续，`R` 重新开始。
-- [逆潮猎潜 / Submarine Hunter](http://127.0.0.1:5173/games/submarine-hunter/)：6 个海域、36 个关卡。使用 `←` / `→` 或 `A` / `D` 移动，`Space` 投弹，`P` 暂停，失败后按 `R` 重试。触屏设备可使用屏幕按键。
-- [幻彩魔方 / Twisty Cube](http://127.0.0.1:5173/games/twisty-cube/)：支持二阶、三阶、四阶，需要 WebGL 2。拖动色块拧动一层，拖动空白处或按住右键拖动来旋转视角。打乱后从第一步开始计时，六面各自同色即完成。各阶进度和最佳用时独立保存。
-  - `U D L R F B` 分别转动上、下、左、右、前、后面，按住 `Shift` 反转。视角改变时，按键仍对应初始方位。
-  - 三阶、四阶按住数字 `2` 再按面键即可转动第二层。例如，四阶的 `2` + `L` 和 `2` + `R` 分别转动左右两个内层。
-  - 方向键旋转视角，`V` 视角归位，`Z` 撤销一步。
-
-游戏左上角的箭头可返回大厅。
-
-## 仓库结构
-
-根包负责大厅与构建工具，游戏和共享库各自是 npm workspace。所有依赖通过根目录的锁文件管理。
+The root package contains the lobby and build tools. Each game and shared package is an npm
+workspace. All workspaces use the root `package-lock.json`.
 
 ```text
-index.html                  大厅入口
-portal/                     大厅界面、双语文字和像素背景
-games/cue-club/             桌面端 Three.js 台球练习、本地双人、人机对战、物理模拟和规则测试
-games/drift-coast/          独立的 Three.js 卡丁车计时赛、图标、配置和测试
-games/submarine-hunter/     独立的 Phaser 4 游戏、图标、配置和测试
-games/twisty-cube/          独立的 Three.js 魔方游戏、图标、配置和测试
-packages/platform/          语言偏好和最近游玩记录，不依赖游戏引擎
-scripts/                    游戏发现、构建和脚手架
-test/                       平台测试
+index.html           Lobby entry point
+portal/              Lobby UI, translations, and pixel art
+games/<id>/          Game metadata, HTML entry point, source, assets, and tests
+packages/platform/   Shared language preferences and recent visits
+scripts/             Game discovery, scaffolding, and site builds
+test/                Catalog and build tests
 ```
 
-## 接入新游戏
+## Add a game
 
-1. 选定稳定的英文小写 ID，用短横线分词。下面用 `my-game` 举例：
+Choose a stable, lowercase, hyphen-separated ID such as `my-game`. The ID `platform` is reserved.
 
-   ```sh
-   npm run create-game -- my-game
-   npm install
-   npm run dev -- my-game
-   ```
+```sh
+npm run create-game -- my-game
+npm install
+npm run dev -- my-game
+```
 
-2. 在 `games/my-game/` 内开发。只在需要的工作区安装引擎，例如 3D 游戏可使用 `npm install three -w @tatogames/my-game`。不需要引擎的游戏可直接使用 DOM 或 Canvas。
-3. 填写 `game.json`，参考[现有游戏配置](./games/submarine-hunter/game.json)。`id` 必须与目录名一致，`title` 和 `description` 均须提供 `zh`、`en`。`category` 可选 `arcade`、`action`、`casual`、`puzzle`、`strategy`；`controls` 按实际支持填写 `keyboard`、`touch`、`mouse`。
-4. 替换脚手架生成的 `icon.svg`。大厅和游戏标签页共用一个轻量 SVG 图标，不再单独制作封面。`icon` 只填游戏目录中的 SVG 文件名；若改名，同步修改 `index.html` 中的图标链接。完善双语操作说明、返回大厅入口和游戏测试。
-5. 将 `published` 改为 `true`，执行 `npm test` 和 `npm run build`。大厅会自动发现游戏，不需要修改列表或路由。草稿仅供本地开发，不进入生产构建。
+The new workspace starts as an unpublished draft. You can open it directly during development,
+but it won't appear in the lobby or the production build.
 
-协作、代码注释、存档和提交规范见 [AGENTS.md](./AGENTS.md)。
+1. Develop in `games/my-game/`. Install any engine in that workspace only, for example with
+   `npm install three -w @tatogames/my-game`. You can also use the DOM or Canvas without an engine.
+2. Fill in `game.json` according to the [catalog schema](./scripts/catalog.ts):
+   - Match `id` to the directory name.
+   - Provide `title` and `description` in both `en` and `zh`.
+   - Choose one `category`: `arcade`, `action`, `casual`, `puzzle`, or `strategy`.
+   - List only supported inputs in `controls`: `keyboard`, `touch`, or `mouse`.
+3. Replace `icon.svg` with a lightweight SVG. The lobby and browser tab share this icon. If you
+   rename it, update the `icon` filename in `game.json` and the favicon link in `index.html`.
+4. Explain the goal and controls in both languages, keep the main menu's `../../` link to the
+   lobby, and add tests.
+5. Set `published` to `true` and run `npm test` and `npm run build`. The lobby discovers the
+   game automatically. No manual listing or route changes are needed.
 
-## 构建与部署
+See [AGENTS.md](./AGENTS.md) for coding, testing, storage, and commit conventions.
 
-- [站点脚本](./scripts/site.ts) 将大厅和已发布游戏的 HTML 作为同一次 Vite 多页面构建的入口。大厅只加载平台代码和游戏图标，不加载游戏引擎。
-- 游戏入口和图标保留在 `dist/games/<id>/`。`dist/assets/` 存放共享模块、样式等资源。Phaser 和 Three.js 分开打包，使用同一引擎的游戏可复用相同的文件；只有部分游戏使用的扩展按需拆分。依赖仍声明在使用它的工作区。
-- 将整个 `dist/` 一起部署，不要单独复制游戏子目录。支持挂在子路径下，服务器需为目录 URL 提供 `index.html`，不要把游戏路径统一重写到大厅。
-- 建议对带内容哈希的资源设置长期缓存（`Cache-Control: public, max-age=31536000, immutable`）。HTML 和固定文件名的图标应允许重新验证，避免发布后继续引用旧版本。
+## Build and deploy
 
-## 存档
+The [site script](./scripts/site.ts) builds the lobby and all published games together as a Vite
+multi-page site. The lobby loads game icons but no game engines. Vite bundles Phaser and Three.js
+separately so games can share an engine without loading unrelated engines or add-ons.
 
-- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。各游戏独立保存进度：`cue-club.v1`（设置及 8 球、9 球、斯诺克各一组练习球型）、`drift-coast.v1`（含最佳幽灵车轨迹）、`submarine-hunter.v2` 和 `twisty-cube.v1`。
-- 存档位于浏览器的 `localStorage`。协议、域名、端口相同即可沿用原有进度；切换端口或从 `127.0.0.1` 换成 `localhost` 会使用不同的存储。
+- Deploy the entire `dist/` directory. Each game's HTML and icon live in `dist/games/<id>/`,
+  while shared assets live in `dist/assets/`.
+- Serve `index.html` for directory URLs, including when hosting under a subdirectory. Do not
+  rewrite game URLs to the lobby.
+- Use `Cache-Control: public, max-age=31536000, immutable` for content-hashed assets. Allow
+  browsers to revalidate HTML and icons with stable filenames.
+
+## Local storage
+
+The platform stores the language preference in `tatogames.language` and up to 12 recently
+visited game IDs in `tatogames.recent`. Each game stores its own progress and settings under a
+unique, versioned key such as `my-game.v1`.
+
+Browser `localStorage` is scoped to the origin. To keep using the same saves, use the same
+protocol, hostname, and port. For example, `127.0.0.1` and `localhost` have separate storage.
+
+## Audio credits
+
+The following [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound
+were edited and converted to FLAC: [ball impact](https://freesound.org/people/Za-Games/sounds/539854/)
+by Za-Games, [cue strike](https://freesound.org/people/ChloePieterse/sounds/763603/) and
+[pocket drop](https://freesound.org/people/ChloePieterse/sounds/763601/) by ChloePieterse, and
+[cushion impact](https://freesound.org/people/mccarthy@bedmas.com/sounds/42364/) by mccarthy.
