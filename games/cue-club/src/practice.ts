@@ -1,9 +1,14 @@
-import { Game, type Setup } from './game.ts'
-import { ball, respot, Simulation } from './physics.ts'
+import { Game, type Discipline, type Setup } from './game.ts'
+import { nineOrder } from './nine-ball.ts'
+import { ball, rack, respot, Simulation } from './physics.ts'
 import type { Point } from './table.ts'
 
 export class Practice extends Game {
   result: 'scratch' | 'made' | 'missed' | 'clear' | null = null
+
+  constructor(discipline: Discipline = 'eight') {
+    super(discipline, discipline === 'nine' ? rack(nineOrder()) : rack())
+  }
 
   override strike(speed: number, spinStrength?: number) {
     super.strike(speed, spinStrength)

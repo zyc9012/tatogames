@@ -224,12 +224,13 @@ export class View {
   }
 
   draw(balls: Ball[], focus: Point, aim: Aim, overhead: boolean, pull: number | null, rise: number) {
-    for (const b of balls) {
-      const mesh = this.balls[b.id]!
-      const shadow = this.shadows[b.id]!
-      mesh.visible = b.fall < 1
-      shadow.visible = b.pocket === null
-      if (!mesh.visible) continue
+    // Both disciplines reuse the same meshes, including the six absent in 9-ball.
+    for (const [id, mesh] of this.balls.entries()) {
+      const b = balls[id]
+      const shadow = this.shadows[id]!
+      mesh.visible = !!b && b.fall < 1
+      shadow.visible = b?.pocket === null
+      if (!b || !mesh.visible) continue
 
       mesh.position.set(b.x, radius, b.z)
       mesh.quaternion.fromArray(b.rotation)

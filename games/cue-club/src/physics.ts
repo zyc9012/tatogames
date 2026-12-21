@@ -63,11 +63,15 @@ export function ball(id: number, x: number, z: number): Ball {
 export function rack(numbers = [1, 10, 3, 4, 8, 14, 13, 6, 11, 2, 7, 9, 5, 15, 12]) {
   const balls = [ball(0, 0, headSpot)]
   const pitch = diameter + 1e-8
+  const diamond = numbers.length === 9
+  const rows = diamond ? [1, 2, 3, 2, 1] : [1, 2, 3, 4, 5]
 
-  for (let row = 0; row < 5; row++) {
-    for (let i = 0; i <= row; i++) {
+  // The foot spot anchors the centre of a diamond but the apex of a triangle.
+  for (const [row, width] of rows.entries()) {
+    const z = -headSpot - (row - (diamond ? 2 : 0)) * pitch * Math.sqrt(3) / 2
+    for (let i = 0; i < width; i++) {
       const id = numbers[balls.length - 1]!
-      balls.push(ball(id, (i - row / 2) * pitch, -headSpot - row * pitch * Math.sqrt(3) / 2))
+      balls.push(ball(id, (i - (width - 1) / 2) * pitch, z))
     }
   }
 
@@ -339,6 +343,7 @@ function collide(balls: Ball[], hit: Contact): Hit {
 export class Simulation {
   balls: Ball[]
   moving = false
+  readonly headCrossings = new Set<number>()
   private pending = 0
 
   constructor(balls = rack()) {
@@ -366,6 +371,7 @@ export class Simulation {
     cue.side = spin * shot.side * shot.speed
 
     this.moving = true
+    this.headCrossings.clear()
     this.pending = 0
   }
 
@@ -384,7 +390,10 @@ export class Simulation {
         for (const b of this.balls) {
           if (b.pocket !== null || (!b.vx && !b.vz)) continue
           b.x += b.vx * dt
-          b.z += b.vz * dt
+          const z = b.z + b.vz * dt
+          // A ball may cross the head string and rebound before the next frame.
+          if (b.id && b.z <= headSpot && z > headSpot) this.headCrossings.add(b.id)
+          b.z = z
         }
 
         remaining -= dt

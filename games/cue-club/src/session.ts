@@ -13,7 +13,7 @@ export type Gesture = 'aim' | 'spin' | 'stroke' | 'pan' | 'zoom' | 'move' | 'cal
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Session {
-  practice = new Practice()
+  private practices = { eight: new Practice(), nine: new Practice('nine') }
   match: Match | null = null
   state: State = 'ready'
   gesture: Gesture = 'aim'
@@ -27,10 +27,15 @@ export class Session {
   selected: number | null = null
   candidate: Point | null = null
   blocked = false
-  note: 'saved' | 'loaded' | 'needCall' | 'wrongCall' | 'noHand' | 'noBreakCall' | 'blocked' | 'behindOnly' | null = null
+  note: 'saved' | 'loaded' | 'needCall' | 'wrongCall' | 'noHand' | 'noBreakCall' | 'blocked' | 'behindOnly' |
+    'noNineCall' | 'noPush' | null = null
 
   private age = 0
   private rise = 0
+
+  get practice() {
+    return this.practices[profile.discipline]
+  }
 
   get game() {
     return this.match ?? this.practice
@@ -60,7 +65,7 @@ export class Session {
   reset(undo = false) {
     if (this.match || (undo && !this.practice.previous)) return
     if (undo) this.practice.undo()
-    else this.practice = new Practice()
+    else this.practices[profile.discipline] = new Practice(profile.discipline)
 
     this.resetView()
     if (!undo) this.top = false
@@ -77,6 +82,10 @@ export class Session {
     if (this.free && action !== 'pan' && action !== 'zoom') return
 
     this.note = null
+    if (action === 'call' && this.game.discipline === 'nine') {
+      this.note = 'noNineCall'
+      return
+    }
     if (this.match) {
       if (!this.match.active) return
       if (action === 'stroke' && !this.match.canStrike) this.note = 'needCall'

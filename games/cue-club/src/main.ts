@@ -3,8 +3,8 @@ import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platfor
 import { id } from '../game.json'
 import { button, display, languages, localize, numbers } from './hud.ts'
 import { words } from './locale.ts'
-import { Match, type BreakChoice } from './match.ts'
-import { profile, save, storageError } from './profile.ts'
+import { Match, type MatchChoice } from './match.ts'
+import { layoutKey, profile, save, storageError } from './profile.ts'
 import { Session, type Gesture, type State } from './session.ts'
 import { enableSound } from './sound.ts'
 import { View } from './view.ts'
@@ -176,9 +176,17 @@ function newMatch(match: Match) {
 }
 
 function safety() {
-  if (!session.match || session.free || session.gesture !== 'aim') return
+  if (session.match?.discipline !== 'eight' || session.free || session.gesture !== 'aim') return
   session.note = null
   session.match.toggleSafety()
+  invalidate()
+}
+
+function pushOut() {
+  const { match } = session
+  if (match?.discipline !== 'nine' || match.rolling || session.free || session.gesture !== 'aim') return
+  session.note = match.pushOut ? null : 'noPush'
+  match.togglePushOut()
   invalidate()
 }
 
@@ -196,12 +204,12 @@ function confirmAction(action: 'concede' | 'restartMatch' | 'leaveMatch') {
     else if (action === 'concede') {
       match.concede()
       handoff()
-    } else leaveMatch()
+    } else showPractice()
   }
   confirmation.showModal()
 }
 
-function leaveMatch() {
+function showPractice() {
   session.match = null
   session.resetView()
   session.top = false
@@ -327,6 +335,7 @@ window.addEventListener('keydown', event => {
   else if (session.state === 'playing') {
     session.fine = event.shiftKey
     if (code === 'KeyF') safety()
+    if (code === 'KeyP') pushOut()
     if (code === 'KeyC') toggleCall()
     const action = gestures[code]
 
@@ -348,7 +357,7 @@ window.addEventListener('keyup', event => {
 
 for (const [i, number] of numbers.entries()) {
   number.addEventListener('click', () => {
-    if (session.state !== 'edit') return
+    if (session.state !== 'edit' || !session.practice.balls[i + 1]) return
 
     session.cancel()
     session.note = null
@@ -371,7 +380,7 @@ button('straight').addEventListener('click', () => {
 
 button('save').addEventListener('click', () => {
   if (session.state !== 'edit') return
-  profile.layout = session.game.balls.map(({ x, z, pocket }) => pocket === null ? { x, z } : null)
+  profile[layoutKey()] = session.practice.balls.map(({ x, z, pocket }) => pocket === null ? { x, z } : null)
   save()
   if (!storageError) session.note = 'saved'
   notice()
@@ -379,13 +388,24 @@ button('save').addEventListener('click', () => {
 })
 
 button('load').addEventListener('click', () => {
-  if (session.state !== 'edit' || !profile.layout) return
+  const layout = profile[layoutKey()]
+  if (session.state !== 'edit' || !layout) return
   clearTable()
-  profile.layout.forEach((point, i) => {
-    if (point) session.game.place(i, point)
+  layout.forEach((point, i) => {
+    if (point) session.practice.place(i, point)
   })
   session.note = 'loaded'
 })
+
+for (const discipline of ['eight', 'nine'] as const) {
+  button(discipline).addEventListener('click', () => {
+    if (session.match || discipline === profile.discipline) return
+
+    profile.discipline = discipline
+    save()
+    showPractice()
+  })
+}
 
 button('enter').addEventListener('click', play)
 button('help').addEventListener('click', guide)
@@ -396,6 +416,7 @@ button('empty').addEventListener('click', clearTable)
 button('undo').addEventListener('click', () => reset(true))
 button('reset').addEventListener('click', () => reset())
 button('safety').addEventListener('click', safety)
+button('pushOut').addEventListener('click', pushOut)
 
 button('versus').addEventListener('click', () => setup.showModal())
 button('cancelSetup').addEventListener('click', () => setup.close())
@@ -404,6 +425,7 @@ setup.querySelector('form')!.addEventListener('submit', event => {
   event.preventDefault()
   const value = (id: string) => setup.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!.value.trim()
   const match = new Match({
+    discipline: profile.discipline,
     names: [value('name0'), value('name1')],
     opener: value('opener') === '1' ? 1 : 0,
     raceTo: Number(value('raceTo')),
@@ -413,10 +435,10 @@ setup.querySelector('form')!.addEventListener('submit', event => {
   newMatch(match)
 })
 
-for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak'] satisfies BreakChoice[]) {
+for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak', 'passBack'] satisfies MatchChoice[]) {
   button(choice).addEventListener('click', () => {
     session.match!.choose(choice)
-    if (choice === 'giveBreak') return handoff()
+    if (choice === 'giveBreak' || choice === 'passBack') return handoff()
     session.resetView()
     play()
   })
@@ -424,7 +446,7 @@ for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak'] satisfies Brea
 
 button('concede').addEventListener('click', () => confirmAction('concede'))
 button('leaveMatch').addEventListener('click', () => {
-  if (session.match?.finished) leaveMatch()
+  if (session.match?.finished) showPractice()
   else confirmAction('leaveMatch')
 })
 button('nextRack').addEventListener('click', () => {

@@ -1,20 +1,23 @@
-import { groupOf, judge, legalTarget, matchOrder, ShotLog, spotEight, type Group, type Hand } from './eight-ball.ts'
-import { Game, type Setup } from './game.ts'
+import { groupOf, judge, legalTarget, matchOrder, type Group } from './eight-ball.ts'
+import { Game, type Discipline, type Setup } from './game.ts'
+import { judgeNine, nineOrder, type PushOut } from './nine-ball.ts'
 import { rack, respot, Simulation, type Hit } from './physics.ts'
+import { ShotLog, spotBall, type Hand } from './rules.ts'
 import { aim } from './stroke.ts'
 import { headSpot, pockets, type Point } from './table.ts'
 
 export type Player = 0 | 1
 
 export interface MatchOptions {
+  discipline?: Discipline
   names: [string, string]
   opener: Player
   raceTo: number
   seconds: number
 }
 
-export type MatchResult = ReturnType<typeof judge> | 'timeout' | 'conceded'
-export type BreakChoice = 'accept' | 'spot' | 'takeBreak' | 'giveBreak'
+export type MatchResult = ReturnType<typeof judge | typeof judgeNine> | 'timeout' | 'conceded' | 'threeFouls'
+export type MatchChoice = 'accept' | 'spot' | 'takeBreak' | 'giveBreak' | 'passBack'
 
 function opponent(player: Player): Player {
   return player === 0 ? 1 : 0
@@ -22,6 +25,12 @@ function opponent(player: Player): Player {
 
 function playerStats() {
   return { shots: 0, made: 0, fouls: 0 }
+}
+
+function matchRack(discipline: Discipline) {
+  const balls = rack(discipline === 'nine' ? nineOrder() : matchOrder())
+  balls[0] = respot(balls, true)
+  return balls
 }
 
 export class Match extends Game {
@@ -32,6 +41,9 @@ export class Match extends Game {
   winner: Player | null = null
   breaking = true
   safety = false
+  pushOut: PushOut = null
+  foulRun: [number, number] = [0, 0]
+  spottedNine = false
   hand: Hand = 'head'
   result: MatchResult | null = null
   secondsLeft: number
@@ -39,7 +51,8 @@ export class Match extends Game {
   private log = new ShotLog()
 
   constructor(options: MatchOptions) {
-    super()
+    const { discipline = 'eight' } = options
+    super(discipline, matchRack(discipline))
     if (![1, 3, 5].includes(options.raceTo) || ![0, 30, 60].includes(options.seconds)) {
       throw new RangeError('Invalid match format')
     }
@@ -47,7 +60,6 @@ export class Match extends Game {
     this.options = options
     this.turn = options.opener
     this.secondsLeft = options.seconds
-    this.startRack(this.turn)
   }
 
   get finished() {
@@ -60,7 +72,12 @@ export class Match extends Game {
   }
 
   get decision() {
-    return this.result === 'shortBreak' || this.result === 'breakEight' || this.result === 'breakEightScratch'
+    return this.result === 'shortBreak' || this.result === 'breakEight' || this.result === 'breakEightScratch' ||
+      this.tableOffered
+  }
+
+  get tableOffered() {
+    return this.result === 'softBreak' || this.result === 'pushPlayed'
   }
 
   get active() {
@@ -77,7 +94,8 @@ export class Match extends Game {
   }
 
   canCall(id: number) {
-    return this.active && !this.breaking && !this.rolling && legalTarget(this.balls, this.group, id)
+    return this.discipline === 'eight' && this.active && !this.breaking && !this.rolling &&
+      legalTarget(this.balls, this.group, id)
   }
 
   override get automaticCall() {
@@ -90,7 +108,7 @@ export class Match extends Game {
 
   get canStrike() {
     if (!this.active || this.rolling) return false
-    if (this.breaking || this.safety) return true
+    if (this.discipline === 'nine' || this.breaking || this.safety) return true
     const { ball, pocket } = this.automaticCall ?? this.call
     return ball !== null && this.canCall(ball) && pocket !== null && !!pockets[pocket]
   }
@@ -101,15 +119,21 @@ export class Match extends Game {
   }
 
   toggleSafety() {
-    if (!this.active || this.rolling || this.breaking) return
+    if (this.discipline !== 'eight' || !this.active || this.rolling || this.breaking) return
     this.safety = !this.safety
     this.call = { ball: null, pocket: null }
+  }
+
+  togglePushOut() {
+    if (!this.active || this.rolling || !this.pushOut) return
+    this.pushOut = this.pushOut === 'available' ? 'declared' : 'available'
   }
 
   override strike(speed: number, spinStrength?: number) {
     super.strike(speed, spinStrength)
     this.log = new ShotLog()
     this.result = null
+    this.spottedNine = false
     this.stats[this.turn].shots++
   }
 
@@ -121,12 +145,17 @@ export class Match extends Game {
   }
 
   protected settle(setup: Setup) {
+    this.secondsLeft = this.options.seconds
+    if (this.discipline === 'nine') {
+      this.settleNine(setup)
+      return
+    }
+
     const result = judge(this, setup, this.log)
     const stats = this.stats[this.turn]
     this.result = result
     this.breaking = this.safety = false
     this.hand = null
-    this.secondsLeft = this.options.seconds
 
     switch (result) {
       case 'breakPot':
@@ -166,8 +195,49 @@ export class Match extends Game {
     }
   }
 
+  private settleNine(setup: Setup) {
+    const result = judgeNine(this, setup.balls, this.log, this.simulation.headCrossings)
+    const wasBreak = this.breaking
+    const won = result === 'goldenBreak' || result === 'comboNine' || result === 'wonNine'
+    this.result = result
+    this.breaking = false
+    this.hand = this.pushOut = null
+
+    if (!won && this.log.pockets.has(9)) {
+      spotBall(this.balls, 9)
+      this.spottedNine = true
+    }
+
+    if (result === 'cueScratch' || result === 'wrongFirst' || result === 'noContact' ||
+      result === 'noRail' || result === 'weakBreak') {
+      this.foul('any')
+      return
+    }
+
+    // A legal miss also breaks the shooter's streak, never the opponent's.
+    this.foulRun[this.turn] = 0
+    if (this.tableOffered) {
+      this.turn = opponent(this.turn)
+      return
+    }
+
+    this.stats[this.turn].made += this.log.pockets.size
+    if (won) this.win(this.turn)
+    else {
+      if (wasBreak) this.pushOut = 'available'
+      if (result === 'nineMiss') this.turn = opponent(this.turn)
+    }
+  }
+
   private foul(hand: 'head' | 'any') {
     this.stats[this.turn].fouls++
+    if (this.discipline === 'nine' && ++this.foulRun[this.turn] === 3) {
+      this.hand = null
+      this.result = 'threeFouls'
+      this.win(opponent(this.turn))
+      return
+    }
+
     this.turn = opponent(this.turn)
     this.hand = hand
     if (this.cue.pocket !== null) this.balls[0] = respot(this.balls, hand === 'head')
@@ -179,6 +249,8 @@ export class Match extends Game {
     if (this.secondsLeft > 0) return false
 
     this.result = 'timeout'
+    this.pushOut = null
+    this.spottedNine = false
     this.foul(this.breaking ? 'head' : 'any')
     this.secondsLeft = this.options.seconds
     this.call = { ball: null, pocket: null }
@@ -187,8 +259,20 @@ export class Match extends Game {
     return true
   }
 
-  choose(choice: BreakChoice) {
-    if (!this.decision) throw new Error('No break decision pending')
+  choose(choice: MatchChoice) {
+    if (!this.decision) throw new Error('No decision pending')
+    if (this.tableOffered) {
+      if (choice !== 'accept' && choice !== 'passBack') throw new Error('Invalid table choice')
+      if (choice === 'passBack') {
+        this.turn = opponent(this.turn)
+        // Only the original breaker may push after a deficient three-ball break.
+        if (this.result === 'softBreak') this.pushOut = 'available'
+      }
+      this.result = null
+      this.spottedNine = false
+      return
+    }
+
     const short = this.result === 'shortBreak'
     if (choice === 'takeBreak' || (short && choice === 'giveBreak')) {
       this.startRack(choice === 'takeBreak' ? this.turn : opponent(this.turn))
@@ -196,7 +280,7 @@ export class Match extends Game {
     }
 
     if (choice !== (short ? 'accept' : 'spot')) throw new Error('Invalid break choice')
-    if (choice === 'spot') spotEight(this.balls)
+    if (choice === 'spot') spotBall(this.balls, 8)
     this.result = null
   }
 
@@ -208,6 +292,8 @@ export class Match extends Game {
   concede() {
     if (!this.active || this.rolling) throw new Error('Cannot concede now')
     this.result = 'conceded'
+    this.spottedNine = false
+    this.pushOut = null
     this.win(opponent(this.turn))
   }
 
@@ -217,8 +303,7 @@ export class Match extends Game {
   }
 
   private startRack(breaker: Player) {
-    this.simulation = new Simulation(rack(matchOrder()))
-    this.balls[0] = respot(this.balls, true)
+    this.simulation = new Simulation(matchRack(this.discipline))
     this.aim = aim()
     this.call = { ball: null, pocket: null }
     this.previous = null
@@ -226,6 +311,9 @@ export class Match extends Game {
     this.turn = breaker
     this.breaking = true
     this.safety = false
+    this.pushOut = null
+    this.foulRun = [0, 0]
+    this.spottedNine = false
     this.hand = 'head'
     this.solids = this.winner = this.result = null
     this.secondsLeft = this.options.seconds

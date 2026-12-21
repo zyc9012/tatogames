@@ -1,9 +1,9 @@
 import type { Setup } from './game.ts'
-import { ball, canPlace, type Ball, type Hit } from './physics.ts'
-import { headSpot, radius } from './table.ts'
+import type { Ball } from './physics.ts'
+import { shuffle, type Hand, type ShotLog } from './rules.ts'
+import { headSpot } from './table.ts'
 
 export type Group = 'solids' | 'stripes'
-export type Hand = 'head' | 'any' | null
 
 export function groupOf(id: number): Group | null {
   if (id >= 1 && id <= 7) return 'solids'
@@ -25,14 +25,7 @@ export function legalTarget(balls: Ball[], group: Group | null, id: number) {
 }
 
 export function matchOrder() {
-  const ids = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15]
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    const temp = ids[i]!
-    ids[i] = ids[j]!
-    ids[j] = temp
-  }
-
+  const ids = shuffle([1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15])
   ids.splice(4, 0, 8)
   const corner = groupOf(ids[10]!)
   if (groupOf(ids[14]!) === corner) {
@@ -43,44 +36,6 @@ export function matchOrder() {
   }
 
   return ids
-}
-
-export function spotEight(balls: Ball[]) {
-  // Every obstacle excludes an interval on the long string. Try the foot
-  // spot, then the nearest free interval towards the foot rail, then up-table.
-  const foot = -headSpot
-  const candidates = [foot]
-  for (const b of balls) {
-    if (b.id === 8 || b.pocket !== null) continue
-    const clearance = 2 * radius + (b.id === 0 ? 0.001 : 1e-8)
-    if (Math.abs(b.x) >= clearance) continue
-    const dz = Math.sqrt(clearance ** 2 - b.x ** 2)
-    candidates.push(b.z - dz, b.z + dz)
-  }
-
-  const order = candidates.filter(z => z <= foot).sort((a, b) => b - a)
-    .concat(candidates.filter(z => z > foot).sort((a, b) => a - b))
-  const z = order.find(z => canPlace(balls, 8, { x: 0, z }))
-  if (z === undefined) throw new Error('No legal spot for the eight')
-  balls[8] = ball(8, 0, z)
-}
-
-export class ShotLog {
-  first: number | null = null
-  crossedHead = false
-  rails = new Set<number>()
-  pockets = new Map<number, number>()
-
-  record(hit: Hit, cueZ: number) {
-    if (this.first === null) {
-      // Before first contact, the cue ball can reverse direction only at a rail.
-      if (cueZ <= headSpot) this.crossedHead = true
-      if (hit.type === 'ball' && (!hit.ball || !hit.target)) this.first = hit.ball || hit.target
-    }
-
-    if (hit.type === 'rail' && this.first !== null) this.rails.add(hit.ball)
-    if (hit.type === 'pocket') this.pockets.set(hit.ball, hit.target)
-  }
 }
 
 interface Turn {
@@ -97,8 +52,7 @@ export function judge(turn: Turn, { balls, call }: Pick<Setup, 'balls' | 'call'>
     if (pockets.has(8)) return scratch ? 'breakEightScratch' : 'breakEight'
     if (scratch) return 'breakScratch'
     if (pockets.size) return 'breakPot'
-    const objectRails = rails.size - Number(rails.has(0))
-    return objectRails < 4 ? 'shortBreak' : 'dryBreak'
+    return log.objectRails < 4 ? 'shortBreak' : 'dryBreak'
   }
 
   // Eligibility is determined before the stroke. The last group ball and

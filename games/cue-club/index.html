@@ -71,6 +71,10 @@
       </div>
 
       <div id="prompt">
+        <div id="disciplines" role="group" data-label="discipline">
+          <button id="eight" data-text="eightBall" aria-pressed="true"></button>
+          <button id="nine" data-text="nineBall" aria-pressed="false"></button>
+        </div>
         <div id="turnInfo" aria-live="polite" hidden>
           <h2 id="turnTitle"></h2>
           <p id="ruling"></p>
@@ -80,7 +84,7 @@
           <thead>
             <tr>
               <th data-text="player"></th><th data-text="score"></th><th data-text="shots"></th>
-              <th data-text="callsMade"></th><th data-text="fouls"></th>
+              <th id="madeLabel" data-text="callsMade"></th><th data-text="fouls"></th>
             </tr>
           </thead>
           <tbody>
@@ -97,6 +101,7 @@
           </button>
           <button id="versus" class="secondary" data-text="versus"></button>
           <button id="accept" class="primary" data-text="accept" hidden></button>
+          <button id="passBack" class="secondary" data-text="passBack" hidden></button>
           <button id="spot" class="primary" data-text="spot" hidden></button>
           <button id="takeBreak" class="secondary" data-text="takeBreak" hidden></button>
           <button id="giveBreak" class="secondary" data-text="giveBreak" hidden></button>
@@ -135,7 +140,8 @@
         <button id="top"><kbd>T</kbd><span data-text="top"></span></button>
         <button id="edit" class="practice-only"><kbd>B</kbd><span data-text="edit"></span></button>
         <button id="undo" class="practice-only" disabled><kbd>Z</kbd><span data-text="undo"></span></button>
-        <button id="safety" class="match-only" data-label="safety" aria-keyshortcuts="F"><kbd>F</kbd><span data-text="safety"></span></button>
+        <button id="safety" class="match-only eight-only" data-label="safety" aria-keyshortcuts="F"><kbd>F</kbd><span data-text="safety"></span></button>
+        <button id="pushOut" data-label="pushOut" aria-keyshortcuts="P" hidden><kbd>P</kbd><span data-text="pushOut"></span></button>
         <button id="reset"><kbd>R</kbd><span id="resetLabel" data-text="reset"></span></button>
       </div>
 
@@ -201,13 +207,21 @@
         </button>
       </form>
 
-      <p class="practice-only" data-text="goal"></p>
-      <p class="match-only" data-text="matchGoal"></p>
-      <details class="match-only">
+      <p class="practice-only eight-only" data-text="goal"></p>
+      <p class="practice-only nine-only" data-text="nineGoal"></p>
+      <p class="match-only eight-only" data-text="matchGoal"></p>
+      <p class="match-only nine-only" data-text="nineMatchGoal"></p>
+      <details class="match-only eight-only">
         <summary data-text="rules"></summary>
         <p data-text="breakRules"></p>
         <p data-text="turnRules"></p>
         <p data-text="eightRules"></p>
+      </details>
+      <details class="match-only nine-only">
+        <summary data-text="nineRules"></summary>
+        <p data-text="nineBreakRules"></p>
+        <p data-text="nineTurnRules"></p>
+        <p data-text="nineFoulRules"></p>
       </details>
       <dl>
         <dt data-text="mouse"></dt><dd data-text="aimHelp"></dd>
@@ -216,10 +230,11 @@
         <dt data-text="left"></dt><dd data-text="zoomHelp"></dd>
         <dt>V</dt><dd data-text="lookHelp"></dd>
         <dt>M</dt><dd class="practice-only" data-text="moveHelp"></dd><dd class="match-only" data-text="handHelp"></dd>
-        <dt data-text="right"></dt><dd data-text="callHelp"></dd>
+        <dt class="eight-only" data-text="right"></dt><dd class="eight-only" data-text="callHelp"></dd>
         <dt class="practice-only">B</dt><dd class="practice-only" data-text="editHelp"></dd>
         <dt class="practice-only">T / Z / R</dt><dd class="practice-only" data-text="shortcuts"></dd>
-        <dt class="match-only">F</dt><dd class="match-only" data-text="safetyHelp"></dd>
+        <dt class="match-only eight-only">F</dt><dd class="match-only eight-only" data-text="safetyHelp"></dd>
+        <dt class="match-only nine-only">P</dt><dd class="match-only nine-only" data-text="pushHelp"></dd>
         <dt class="match-only">T / R</dt><dd class="match-only" data-text="matchKeys"></dd>
         <dt>Esc / H</dt><dd data-text="pauseHelp"></dd>
       </dl>

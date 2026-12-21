@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { judge, ShotLog, spotEight } from '../src/eight-ball.ts'
+import { judge } from '../src/eight-ball.ts'
 import { Match, type MatchOptions } from '../src/match.ts'
 import { ball, canPlace, rack } from '../src/physics.ts'
+import { ShotLog, spotBall } from '../src/rules.ts'
 import { headSpot, radius } from '../src/table.ts'
 
 const options: MatchOptions = { names: ['Lin', 'Sam'], opener: 0, raceTo: 1, seconds: 0 }
@@ -258,7 +259,7 @@ test('the eight is spotted on the long string without disturbing an occupied foo
   const balls = [ball(0, 0, -headSpot - 2 * radius), ball(1, 0, -headSpot)]
   for (let id = 2; id <= 8; id++) balls.push(ball(id, 0.4, id * 0.1))
   balls[8]!.pocket = 4
-  spotEight(balls)
+  spotBall(balls, 8)
   assert.equal(balls[1]!.z, -headSpot)
   assert.equal(balls[8]!.x, 0)
   assert.ok(balls[8]!.z < -headSpot - 4 * radius)

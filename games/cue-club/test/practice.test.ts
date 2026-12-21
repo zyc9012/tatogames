@@ -227,7 +227,8 @@ test('spin input slides along the rail limit and stays inside the tip circle', (
 
 test('profiles preserve the shot multiplier and opt in to cue ball dots independently', async t => {
   const key = 'cue-club.v1'
-  const settings = { sound: false, sensitivity: 1, power: 1, spinStrength: 0.75, invert: true, follow: false, layout: null }
+  const layout = [{ x: 0, z: 0.4 }, { x: -0.1, z: 0 }, ...Array(14).fill(null)]
+  const settings = { sound: false, sensitivity: 1, power: 1, spinStrength: 0.75, invert: true, follow: false, layout }
   const store = new Map([[key, JSON.stringify(settings)]])
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 
@@ -243,15 +244,20 @@ test('profiles preserve the shot multiplier and opt in to cue ball dots independ
     else Reflect.deleteProperty(globalThis, 'localStorage')
   })
 
-  const { profile, save } = await import('../src/profile.ts')
+  const { profile, save, layoutKey } = await import('../src/profile.ts')
   assert.equal(profile.spinStrength, settings.spinStrength)
   assert.equal(profile.cueDots, false)
+  assert.deepEqual(profile[layoutKey()], layout)
 
+  profile.discipline = 'nine'
+  assert.equal(profile[layoutKey()], null)
+  const nineLayout = [{ x: 0.1, z: 0.15 }, ...Array(9).fill(null)]
+  profile[layoutKey()] = nineLayout
   profile.cueDots = true
   for (const spinStrength of [0, 1, 1.25, 2]) {
     profile.spinStrength = spinStrength
     save()
-    assert.deepEqual(JSON.parse(store.get(key)!), { ...settings, spinStrength, cueDots: true })
+    assert.deepEqual(JSON.parse(store.get(key)!), { ...settings, spinStrength, cueDots: true, discipline: 'nine', nineLayout })
   }
 })
 

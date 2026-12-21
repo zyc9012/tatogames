@@ -2,6 +2,8 @@ import { aimedContact, ball, canPlace, defaultSpinStrength, Simulation, type Bal
 import { aim, limitSpin, type Aim } from './stroke.ts'
 import { pockets, type Point } from './table.ts'
 
+export type Discipline = 'eight' | 'nine'
+
 export interface Call {
   ball: number | null
   pocket: number | null
@@ -15,12 +17,18 @@ export interface Setup {
 }
 
 export abstract class Game {
-  simulation = new Simulation()
+  readonly discipline: Discipline
+  simulation: Simulation
   aim = aim()
   call: Call = { ball: null, pocket: null }
   previous: Setup | null = null
   shots = 0
   speed = 0
+
+  constructor(discipline: Discipline, balls: Ball[]) {
+    this.discipline = discipline
+    this.simulation = new Simulation(balls)
+  }
 
   get balls() {
     return this.simulation.balls
@@ -39,7 +47,7 @@ export abstract class Game {
   }
 
   get automaticCall() {
-    if (this.rolling || this.call.ball !== null || this.call.pocket !== null) return null
+    if (this.discipline === 'nine' || this.rolling || this.call.ball !== null || this.call.pocket !== null) return null
     const contact = aimedContact(this.balls, this.aim.angle)
     if (!contact) return null
 
@@ -105,7 +113,7 @@ export abstract class Game {
   protected abstract settle(setup: Setup): void
 
   canPlace(id: number, point: Point) {
-    return !this.rolling && canPlace(this.balls, id, point)
+    return !this.rolling && !!this.balls[id] && canPlace(this.balls, id, point)
   }
 
   place(id: number, point: Point) {
