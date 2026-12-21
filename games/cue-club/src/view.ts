@@ -173,10 +173,12 @@ export class View {
   }
 
   project(point: Point, height = this.layout.radius) {
-    const p = new Vector3(point.x, height, point.z).project(this.camera)
+    const p = new Vector3(point.x, height, point.z).applyMatrix4(this.camera.matrixWorldInverse)
+    const radius = this.layout.radius * this.camera.projectionMatrix.elements[5] * this.height / (-2 * p.z)
+    p.applyMatrix4(this.camera.projectionMatrix)
     if (p.z < -1 || p.z > 1) return null
 
-    return { x: (p.x + 1) * this.width / 2, y: (1 - p.y) * this.height / 2 }
+    return { x: (p.x + 1) * this.width / 2, y: (1 - p.y) * this.height / 2, radius }
   }
 
   // Used in the top-down layout editor and call mode. Pick on the plane

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ball, canPlace, maxSpeed, maxSpin, minimumTop, Simulation, type Hit } from '../src/physics.ts'
+import { ball, canPlace, maxSpeed, maxSpin, minimumTop, objectPath, Simulation, type Hit } from '../src/physics.ts'
 import { Practice } from '../src/practice.ts'
 import { adjustSpin, aim, Stroke } from '../src/stroke.ts'
 import { halfLength, halfWidth, headSpot, pockets, radius } from '../src/table.ts'
@@ -225,7 +225,7 @@ test('spin input slides along the rail limit and stays inside the tip circle', (
   assert.ok(game.cue.rollZ < 0 && game.cue.side > 0)
 })
 
-test('profiles preserve the shot multiplier and opt in to cue ball dots independently', async t => {
+test('older profiles can enable the practice guide and cue ball dots without changing saved layouts', async t => {
   const key = 'cue-club.v1'
   const layout = [{ x: 0, z: 0.4 }, { x: -0.1, z: 0 }, ...Array(14).fill(null)]
   const settings = { sound: false, sensitivity: 1, power: 1, spinStrength: 0.75, invert: true, follow: false, layout }
@@ -247,6 +247,7 @@ test('profiles preserve the shot multiplier and opt in to cue ball dots independ
   const { profile, save, layoutKey } = await import('../src/profile.ts')
   assert.equal(profile.spinStrength, settings.spinStrength)
   assert.equal(profile.cueDots, false)
+  assert.equal(profile.aimGuide, false)
   assert.deepEqual(profile[layoutKey()], layout)
 
   profile.discipline = 'nine'
@@ -254,11 +255,12 @@ test('profiles preserve the shot multiplier and opt in to cue ball dots independ
   const nineLayout = [{ x: 0.1, z: 0.15 }, ...Array(9).fill(null)]
   profile[layoutKey()] = nineLayout
   profile.cueDots = true
+  profile.aimGuide = true
   for (const spinStrength of [0, 1, 1.25, 2]) {
     profile.spinStrength = spinStrength
     save()
     assert.deepEqual(JSON.parse(store.get(key)!), {
-      ...settings, spinStrength, cueDots: true, discipline: 'nine', nineLayout, snookerLayout: null,
+      ...settings, spinStrength, cueDots: true, aimGuide: true, discipline: 'nine', nineLayout, snookerLayout: null,
     })
   }
   profile.discipline = 'snooker'
@@ -354,11 +356,37 @@ test('a ball on a pocket shelf is not auto-called through a cushion', () => {
   assert.ok(game.place(1, { x: 0.615, z: -0.043 }))
   game.aim.angle = Math.atan2(0.015, -0.117)
   assert.equal(game.automaticCall, null)
+  assert.equal(objectPath(game.balls, game.aim.angle, game.table), null)
 
   const hits: Hit[] = []
   game.strike(2)
   game.advance(1, hit => hits.push(hit))
   assert.equal(hits[0]?.type, 'rail')
+})
+
+test('the practice guide follows the first cut on each table, stopping at a ball, jaw or pocket', () => {
+  for (const mode of ['eight', 'nine', 'snooker'] as const) {
+    const game = new Practice(mode)
+    game.straight()
+    const { balls, table } = game
+    const { radius, pockets } = table
+    const path = () => objectPath(balls, game.aim.angle, table)
+    const pocket = pockets[4]!
+    assert.ok(Math.abs(path()!.x - (pocket.x - pocket.drop)) < 1e-8)
+    assert.ok(game.place(2, { x: 0.36, z: 0 }))
+    assert.ok(Math.abs(path()!.x - (0.36 - 2 * radius)) < 1e-8)
+    game.aim.angle += 0.055
+    const before = structuredClone(balls)
+    const line = path()!
+    assert.equal(line.target.id, 1)
+    assert.deepEqual(balls, before)
+
+    game.strike(3)
+    game.advance(0.18, silent)
+    const { vx, vz } = balls[1]!
+    assert.ok(vx > 0 && vz < 0)
+    assert.ok(Math.abs((line.x - before[1]!.x) * vz - (line.z - before[1]!.z) * vx) < 1e-8)
+  }
 })
 
 test('a retry restores the entire shot setup, including spin and the called pocket', () => {

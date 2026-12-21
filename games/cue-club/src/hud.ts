@@ -6,7 +6,7 @@ import { words } from './locale.ts'
 import type { Match } from './match.ts'
 import { paints, snookerPaints } from './materials.ts'
 import { lowestBall } from './nine-ball.ts'
-import { maxSpin, minimumTop } from './physics.ts'
+import { maxSpin, minimumTop, objectPath } from './physics.ts'
 import { layoutKey, profile } from './profile.ts'
 import type { Session } from './session.ts'
 import { redsLeft, valueOf } from './snooker-table.ts'
@@ -63,6 +63,32 @@ function mark(id: string, point: { x: number; y: number } | null) {
 
   item.style.left = `${point.x}px`
   item.style.top = `${point.y}px`
+}
+
+function aimLine(session: Session, view: View) {
+  const line = element('aimLine')
+  line.hidden = true
+  if (!profile.aimGuide || session.match || session.state !== 'playing' || session.free ||
+    session.gesture === 'move' || session.gesture === 'call' || session.practice.rolling) return
+
+  const { balls, aim, table } = session.practice
+  const path = objectPath(balls, aim.angle, table)
+  if (!path) return
+  const start = view.project(path.target)
+  const end = view.project(path)
+  if (!start || !end) return
+
+  // Project before drawing so the dashes stay legible at a shallow angle.
+  // For a frozen ball just show the arrowhead at its edge.
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  const offset = start.radius + 2
+  line.style.left = `${start.x}px`
+  line.style.top = `${start.y}px`
+  line.style.width = `${Math.max(0, Math.hypot(dx, dy) - offset - 2)}px`
+  line.style.transform = `rotate(${Math.atan2(dy, dx)}rad) translateX(${offset}px)`
+  line.hidden = false
+  return path.target.id
 }
 
 // At an angle, opposite sides of the tip circle have different clearance.
@@ -372,7 +398,8 @@ export function display(session: Session, view: View, language: Language) {
   if (target && session.overhead) target.y -= innerHeight * 0.031
   if (called && session.overhead) called.y -= innerHeight * 0.045
 
-  mark('target', target)
+  const guided = aimLine(session, view)
+  mark('target', guided === targetId ? null : target)
   mark('pocket', called)
   mark('cursor', picking && (session.candidate || gesture === 'call') ? session.cursor : null)
   element('cursor').classList.toggle('invalid', session.blocked)

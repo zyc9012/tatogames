@@ -11,6 +11,7 @@ interface Profile {
   power: number
   spinStrength: number
   cueDots: boolean
+  aimGuide: boolean
   invert: boolean
   follow: boolean
   layout: Layout
@@ -60,16 +61,17 @@ function load(): Profile {
         typeof data.invert === 'boolean' && typeof data.sensitivity === 'number' &&
         data.sensitivity >= 0.25 && data.sensitivity <= 2 && typeof data.power === 'number' &&
         data.power >= 0.25 && data.power <= 2) {
-        const { sound, sensitivity, power, cueDots = false, invert, follow, discipline = 'eight' } = data
+        const { sound, sensitivity, power, cueDots = false, aimGuide = false, invert, follow, discipline = 'eight' } = data
         const spinStrength = readSpinStrength(data.spinStrength)
 
         if (typeof cueDots !== 'boolean') console.warn('Invalid Cue Club cue ball dots setting; using the default.')
+        if (typeof aimGuide !== 'boolean') console.warn('Invalid Cue Club aim guide setting; using the default.')
         const known = discipline === 'eight' || discipline === 'nine' || discipline === 'snooker'
         if (!known) console.warn('Invalid Cue Club discipline; using 8-ball.')
 
         return {
           discipline: known ? discipline : 'eight',
-          sound, sensitivity, power, spinStrength, cueDots: cueDots === true, invert, follow,
+          sound, sensitivity, power, spinStrength, cueDots: cueDots === true, aimGuide: aimGuide === true, invert, follow,
           layout: readLayout(data.layout, 16), nineLayout: readLayout(data.nineLayout, 10),
           snookerLayout: readLayout(data.snookerLayout, 22, snookerTable),
         }
@@ -85,7 +87,7 @@ function load(): Profile {
 
   return {
     discipline: 'eight', sound: true, sensitivity: 1, power: 1, spinStrength: defaultSpinStrength,
-    cueDots: false, invert: false, follow: true, layout: null, nineLayout: null, snookerLayout: null,
+    cueDots: false, aimGuide: false, invert: false, follow: true, layout: null, nineLayout: null, snookerLayout: null,
   }
 }
 

@@ -248,6 +248,32 @@ export function aimedContact(balls: Ball[], angle: number, table = poolTable) {
   }
 }
 
+// The cue is leaving the collision. Trace only the struck ball's first
+// leg, using the same cut-induced throw and pocket jaws as a real shot.
+export function objectPath(balls: Ball[], angle: number, table: Table) {
+  const contact = aimedContact(balls, angle, table)
+  if (!contact) return null
+
+  const { target, x, z } = contact
+  const cue = { ...balls[0]!, vx: Math.sin(angle), vz: -Math.cos(angle) }
+  const probe = { ...target }
+  const nx = (target.x - x) / (2 * table.radius)
+  const nz = (target.z - z) / (2 * table.radius)
+  push(cue, probe, nx, nz, (cue.vx * nx + cue.vz * nz) * 0.975)
+
+  const speed = Math.hypot(probe.vx, probe.vz)
+  if (speed < 1e-8) return null
+  probe.vx /= speed
+  probe.vz /= speed
+  const others = balls.filter(b => b.id && b !== target)
+  const hit = firstContact([probe, ...others], 2 * Math.hypot(table.halfWidth, table.halfLength), table)
+  if (!hit) return null
+
+  // Keep a direction even when the target is frozen to another ball.
+  const distance = Math.max(hit.time, 0.001)
+  return { target, x: target.x + distance * probe.vx, z: target.z + distance * probe.vz }
+}
+
 function push(a: Ball, b: Ball | undefined, nx: number, nz: number, impulse: number) {
   // Tangential friction transfers side spin between balls and changes the
   // rebound angle at a cushion. The cushion nose sits above the equator.

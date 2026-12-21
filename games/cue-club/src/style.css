@@ -388,6 +388,27 @@ h1:lang(zh) { font-size: 1.3rem; letter-spacing: .13em; }
   filter: drop-shadow(0 1px 2px #000a);
 }
 
+#aimLine {
+  position: absolute;
+  transform-origin: left center;
+  height: 2px;
+  margin-top: -1px;
+  color: #fffde9;
+  background: repeating-linear-gradient(90deg, currentColor 0 7px, transparent 7px 11px);
+  filter: drop-shadow(0 1px 2px #071b2cdb);
+}
+
+#aimLine::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 25% 50%);
+}
+
 #cursor {
   width: 1.35rem;
   height: 1.35rem;

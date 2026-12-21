@@ -474,9 +474,9 @@ button('sound').addEventListener('click', () => {
   invalidate()
 })
 
-for (const key of ['sensitivity', 'power', 'spinStrength', 'cueDots', 'invert', 'follow'] as const) {
+for (const key of ['sensitivity', 'power', 'spinStrength', 'cueDots', 'aimGuide', 'invert', 'follow'] as const) {
   const field = document.querySelector<HTMLInputElement>(`#${key}`)!
-  const checkbox = key === 'cueDots' || key === 'invert' || key === 'follow'
+  const checkbox = key === 'cueDots' || key === 'aimGuide' || key === 'invert' || key === 'follow'
   if (checkbox) field.checked = profile[key]
   else field.valueAsNumber = profile[key]
 
