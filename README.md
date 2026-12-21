@@ -33,7 +33,7 @@ workspace. All workspaces use the root `package-lock.json`.
 
 ```text
 index.html           Lobby entry point
-portal/              Lobby UI, translations, and pixel art
+portal/              Lobby UI, translations, and SVG logo
 games/<id>/          Game metadata, HTML entry point, source, assets, and tests
 packages/platform/   Shared language preferences and recent visits
 scripts/             Game discovery, scaffolding, and site builds

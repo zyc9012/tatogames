@@ -1,7 +1,6 @@
 import { preferredLanguage, recentGames, setLanguage, type Language } from '@tatogames/platform'
 
 import type { Game } from '../scripts/catalog.ts'
-import { drawLandscape } from './landscape.ts'
 
 // Vite injects the validated metadata, never a game's entry module.
 declare const __GAMES__: Game[]
@@ -29,9 +28,9 @@ const labels = {
 }
 
 const controlIcons = {
-  keyboard: 'M0 3h20v14H0zM2 5v2h2V5zm4 0v2h2V5zm4 0v2h2V5zm4 0v2h4V5zM2 9v2h3V9zm5 0v2h2V9zm4 0v2h2V9zm4 0v2h3V9zM4 13v2h12v-2z',
-  touch: 'M8 0h3v9h2V7h2v2h2v1h2v6h-2v4H7v-2H5v-2H3v-2H1v-3h3v1h2v1h2z',
-  mouse: 'M7 0h6v2h3v3h1v10h-1v2h-2v2H6v-2H4v-2H3V5h1V2h3zm2 3v5h2V3z',
+  keyboard: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15.2h8"/>',
+  touch: '<path d="M6.8 8.3A5.7 5.7 0 1 1 18 7.1M9.8 14V7.5a1.8 1.8 0 0 1 3.6 0v4.2l4.6 1a2.9 2.9 0 0 1 2 3.2l-.7 4a2.3 2.3 0 0 1-2.2 2H11c-1.5 0-2-.6-3.1-2L4 14.6a1.7 1.7 0 0 1 2.6-2.2L9.8 15Z"/>',
+  mouse: '<rect x="5.4" y="2" width="13.2" height="20" rx="6.6"/><path d="M12 6v4"/>',
 }
 
 const library = document.querySelector<HTMLElement>('#library')!
@@ -57,10 +56,10 @@ function card(game: Game) {
   row.querySelector('.category')!.textContent = t.genres[game.category]
   row.querySelector('h2')!.textContent = game.title[language]
   row.querySelector('p')!.textContent = game.description[language]
-  row.querySelector('.play span')!.textContent = t.play
+  row.querySelector('.play title')!.textContent = t.play
 
   row.querySelector('.controls')!.innerHTML = game.controls.map(control =>
-    `<span><svg aria-hidden="true" viewBox="0 0 20 20"><path fill-rule="evenodd" d="${controlIcons[control]}"/></svg>${t.inputs[control]}</span>`
+    `<span><svg aria-hidden="true" viewBox="0 0 24 24">${controlIcons[control]}</svg><span>${t.inputs[control]}</span></span>`
   ).join('')
 
   return row
@@ -130,4 +129,3 @@ window.addEventListener('pageshow', event => {
 })
 
 render()
-drawLandscape(document.querySelector<HTMLCanvasElement>('#landscape')!)
