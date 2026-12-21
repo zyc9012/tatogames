@@ -143,8 +143,7 @@ const en = {
   shortcuts: 'Toggle overhead view / repeat the last shot / reset the rack.',
   pauseHelp: 'Pause and release the mouse / show controls / open settings. If Esc exits full screen, press Space to pause instead.',
   sensitivity: 'Aim sensitivity', power: 'Stroke sensitivity', spinStrength: 'Spin strength',
-  aimGuide: 'Show object ball direction in practice',
-  guideHelp: 'A translucent band one ball wide shows the initial path on the cloth. It assumes 3.5 m/s, or 7 m/s for a possible jump. Actual speed affects contact.',
+  aimGuide: 'Show aiming line in free practice',
   cueDots: 'Show dots on the cue ball', invert: 'Invert vertical view', follow: 'Lift camera after a shot',
 
   storage: 'Local storage unavailable. Settings and setups may not be saved.',
@@ -298,8 +297,7 @@ const zh: typeof en = {
   shortcuts: '切换俯视 / 重练上一杆 / 重新开球。',
   pauseHelp: '暂停并释放鼠标 / 查看操作说明 / 打开设置。如果浏览器会在按 Esc 时退出全屏，可改用空格键暂停。',
   sensitivity: '瞄准灵敏度', power: '出杆灵敏度', spinStrength: '旋转强度',
-  aimGuide: '自由练习时显示目标球方向',
-  guideHelp: '台呢上的半透明色带与球等宽，按 3.5 m/s（可能越球时按 7 m/s）预估目标球的初始方向。实际出杆速度会影响碰撞位置。',
+  aimGuide: '自由练习时显示瞄准线',
   cueDots: '在母球上显示瞄点', invert: '反转垂直视角', follow: '击球后自动升高视角',
 
   storage: '本地存储不可用，设置和球型可能无法保存。',

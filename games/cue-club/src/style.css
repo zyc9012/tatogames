@@ -540,7 +540,6 @@ dl {
 dt { font-weight: 750; color: var(--gold); }
 dd { color: #e6e2da; }
 dialog section { margin-top: 1rem; padding-top: .7rem; border-top: 1px solid var(--line); }
-dialog section small { display: block; line-height: 1.45; color: var(--muted); margin-bottom: .35rem; }
 dialog label { cursor: pointer; padding-block: .42rem; font-size: .9rem; }
 #spinValue { margin: 0 .65rem 0 auto; color: var(--gold); font-variant-numeric: tabular-nums; }
 input { accent-color: var(--gold); cursor: pointer; }
