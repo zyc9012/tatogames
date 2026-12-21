@@ -1,7 +1,7 @@
 import {
   CubeCamera, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera,
   PlaneGeometry, PointLight, Raycaster, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3,
-  WebGLCubeRenderTarget, WebGLRenderer,
+  WebGLCubeRenderTarget, WebGLRenderer, type CanvasTexture, type IUniform,
 } from 'three'
 
 import { buildCue, buildTable } from './bed.ts'
@@ -17,10 +17,10 @@ const shadowGeometry = new PlaneGeometry(0.167, 0.167)
 
 // A static room reflection plus analytic overhead strip lights. The highlights
 // move across the resin with the camera, independently of the rolling decals.
-function resin(id: number, environment: WebGLCubeRenderTarget) {
+function resin(paint: IUniform<CanvasTexture>, environment: WebGLCubeRenderTarget) {
   return new ShaderMaterial({
     uniforms: {
-      paint: { value: ballPaint(id) },
+      paint,
       hall: { value: environment.texture },
     },
     vertexShader: `
@@ -74,6 +74,9 @@ export class View {
   private cue = buildCue()
   private environment = new WebGLCubeRenderTarget(256)
   private probe = new CubeCamera(0.01, 18, this.environment)
+  private plainCue = ballPaint(0)
+  private dottedCue = ballPaint(0, true)
+  private cuePaint = { value: this.plainCue }
   private balls: Mesh[] = []
   private shadows: Mesh[] = []
   private width = 1
@@ -96,7 +99,8 @@ export class View {
 
     const contact = new MeshBasicMaterial({ map: softShadow(), transparent: true, depthWrite: false })
     for (let id = 0; id <= 15; id++) {
-      const sphere = new Mesh(ballGeometry, resin(id, this.environment))
+      const paint = id === 0 ? this.cuePaint : { value: ballPaint(id) }
+      const sphere = new Mesh(ballGeometry, resin(paint, this.environment))
       const shadow = new Mesh(shadowGeometry, contact)
       shadow.rotation.x = -Math.PI / 2
       this.table.add(sphere, shadow)
@@ -113,6 +117,10 @@ export class View {
     this.table.visible = false
     this.probe.update(this.renderer, this.scene)
     this.table.visible = true
+  }
+
+  setCueDots(enabled: boolean) {
+    this.cuePaint.value = enabled ? this.dottedCue : this.plainCue
   }
 
   resize() {

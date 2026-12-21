@@ -214,7 +214,7 @@ test('spin input slides along the rail limit and stays inside the tip circle', (
   assert.ok(game.cue.rollZ < 0 && game.cue.side > 0)
 })
 
-test('profiles read and write the same spin multiplier used for shots', async t => {
+test('profiles preserve the shot multiplier and opt in to cue ball dots independently', async t => {
   const key = 'cue-club.v1'
   const settings = { sound: false, sensitivity: 1, power: 1, spinStrength: 0.75, invert: true, follow: false, layout: null }
   const store = new Map([[key, JSON.stringify(settings)]])
@@ -234,11 +234,13 @@ test('profiles read and write the same spin multiplier used for shots', async t 
 
   const { profile, save } = await import('../src/profile.ts')
   assert.equal(profile.spinStrength, settings.spinStrength)
+  assert.equal(profile.cueDots, false)
 
+  profile.cueDots = true
   for (const spinStrength of [0, 1, 1.25, 2]) {
     profile.spinStrength = spinStrength
     save()
-    assert.deepEqual(JSON.parse(store.get(key)!), { ...settings, spinStrength })
+    assert.deepEqual(JSON.parse(store.get(key)!), { ...settings, spinStrength, cueDots: true })
   }
 })
 

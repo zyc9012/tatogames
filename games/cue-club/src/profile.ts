@@ -6,6 +6,7 @@ interface Profile {
   sensitivity: number
   power: number
   spinStrength: number
+  cueDots: boolean
   invert: boolean
   follow: boolean
   layout: (Point | null)[] | null
@@ -46,10 +47,12 @@ function load(): Profile {
         typeof data.invert === 'boolean' && typeof data.sensitivity === 'number' &&
         data.sensitivity >= 0.25 && data.sensitivity <= 2 && typeof data.power === 'number' &&
         data.power >= 0.25 && data.power <= 2 && validLayout(data.layout)) {
-        const { sound, sensitivity, power, invert, follow, layout } = data
+        const { sound, sensitivity, power, cueDots = false, invert, follow, layout } = data
         const spinStrength = readSpinStrength(data.spinStrength)
 
-        return { sound, sensitivity, power, spinStrength, invert, follow, layout }
+        if (typeof cueDots !== 'boolean') console.warn('Invalid Cue Club cue ball dots setting; using the default.')
+
+        return { sound, sensitivity, power, spinStrength, cueDots: cueDots === true, invert, follow, layout }
       }
 
       console.warn('Invalid Cue Club settings or ball layout; using defaults.')
@@ -60,7 +63,10 @@ function load(): Profile {
     console.warn('Could not read Cue Club settings', error)
   }
 
-  return { sound: true, sensitivity: 1, power: 1, spinStrength: defaultSpinStrength, invert: false, follow: true, layout: null }
+  return {
+    sound: true, sensitivity: 1, power: 1, spinStrength: defaultSpinStrength,
+    cueDots: false, invert: false, follow: true, layout: null,
+  }
 }
 
 export const profile = load()

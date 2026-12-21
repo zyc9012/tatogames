@@ -74,12 +74,36 @@ export function timber(light = false) {
   return map
 }
 
-export function ballPaint(id: number) {
+function paintCueDots(ctx: CanvasRenderingContext2D) {
+  const { width, height } = ctx.canvas
+  const size = 11
+  ctx.fillStyle = paints[3]!
+
+  // Stagger three rings of three spots. At cos(latitude) = 2/3 the closest
+  // neighbours are equally spaced. Widen the polar decals to undo UV compression.
+  for (const row of [-1, 0, 1]) {
+    const latitude = row * Math.acos(2 / 3)
+    const y = height * (0.5 - latitude / Math.PI)
+    const offset = row === 0 ? 0.25 : 0.75
+
+    for (let i = 0; i < 3; i++) {
+      const x = width * (i + offset) / 3
+      ctx.beginPath()
+      ctx.ellipse(x, y, size / Math.cos(latitude), size, 0, 0, 2 * Math.PI)
+      ctx.fill()
+    }
+  }
+}
+
+export function ballPaint(id: number, cueDots = false) {
   return texture(512, 256, ctx => {
     const ivory = paints[0]!
     ctx.fillStyle = ivory
     ctx.fillRect(0, 0, 512, 256)
-    if (!id) return
+    if (!id) {
+      if (cueDots) paintCueDots(ctx)
+      return
+    }
 
     ctx.fillStyle = paints[id > 8 ? id - 8 : id]!
     if (id > 8) ctx.fillRect(0, 78, 512, 100)

@@ -304,9 +304,10 @@ button('sound').addEventListener('click', () => {
   invalidate()
 })
 
-for (const key of ['sensitivity', 'power', 'spinStrength', 'invert', 'follow'] as const) {
+for (const key of ['sensitivity', 'power', 'spinStrength', 'cueDots', 'invert', 'follow'] as const) {
   const field = document.querySelector<HTMLInputElement>(`#${key}`)!
-  if (key === 'invert' || key === 'follow') field.checked = profile[key]
+  const checkbox = key === 'cueDots' || key === 'invert' || key === 'follow'
+  if (checkbox) field.checked = profile[key]
   else field.valueAsNumber = profile[key]
 
   if (key === 'spinStrength') {
@@ -325,8 +326,14 @@ for (const key of ['sensitivity', 'power', 'spinStrength', 'invert', 'follow'] a
   }
 
   field.addEventListener('change', () => {
-    if (key === 'invert' || key === 'follow') profile[key] = field.checked
+    if (checkbox) profile[key] = field.checked
     else profile[key] = field.valueAsNumber
+
+    if (key === 'cueDots') {
+      view?.setCueDots(profile.cueDots)
+      invalidate()
+    }
+
     save()
     notice()
   })
@@ -371,6 +378,8 @@ new ResizeObserver(() => {
 }).observe(canvas)
 
 if (!view) document.body.dataset.state = 'unsupported'
+else view.setCueDots(profile.cueDots)
+
 localize(language)
 notice()
 invalidate()
