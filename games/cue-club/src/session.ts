@@ -1,4 +1,5 @@
-import { ball, canPlace } from './physics.ts'
+import { Match } from './match.ts'
+import { ball } from './physics.ts'
 import { Practice } from './practice.ts'
 import { profile } from './profile.ts'
 import { sound } from './sound.ts'
@@ -6,12 +7,13 @@ import { adjustSpin, Stroke, type Aim } from './stroke.ts'
 import { clamp, halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
 import type { View } from './view.ts'
 
-export type State = 'ready' | 'playing' | 'paused' | 'edit'
+export type State = 'ready' | 'playing' | 'paused' | 'edit' | 'handoff'
 export type Gesture = 'aim' | 'spin' | 'stroke' | 'pan' | 'zoom' | 'move' | 'call'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Session {
-  game = new Practice()
+  practice = new Practice()
+  match: Match | null = null
   state: State = 'ready'
   gesture: Gesture = 'aim'
   top = false
@@ -23,10 +25,14 @@ export class Session {
   selected: number | null = null
   candidate: Point | null = null
   blocked = false
-  note: 'saved' | 'loaded' | null = null
+  note: 'saved' | 'loaded' | 'needCall' | 'wrongCall' | 'noHand' | 'noBreakCall' | 'blocked' | 'behindOnly' | null = null
 
   private age = 0
   private rise = 0
+
+  get game() {
+    return this.match ?? this.practice
+  }
 
   get overhead() {
     return this.top || this.state === 'edit' || this.gesture === 'call' || this.gesture === 'move'
@@ -43,14 +49,18 @@ export class Session {
     this.stroke = new Stroke()
   }
 
-  reset(undo = false) {
-    if (undo && !this.game.previous) return
-    if (undo) this.game.undo()
-    else this.game = new Practice()
-
+  resetView() {
     this.cancel()
     this.note = this.free = null
     this.age = this.rise = 0
+  }
+
+  reset(undo = false) {
+    if (this.match || (undo && !this.practice.previous)) return
+    if (undo) this.practice.undo()
+    else this.practice = new Practice()
+
+    this.resetView()
     if (!undo) this.top = false
   }
 
@@ -64,9 +74,18 @@ export class Session {
     if (this.gesture !== 'aim' || this.game.rolling) return
     if (this.free && action !== 'pan' && action !== 'zoom') return
 
+    this.note = null
+    if (this.match) {
+      if (!this.match.active) return
+      if (action === 'stroke' && !this.match.canStrike) this.note = 'needCall'
+      if (action === 'move' && !this.match.hand) this.note = 'noHand'
+      if (action === 'call' && this.match.breaking) this.note = 'noBreakCall'
+      if (this.note) return
+    }
+
     this.gesture = action
     this.rise = 0
-    this.game.result = null
+    if (!this.match) this.practice.result = null
 
     if (action === 'stroke') this.stroke = new Stroke()
     if (action === 'move') this.selected = 0
@@ -137,17 +156,19 @@ export class Session {
 
     if (this.selected !== null) {
       this.candidate = point
-      this.blocked = !canPlace(this.game.balls, this.selected, point)
+      this.blocked = !this.game.canPlace(this.selected, point)
     }
 
     return point
   }
 
   drop() {
-    if (this.selected !== null && this.candidate) this.game.place(this.selected, this.candidate)
+    this.note = null
+    if (this.selected !== null && this.candidate && !this.game.place(this.selected, this.candidate)) {
+      this.note = this.match?.hand === 'head' ? 'behindOnly' : 'blocked'
+    }
     this.selected = this.candidate = null
     this.blocked = false
-    this.note = null
   }
 
   pick(point: Point) {
@@ -159,6 +180,17 @@ export class Session {
   nominate(point: Point) {
     const id = this.pick(point)
     const pocket = pockets.findIndex(p => Math.hypot(point.x - p.x, point.z - p.z) < p.lip * 1.27)
+
+    this.note = null
+    if (this.match) {
+      if (!this.match.active || this.match.breaking) return
+      this.match.safety = false
+      if (id && !this.match.canCall(id)) {
+        this.note = 'wrongCall'
+        this.game.call.ball = null
+        return
+      }
+    }
 
     if (id) this.game.call.ball = id
     else if (pocket !== -1) this.game.call.pocket = pocket
@@ -185,7 +217,8 @@ export class Session {
 
     if (game.rolling) {
       if (this.age < 0.18) pull = -0.008 - Math.min(0.13, game.speed * this.age * 0.33)
-    } else if (!this.free && this.state !== 'edit' && this.gesture !== 'call' && this.gesture !== 'move' && !this.rise) {
+    } else if (!this.free && this.state !== 'edit' && this.state !== 'handoff' &&
+      this.gesture !== 'call' && this.gesture !== 'move' && !this.rise) {
       pull = this.gesture === 'stroke' ? this.stroke.pull * 0.0011 : 0
     }
 

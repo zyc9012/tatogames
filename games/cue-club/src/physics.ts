@@ -54,8 +54,7 @@ export function ball(id: number, x: number, z: number): Ball {
   }
 }
 
-export function rack() {
-  const numbers = [1, 10, 3, 4, 8, 14, 13, 6, 11, 2, 7, 9, 5, 15, 12]
+export function rack(numbers = [1, 10, 3, 4, 8, 14, 13, 6, 11, 2, 7, 9, 5, 15, 12]) {
   const balls = [ball(0, 0, headSpot)]
   const pitch = diameter + 1e-8
 
@@ -74,10 +73,11 @@ export function canPlace(balls: Ball[], id: number, point: Point) {
     b.id === id || b.pocket !== null || Math.hypot(point.x - b.x, point.z - b.z) >= diameter - 1e-9)
 }
 
-export function respot(balls: Ball[]) {
+export function respot(balls: Ball[], behindHead = false) {
   for (const x of [0, -0.18, 0.18]) {
     for (let i = 0; i < balls.length; i++) {
-      const cue = ball(0, x, headSpot - i * (diameter + 0.001))
+      const offset = i * (diameter + 0.001)
+      const cue = ball(0, x, headSpot + (behindHead ? radius + offset : -offset))
       if (canPlace(balls, 0, cue)) return cue
     }
   }

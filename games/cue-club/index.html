@@ -20,7 +20,7 @@
         </a>
         <div>
           <h1>Cue Club</h1>
-          <span data-text="practice"></span>
+          <span id="subtitle" data-text="practice"></span>
         </div>
       </div>
 
@@ -45,6 +45,19 @@
     </header>
 
     <main>
+      <aside id="scoreboard" data-label="scoreboard" hidden>
+        <div class="series"><span id="rackNo"></span><span id="race"></span></div>
+        <div class="seat" id="seat0">
+          <div><bdi id="player0"></bdi><small id="group0"></small></div>
+          <strong id="score0"></strong>
+        </div>
+        <div class="seat" id="seat1">
+          <div><bdi id="player1"></bdi><small id="group1"></small></div>
+          <strong id="score1"></strong>
+        </div>
+      </aside>
+      <div id="clock" role="timer" data-label="shotClock" hidden></div>
+
       <div id="markers" aria-hidden="true">
         <span id="target" hidden></span>
         <span id="pocket" hidden></span>
@@ -58,13 +71,43 @@
       </div>
 
       <div id="prompt">
-        <button id="enter" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>
-          </svg>
-          <span></span>
-        </button>
-        <p data-text="firstShot"></p>
+        <div id="turnInfo" aria-live="polite" hidden>
+          <h2 id="turnTitle"></h2>
+          <p id="ruling"></p>
+          <p id="turnHint"></p>
+        </div>
+        <table id="breakdown" hidden>
+          <thead>
+            <tr>
+              <th data-text="player"></th><th data-text="score"></th><th data-text="shots"></th>
+              <th data-text="callsMade"></th><th data-text="fouls"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr id="row0"><th scope="row"></th><td></td><td></td><td></td><td></td></tr>
+            <tr id="row1"><th scope="row"></th><td></td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+        <div class="choices">
+          <button id="enter" class="primary" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>
+            </svg>
+            <span></span>
+          </button>
+          <button id="versus" class="secondary" data-text="versus"></button>
+          <button id="accept" class="primary" data-text="accept" hidden></button>
+          <button id="spot" class="primary" data-text="spot" hidden></button>
+          <button id="takeBreak" class="secondary" data-text="takeBreak" hidden></button>
+          <button id="giveBreak" class="secondary" data-text="giveBreak" hidden></button>
+          <button id="nextRack" class="primary" data-text="nextRack" hidden></button>
+          <button id="rematch" class="primary" data-text="rematch" hidden></button>
+        </div>
+        <p id="firstShot" data-text="firstShot"></p>
+        <div id="matchMenu" hidden>
+          <button id="concede" data-text="concede"></button>
+          <button id="leaveMatch" data-text="leaveMatch"></button>
+        </div>
       </div>
 
       <div id="feedback" role="status"></div>
@@ -84,14 +127,15 @@
         <span><kbd>S</kbd><span data-text="stroke"></span></span>
         <span><kbd>E</kbd><span data-text="spin"></span></span>
         <span><kbd>V</kbd><span data-text="look"></span></span>
-        <span><kbd>M</kbd><span data-text="move"></span></span>
+        <span id="moveKey"><kbd>M</kbd><span data-text="move"></span></span>
       </div>
 
       <div class="actions">
         <button id="top"><kbd>T</kbd><span data-text="top"></span></button>
-        <button id="edit"><kbd>B</kbd><span data-text="edit"></span></button>
-        <button id="undo" disabled><kbd>Z</kbd><span data-text="undo"></span></button>
-        <button id="reset"><kbd>R</kbd><span data-text="reset"></span></button>
+        <button id="edit" class="practice-only"><kbd>B</kbd><span data-text="edit"></span></button>
+        <button id="undo" class="practice-only" disabled><kbd>Z</kbd><span data-text="undo"></span></button>
+        <button id="safety" class="match-only" data-label="safety" aria-keyshortcuts="F"><kbd>F</kbd><span data-text="safety"></span></button>
+        <button id="reset"><kbd>R</kbd><span id="resetLabel" data-text="reset"></span></button>
       </div>
 
       <div class="editor">
@@ -103,7 +147,52 @@
       </div>
     </footer>
 
-    <dialog aria-labelledby="title">
+    <dialog id="setup" aria-labelledby="setupTitle">
+      <h2 id="setupTitle" data-text="versus"></h2>
+      <p data-text="setupHelp"></p>
+      <form autocomplete="off">
+        <label><span data-text="one"></span><input id="name0" type="text" maxlength="14" autofocus></label>
+        <label><span data-text="two"></span><input id="name1" type="text" maxlength="14"></label>
+        <label>
+          <span data-text="opener"></span>
+          <select id="opener">
+            <option value="0" data-text="one"></option>
+            <option value="1" data-text="two"></option>
+          </select>
+        </label>
+        <label>
+          <span data-text="format"></span>
+          <select id="raceTo">
+            <option value="1" data-text="single"></option>
+            <option value="3" data-text="three"></option>
+            <option value="5" data-text="five"></option>
+          </select>
+        </label>
+        <label>
+          <span data-text="shotClock"></span>
+          <select id="seconds">
+            <option value="0" data-text="unlimited"></option>
+            <option value="30" data-text="thirty"></option>
+            <option value="60" data-text="sixty"></option>
+          </select>
+        </label>
+        <div class="choices">
+          <button id="cancelSetup" class="secondary" type="button" data-text="cancel"></button>
+          <button id="startMatch" class="primary" type="submit" data-text="startMatch"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirmation" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmText"></p>
+      <div class="choices">
+        <button id="cancelConfirm" class="secondary" data-text="cancel" autofocus></button>
+        <button id="confirm" class="primary" data-text="confirm"></button>
+      </div>
+    </dialog>
+
+    <dialog id="guide" aria-labelledby="title">
       <form method="dialog">
         <h2 id="title" data-text="help"></h2>
         <button class="tool" data-label="close" autofocus>
@@ -111,17 +200,26 @@
         </button>
       </form>
 
-      <p data-text="goal"></p>
+      <p class="practice-only" data-text="goal"></p>
+      <p class="match-only" data-text="matchGoal"></p>
+      <details class="match-only">
+        <summary data-text="rules"></summary>
+        <p data-text="breakRules"></p>
+        <p data-text="turnRules"></p>
+        <p data-text="eightRules"></p>
+      </details>
       <dl>
         <dt data-text="mouse"></dt><dd data-text="aimHelp"></dd>
         <dt>S</dt><dd data-text="strokeHelp"></dd>
         <dt>E</dt><dd data-text="spinHelp"></dd>
         <dt data-text="left"></dt><dd data-text="zoomHelp"></dd>
         <dt>V</dt><dd data-text="lookHelp"></dd>
-        <dt>M</dt><dd data-text="moveHelp"></dd>
+        <dt>M</dt><dd class="practice-only" data-text="moveHelp"></dd><dd class="match-only" data-text="handHelp"></dd>
         <dt data-text="right"></dt><dd data-text="callHelp"></dd>
-        <dt>B</dt><dd data-text="editHelp"></dd>
-        <dt>T / Z / R</dt><dd data-text="shortcuts"></dd>
+        <dt class="practice-only">B</dt><dd class="practice-only" data-text="editHelp"></dd>
+        <dt class="practice-only">T / Z / R</dt><dd class="practice-only" data-text="shortcuts"></dd>
+        <dt class="match-only">F</dt><dd class="match-only" data-text="safetyHelp"></dd>
+        <dt class="match-only">T / R</dt><dd class="match-only" data-text="matchKeys"></dd>
         <dt>Esc / H</dt><dd data-text="pauseHelp"></dd>
       </dl>
 

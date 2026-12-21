@@ -3,13 +3,16 @@ import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platfor
 import { id } from '../game.json'
 import { button, display, languages, localize, numbers } from './hud.ts'
 import { words } from './locale.ts'
+import { Match, type BreakChoice } from './match.ts'
 import { profile, save, storageError } from './profile.ts'
 import { Session, type Gesture, type State } from './session.ts'
 import { enableSound } from './sound.ts'
 import { View } from './view.ts'
 
 const canvas = document.querySelector('canvas')!
-const dialog = document.querySelector('dialog')!
+const dialog = document.querySelector<HTMLDialogElement>('#guide')!
+const setup = document.querySelector<HTMLDialogElement>('#setup')!
+const confirmation = document.querySelector<HTMLDialogElement>('#confirmation')!
 const desktop = !matchMedia('(pointer: coarse) and (hover: none)').matches
 const context = desktop ? canvas.getContext('webgl2', { antialias: true }) : null
 const view = context ? new View(canvas, context) : null
@@ -22,6 +25,13 @@ let locked = false
 let dragging = false
 let frame = 0
 let last = 0
+let clockAt = 0
+let clockUpdate = 0
+let focusTurn = false
+
+function modalOpen() {
+  return dialog.open || setup.open || confirmation.open
+}
 
 function notice() {
   const t = words[language]
@@ -33,22 +43,44 @@ function notice() {
 
   document.getElementById('notice')!.textContent = text
   button('enter').disabled = !context || context.isContextLost()
+  button('versus').disabled = button('enter').disabled
 }
 
 function draw(now: number) {
   frame = 0
   if (!view) return
 
+  const match = session.match
+  const turn = match?.turn
+  updateClock()
   if (!context?.isContextLost()) session.draw(view, Math.max(0, now - last) / 1000)
+  if (match && session.state === 'playing' && (!match.active || turn !== match.turn)) handoff()
+
   display(session, view, language)
+  if (focusTurn) {
+    focusTurn = false
+    document.querySelector<HTMLButtonElement>('#prompt .choices button:not([hidden]):enabled')?.focus()
+  }
   last = now
 
   if (session.animating) invalidate()
+  else if (session.state === 'playing' && match?.secondsLeft) {
+    // On a still table only wake for the next whole second on the shot clock.
+    clockUpdate = window.setTimeout(invalidate, Math.ceil((match.secondsLeft % 1 || 1) * 1000))
+  }
 }
 
 // A stationary table is rendered only when an input or the layout changes.
 function invalidate() {
+  clearTimeout(clockUpdate)
   if (!frame) frame = requestAnimationFrame(draw)
+}
+
+function updateClock() {
+  const now = performance.now()
+  const elapsed = (now - clockAt) / 1000
+  clockAt = now
+  if (session.state === 'playing' && session.match?.elapse(elapsed)) handoff()
 }
 
 function state(next: State) {
@@ -56,7 +88,7 @@ function state(next: State) {
   session.cancel()
   session.state = next
   document.body.dataset.state = next
-  last = performance.now()
+  clockAt = last = performance.now()
 
   if (next !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock()
   notice()
@@ -64,7 +96,14 @@ function state(next: State) {
 }
 
 function pause() {
+  updateClock()
   if (session.state === 'playing') state('paused')
+}
+
+function handoff() {
+  session.resetView()
+  focusTurn = true
+  state('handoff')
 }
 
 function unlocked(error: unknown) {
@@ -74,7 +113,8 @@ function unlocked(error: unknown) {
 }
 
 function play() {
-  if (!view || context?.isContextLost() || dialog.open || session.state === 'playing') return
+  if (!view || context?.isContextLost() || modalOpen() || session.state === 'playing') return
+  if (session.match && !session.match.active) return
 
   state('playing')
   canvas.focus()
@@ -107,7 +147,7 @@ document.addEventListener('pointerlockerror', event => {
 })
 
 function edit() {
-  if (session.game.rolling) return
+  if (session.match || session.game.rolling) return
   session.free = session.note = null
 
   if (session.state === 'edit') play()
@@ -120,8 +160,52 @@ function guide() {
 }
 
 function reset(undo = false) {
+  if (session.match) {
+    if (!undo) confirmAction('restartMatch')
+    return
+  }
   session.reset(undo)
   invalidate()
+}
+
+function newMatch(match: Match) {
+  session.resetView()
+  session.top = false
+  session.match = match
+  play()
+}
+
+function safety() {
+  if (!session.match || session.free || session.gesture !== 'aim') return
+  session.note = null
+  session.match.toggleSafety()
+  invalidate()
+}
+
+function confirmAction(action: 'concede' | 'restartMatch' | 'leaveMatch') {
+  pause()
+  const match = session.match
+  if (!match) return
+
+  const t = words[language]
+  document.getElementById('confirmTitle')!.textContent = t[action]
+  document.getElementById('confirmText')!.textContent = action === 'concede' ? t.concedeHelp : t.discardHelp
+  button('confirm').onclick = () => {
+    confirmation.close()
+    if (action === 'restartMatch') newMatch(new Match(match.options))
+    else if (action === 'concede') {
+      match.concede()
+      handoff()
+    } else leaveMatch()
+  }
+  confirmation.showModal()
+}
+
+function leaveMatch() {
+  session.match = null
+  session.resetView()
+  session.top = false
+  state(session.practice.shots ? 'paused' : 'ready')
 }
 
 function overhead() {
@@ -148,7 +232,7 @@ canvas.addEventListener('click', () => {
 
 // Mouse events report each button in a chord; pointerdown only reports the first.
 canvas.addEventListener('mousedown', event => {
-  if (!view || dialog.open) return
+  if (!view || modalOpen()) return
   if (session.state === 'edit') {
     const point = session.pointAt(view, event.clientX, event.clientY)
     const id = session.pick(point)
@@ -156,7 +240,7 @@ canvas.addEventListener('mousedown', event => {
 
     if (event.button === 2) {
       session.cancel()
-      if (id) session.game.remove(id)
+      if (id) session.practice.remove(id)
     } else if (event.button === 0) {
       if (session.selected !== null) session.drop()
       else if (id !== null) {
@@ -190,7 +274,7 @@ window.addEventListener('mouseup', event => {
 })
 
 window.addEventListener('mousemove', event => {
-  if (!view || dialog.open) return
+  if (!view || modalOpen()) return
 
   if (session.state === 'edit') {
     if (session.selected === null) return
@@ -200,10 +284,14 @@ window.addEventListener('mousemove', event => {
     session.fine = event.shiftKey
 
     if (session.gesture === 'call' || session.gesture === 'move') {
-      if (locked || session.gesture === 'move') {
+      if (document.pointerLockElement === canvas || session.gesture === 'move') {
         session.pointAt(view, session.cursor.x + dx, session.cursor.y + dy)
       } else session.pointAt(view, event.clientX, event.clientY)
     } else {
+      if (session.gesture === 'stroke') {
+        updateClock()
+        if (session.state !== 'playing') return
+      }
       const rolling = session.game.rolling
       session.move(dx, dy, event.timeStamp)
       if (!rolling && session.game.rolling) last = performance.now()
@@ -216,7 +304,7 @@ window.addEventListener('mousemove', event => {
 const gestures: Record<string, Gesture> = { KeyS: 'stroke', KeyE: 'spin', KeyV: 'pan', KeyM: 'move' }
 
 window.addEventListener('keydown', event => {
-  if (!view || dialog.open || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
+  if (!view || modalOpen() || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
   if (event.repeat) return
   const code = event.code
 
@@ -231,6 +319,7 @@ window.addEventListener('keydown', event => {
   else if (code === 'Enter' && !(event.target instanceof Element && event.target.closest('button, a'))) play()
   else if (session.state === 'playing') {
     session.fine = event.shiftKey
+    if (code === 'KeyF') safety()
     const action = gestures[code]
 
     if (action) {
@@ -261,16 +350,19 @@ for (const [i, number] of numbers.entries()) {
 }
 
 function clearTable() {
+  if (session.state !== 'edit') return
   reset()
-  for (const b of session.game.balls.slice(1)) session.game.remove(b.id)
+  for (const b of session.practice.balls.slice(1)) session.practice.remove(b.id)
 }
 
 button('straight').addEventListener('click', () => {
+  if (session.state !== 'edit') return
   reset()
-  session.game.straight()
+  session.practice.straight()
 })
 
 button('save').addEventListener('click', () => {
+  if (session.state !== 'edit') return
   profile.layout = session.game.balls.map(({ x, z, pocket }) => pocket === null ? { x, z } : null)
   save()
   if (!storageError) session.note = 'saved'
@@ -279,7 +371,7 @@ button('save').addEventListener('click', () => {
 })
 
 button('load').addEventListener('click', () => {
-  if (!profile.layout) return
+  if (session.state !== 'edit' || !profile.layout) return
   clearTable()
   profile.layout.forEach((point, i) => {
     if (point) session.game.place(i, point)
@@ -295,6 +387,45 @@ button('done').addEventListener('click', edit)
 button('empty').addEventListener('click', clearTable)
 button('undo').addEventListener('click', () => reset(true))
 button('reset').addEventListener('click', () => reset())
+button('safety').addEventListener('click', safety)
+
+button('versus').addEventListener('click', () => setup.showModal())
+button('cancelSetup').addEventListener('click', () => setup.close())
+button('cancelConfirm').addEventListener('click', () => confirmation.close())
+setup.querySelector('form')!.addEventListener('submit', event => {
+  event.preventDefault()
+  const value = (id: string) => setup.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!.value.trim()
+  const match = new Match({
+    names: [value('name0'), value('name1')],
+    opener: value('opener') === '1' ? 1 : 0,
+    raceTo: Number(value('raceTo')),
+    seconds: Number(value('seconds')),
+  })
+  setup.close()
+  newMatch(match)
+})
+
+for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak'] satisfies BreakChoice[]) {
+  button(choice).addEventListener('click', () => {
+    session.match!.choose(choice)
+    if (choice === 'giveBreak') return handoff()
+    session.resetView()
+    play()
+  })
+}
+
+button('concede').addEventListener('click', () => confirmAction('concede'))
+button('leaveMatch').addEventListener('click', () => {
+  if (session.match?.finished) leaveMatch()
+  else confirmAction('leaveMatch')
+})
+button('nextRack').addEventListener('click', () => {
+  session.match!.nextRack()
+  session.resetView()
+  session.top = false
+  play()
+})
+button('rematch').addEventListener('click', () => newMatch(new Match(session.match!.options)))
 
 button('sound').addEventListener('click', () => {
   profile.sound = !profile.sound

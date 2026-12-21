@@ -1,68 +1,17 @@
-import { ball, canPlace, defaultSpinStrength, respot, Simulation, type Ball, type Hit } from './physics.ts'
-import { aim, limitSpin, type Aim } from './stroke.ts'
+import { Game, type Setup } from './game.ts'
+import { ball, respot, Simulation } from './physics.ts'
 import type { Point } from './table.ts'
 
-export interface Call {
-  ball: number | null
-  pocket: number | null
-}
-
-interface Setup {
-  balls: Ball[]
-  aim: Aim
-  call: Call
-}
-
-export class Practice {
-  simulation = new Simulation()
-  aim = aim()
-  call: Call = { ball: null, pocket: null }
-  previous: Setup | null = null
+export class Practice extends Game {
   result: 'scratch' | 'made' | 'missed' | 'clear' | null = null
-  shots = 0
-  speed = 0
 
-  get balls() {
-    return this.simulation.balls
-  }
-
-  get cue() {
-    return this.balls[0]!
-  }
-
-  get rolling() {
-    return this.simulation.moving
-  }
-
-  // The eye, follow-through and tip indicator stay at the stroke origin during play.
-  get shotOrigin() {
-    return this.rolling ? this.previous!.balls[0]! : this.cue
-  }
-
-  // Turning or moving the ball can free the selected tip without another adjustment.
-  shotAim(cue: Point = this.shotOrigin) {
-    const { aim } = this
-    return { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top) }
-  }
-
-  strike(speed: number, spinStrength = defaultSpinStrength) {
-    const { balls, aim, call } = this
-    const { angle, side, top } = this.shotAim()
-    this.previous = structuredClone({ balls, aim, call })
-
-    this.simulation.strike({ angle, speed, side, top, spinStrength })
-
+  override strike(speed: number, spinStrength?: number) {
+    super.strike(speed, spinStrength)
     this.result = null
-    this.speed = speed
-    this.shots++
   }
 
-  advance(seconds: number, onHit: (hit: Hit) => void) {
-    if (!this.rolling) return
-    this.simulation.advance(seconds, onHit)
-    if (this.rolling) return
-
-    const { ball, pocket } = this.call
+  protected settle({ call }: Setup) {
+    const { ball, pocket } = call
     if (ball !== null && pocket !== null) {
       this.result = this.balls[ball]!.pocket === pocket ? 'made' : 'missed'
     }
@@ -73,9 +22,6 @@ export class Practice {
     } else if (!this.result && this.balls.slice(1).every(b => b.pocket !== null)) {
       this.result = 'clear'
     }
-
-    this.aim.side = this.aim.top = 0
-    this.call = { ball: null, pocket: null }
   }
 
   undo() {
@@ -89,10 +35,8 @@ export class Practice {
     this.speed = 0
   }
 
-  place(id: number, point: Point) {
-    if (this.rolling || !canPlace(this.balls, id, point)) return false
-
-    this.balls[id] = ball(id, point.x, point.z)
+  override place(id: number, point: Point) {
+    if (!super.place(id, point)) return false
     this.result = null
     return true
   }
