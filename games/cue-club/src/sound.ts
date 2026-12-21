@@ -1,5 +1,5 @@
 import { maxSpeed, type Hit } from './physics.ts'
-import { clamp, halfWidth } from './table.ts'
+import { clamp } from './table.ts'
 
 let audio: AudioContext | undefined
 let volume: GainNode
@@ -75,7 +75,7 @@ function playImpact(ctx: AudioContext, pan: StereoPannerNode, speed: number, clu
   }
 }
 
-export function sound(type: Hit['type'] | 'cue', speed: number, x: number, clusterSize = 2) {
+export function sound(type: Hit['type'] | 'cue', speed: number, position: number, clusterSize = 2) {
   const ctx = audio
   if (!ctx || !volume.gain.value) return
 
@@ -86,7 +86,7 @@ export function sound(type: Hit['type'] | 'cue', speed: number, x: number, clust
   }
 
   const pan = ctx.createStereoPanner()
-  pan.pan.value = clamp(x / halfWidth, 1) * 0.58
+  pan.pan.value = clamp(position, 1) * 0.58
   pan.connect(volume)
   if (type === 'ball') return playImpact(ctx, pan, speed, clusterSize)
 

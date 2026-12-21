@@ -1,6 +1,6 @@
 import type { Discipline } from './game.ts'
 import { ball, canPlace, defaultSpinStrength, validSpinStrength, type Ball } from './physics.ts'
-import type { Point } from './table.ts'
+import { poolTable, snookerTable, type Point, type Table } from './table.ts'
 
 type Layout = (Point | null)[] | null
 
@@ -15,6 +15,7 @@ interface Profile {
   follow: boolean
   layout: Layout
   nineLayout: Layout
+  snookerLayout: Layout
 }
 
 const key = 'cue-club.v1'
@@ -28,22 +29,22 @@ function readSpinStrength(value: unknown) {
   return defaultSpinStrength
 }
 
-function validLayout(value: unknown, size: number): value is Layout {
+function validLayout(value: unknown, size: number, table: Table): value is Layout {
   if (!Array.isArray(value) || value.length !== size || !value[0]) return false
 
   const placed: Ball[] = []
   for (const [id, point] of value.entries()) {
     if (point === null) continue
-    if (!Number.isFinite(point?.x) || !Number.isFinite(point?.z) || !canPlace(placed, id, point)) return false
+    if (!Number.isFinite(point?.x) || !Number.isFinite(point?.z) || !canPlace(placed, id, point, table)) return false
     placed.push(ball(id, point.x, point.z))
   }
 
   return true
 }
 
-function readLayout(value: unknown, size: number) {
+function readLayout(value: unknown, size: number, table = poolTable) {
   if (value === undefined || value === null) return null
-  if (validLayout(value, size)) return value
+  if (validLayout(value, size, table)) return value
 
   console.warn(`Invalid Cue Club layout for ${size - 1} object balls; ignoring this layout.`)
   return null
@@ -63,12 +64,14 @@ function load(): Profile {
         const spinStrength = readSpinStrength(data.spinStrength)
 
         if (typeof cueDots !== 'boolean') console.warn('Invalid Cue Club cue ball dots setting; using the default.')
-        if (discipline !== 'eight' && discipline !== 'nine') console.warn('Invalid Cue Club discipline; using 8-ball.')
+        const known = discipline === 'eight' || discipline === 'nine' || discipline === 'snooker'
+        if (!known) console.warn('Invalid Cue Club discipline; using 8-ball.')
 
         return {
-          discipline: discipline === 'nine' ? 'nine' : 'eight',
+          discipline: known ? discipline : 'eight',
           sound, sensitivity, power, spinStrength, cueDots: cueDots === true, invert, follow,
           layout: readLayout(data.layout, 16), nineLayout: readLayout(data.nineLayout, 10),
+          snookerLayout: readLayout(data.snookerLayout, 22, snookerTable),
         }
       }
 
@@ -82,7 +85,7 @@ function load(): Profile {
 
   return {
     discipline: 'eight', sound: true, sensitivity: 1, power: 1, spinStrength: defaultSpinStrength,
-    cueDots: false, invert: false, follow: true, layout: null, nineLayout: null,
+    cueDots: false, invert: false, follow: true, layout: null, nineLayout: null, snookerLayout: null,
   }
 }
 
@@ -90,6 +93,7 @@ export const profile = load()
 
 // Keep the existing eight-ball slot in cue-club.v1.
 export function layoutKey() {
+  if (profile.discipline === 'snooker') return 'snookerLayout'
   return profile.discipline === 'nine' ? 'nineLayout' : 'layout'
 }
 

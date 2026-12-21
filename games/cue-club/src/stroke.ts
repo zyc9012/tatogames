@@ -1,5 +1,5 @@
 import { maxSpeed, maxSpin, minimumTop } from './physics.ts'
-import { clamp, type Point } from './table.ts'
+import { clamp, poolTable, type Point } from './table.ts'
 
 export function aim() {
   return { angle: 0, tilt: 0.258, distance: 1.15, side: 0, top: 0 }
@@ -11,32 +11,32 @@ export function circleTop(side: number) {
   return Math.sqrt(maxSpin ** 2 - side ** 2)
 }
 
-export function limitSpin(cue: Point, angle: number, side: number, top: number) {
+export function limitSpin(cue: Point, angle: number, side: number, top: number, table = poolTable) {
   const scale = Math.max(1, Math.hypot(side, top) / maxSpin)
-  const floor = minimumTop(cue, angle, side / scale)
+  const floor = minimumTop(cue, angle, side / scale, table)
   if (top / scale >= floor) return { side: side / scale, top: top / scale, minTop: floor }
 
   // Keep the requested side when lifting the tip. If the whole column is
   // blocked, find where the sloping rail limit meets the upper tip circle.
   let x = clamp(side, maxSpin)
-  if (minimumTop(cue, angle, x) > circleTop(x)) {
+  if (minimumTop(cue, angle, x, table) > circleTop(x)) {
     let inside = 0
     let outside = x
     while (Math.abs(outside - inside) > 1e-10) {
       const mid = (inside + outside) / 2
-      if (minimumTop(cue, angle, mid) > circleTop(mid)) outside = mid
+      if (minimumTop(cue, angle, mid, table) > circleTop(mid)) outside = mid
       else inside = mid
     }
     x = inside
   }
 
-  const minTop = minimumTop(cue, angle, x)
+  const minTop = minimumTop(cue, angle, x, table)
   return { side: x, top: Math.max(minTop, clamp(top, circleTop(x))), minTop }
 }
 
-export function adjustSpin(aim: Aim, dx: number, dy: number, cue: Point) {
-  const start = limitSpin(cue, aim.angle, aim.side, aim.top)
-  const tip = limitSpin(cue, aim.angle, start.side + dx * 0.005, start.top - dy * 0.005)
+export function adjustSpin(aim: Aim, dx: number, dy: number, cue: Point, table = poolTable) {
+  const start = limitSpin(cue, aim.angle, aim.side, aim.top, table)
+  const tip = limitSpin(cue, aim.angle, start.side + dx * 0.005, start.top - dy * 0.005, table)
   aim.side = tip.side
   aim.top = tip.top
 }

@@ -2,11 +2,11 @@ import { groupOf, judge, legalTarget, matchOrder, type Group } from './eight-bal
 import { Game, type Discipline, type Setup } from './game.ts'
 import { judgeNine, nineOrder, type PushOut } from './nine-ball.ts'
 import { rack, respot, Simulation, type Hit } from './physics.ts'
-import { ShotLog, spotBall, type Hand } from './rules.ts'
+import { opponent, ShotLog, spotBall, type Hand, type Player } from './rules.ts'
+import { SnookerFrame, type SnookerResult } from './snooker.ts'
+import { isColour, snookerRack } from './snooker-table.ts'
 import { aim } from './stroke.ts'
-import { headSpot, pockets, type Point } from './table.ts'
-
-export type Player = 0 | 1
+import { headSpot, inD, pockets, type Point } from './table.ts'
 
 export interface MatchOptions {
   discipline?: Discipline
@@ -16,18 +16,15 @@ export interface MatchOptions {
   seconds: number
 }
 
-export type MatchResult = ReturnType<typeof judge | typeof judgeNine> | 'timeout' | 'conceded' | 'threeFouls'
-export type MatchChoice = 'accept' | 'spot' | 'takeBreak' | 'giveBreak' | 'passBack'
-
-function opponent(player: Player): Player {
-  return player === 0 ? 1 : 0
-}
+export type MatchResult = ReturnType<typeof judge | typeof judgeNine> | SnookerResult | 'conceded' | 'threeFouls'
+export type MatchChoice = 'accept' | 'spot' | 'takeBreak' | 'giveBreak' | 'passBack' | 'replace'
 
 function playerStats() {
-  return { shots: 0, made: 0, fouls: 0 }
+  return { shots: 0, made: 0, fouls: 0, high: 0 }
 }
 
 function matchRack(discipline: Discipline) {
+  if (discipline === 'snooker') return snookerRack()
   const balls = rack(discipline === 'nine' ? nineOrder() : matchOrder())
   balls[0] = respot(balls, true)
   return balls
@@ -44,7 +41,8 @@ export class Match extends Game {
   pushOut: PushOut = null
   foulRun: [number, number] = [0, 0]
   spottedNine = false
-  hand: Hand = 'head'
+  hand: Hand
+  frame: SnookerFrame | null
   result: MatchResult | null = null
   secondsLeft: number
   private solids: Player | null = null
@@ -60,6 +58,8 @@ export class Match extends Game {
     this.options = options
     this.turn = options.opener
     this.secondsLeft = options.seconds
+    this.frame = discipline === 'snooker' ? new SnookerFrame() : null
+    this.hand = this.frame ? 'd' : 'head'
   }
 
   get finished() {
@@ -77,7 +77,7 @@ export class Match extends Game {
   }
 
   get tableOffered() {
-    return this.result === 'softBreak' || this.result === 'pushPlayed'
+    return this.result === 'softBreak' || this.result === 'pushPlayed' || !!this.frame?.decision
   }
 
   get active() {
@@ -108,6 +108,7 @@ export class Match extends Game {
 
   get canStrike() {
     if (!this.active || this.rolling) return false
+    if (this.frame) return this.frame.on !== 'colour' || this.frame.target(this.balls, this.aim.angle) !== null
     if (this.discipline === 'nine' || this.breaking || this.safety) return true
     const { ball, pocket } = this.automaticCall ?? this.call
     return ball !== null && this.canCall(ball) && pocket !== null && !!pockets[pocket]
@@ -115,7 +116,16 @@ export class Match extends Game {
 
   override canPlace(id: number, point: Point) {
     return this.active && id === 0 && !!this.hand && (this.hand !== 'head' || point.z > headSpot) &&
-      super.canPlace(id, point)
+      (this.hand !== 'd' || inD(point)) && super.canPlace(id, point)
+  }
+
+  nominateColour(id: number | null) {
+    const frame = this.frame
+    if (!frame?.canNominate || !this.active || this.rolling) return false
+    if (id !== null && (!isColour(id) || id === frame.on || this.balls[id]!.pocket !== null)) return false
+
+    frame.nomination = id
+    return true
   }
 
   toggleSafety() {
@@ -130,7 +140,9 @@ export class Match extends Game {
   }
 
   override strike(speed: number, spinStrength?: number) {
+    const target = this.frame?.target(this.balls, this.aim.angle)
     super.strike(speed, spinStrength)
+    if (this.frame?.on === 'colour') this.frame.nomination = target ?? null
     this.log = new ShotLog()
     this.result = null
     this.spottedNine = false
@@ -146,6 +158,10 @@ export class Match extends Game {
 
   protected settle(setup: Setup) {
     this.secondsLeft = this.options.seconds
+    if (this.frame) {
+      this.settleSnooker(this.frame, setup)
+      return
+    }
     if (this.discipline === 'nine') {
       this.settleNine(setup)
       return
@@ -193,6 +209,20 @@ export class Match extends Game {
       case 'noRail':
         this.foul('any')
     }
+  }
+
+  private settleSnooker(frame: SnookerFrame, setup: Setup | null) {
+    const outcome = frame.settle(this.turn, setup?.balls ?? this.balls, this.balls, setup ? this.log : null, this.hand === 'd')
+    const stats = this.stats[this.turn]
+    stats.made += frame.made
+    stats.high = Math.max(stats.high, frame.best[this.turn])
+    if (frame.penalty) stats.fouls++
+
+    this.result = outcome.result
+    this.turn = outcome.next
+    this.breaking = false
+    this.hand = outcome.inHand ? 'd' : null
+    if (outcome.winner !== undefined) this.win(outcome.winner)
   }
 
   private settleNine(setup: Setup) {
@@ -248,10 +278,13 @@ export class Match extends Game {
     this.secondsLeft = Math.max(0, this.secondsLeft - seconds)
     if (this.secondsLeft > 0) return false
 
-    this.result = 'timeout'
-    this.pushOut = null
-    this.spottedNine = false
-    this.foul(this.breaking ? 'head' : 'any')
+    if (this.frame) this.settleSnooker(this.frame, null)
+    else {
+      this.result = 'timeout'
+      this.pushOut = null
+      this.spottedNine = false
+      this.foul(this.breaking ? 'head' : 'any')
+    }
     this.secondsLeft = this.options.seconds
     this.call = { ball: null, pocket: null }
     this.aim.side = this.aim.top = 0
@@ -261,6 +294,21 @@ export class Match extends Game {
 
   choose(choice: MatchChoice) {
     if (!this.decision) throw new Error('No decision pending')
+    if (this.frame) {
+      if (choice !== 'accept' && choice !== 'passBack' && choice !== 'replace') throw new Error('Invalid frame choice')
+      if (choice === 'replace') {
+        const { replay } = this.frame
+        if (!this.previous || !replay) throw new Error('No missed shot to replace')
+        this.simulation = new Simulation(this.previous.balls, this.table)
+        this.aim = this.previous.aim
+        this.previous = null
+        this.hand = replay.inHand ? 'd' : null
+      }
+      this.frame.choose(choice)
+      if (choice !== 'accept') this.turn = opponent(this.turn)
+      this.result = null
+      return
+    }
     if (this.tableOffered) {
       if (choice !== 'accept' && choice !== 'passBack') throw new Error('Invalid table choice')
       if (choice === 'passBack') {
@@ -303,7 +351,7 @@ export class Match extends Game {
   }
 
   private startRack(breaker: Player) {
-    this.simulation = new Simulation(matchRack(this.discipline))
+    this.simulation = new Simulation(matchRack(this.discipline), this.table)
     this.aim = aim()
     this.call = { ball: null, pocket: null }
     this.previous = null
@@ -314,7 +362,8 @@ export class Match extends Game {
     this.pushOut = null
     this.foulRun = [0, 0]
     this.spottedNine = false
-    this.hand = 'head'
+    if (this.frame) this.frame = new SnookerFrame()
+    this.hand = this.frame ? 'd' : 'head'
     this.solids = this.winner = this.result = null
     this.secondsLeft = this.options.seconds
   }

@@ -5,11 +5,12 @@ import {
 } from 'three'
 
 import { buildCue, buildTable } from './bed.ts'
-import { ballPaint, softShadow } from './materials.ts'
+import { ballPaint, snookerPaints, softShadow, texture } from './materials.ts'
 import type { Ball } from './physics.ts'
 import { room } from './room.ts'
+import { valueOf } from './snooker-table.ts'
 import type { Aim } from './stroke.ts'
-import { cueClearance, cueLine, halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
+import { cueLine, poolTable, radius, type Point, type Table } from './table.ts'
 
 const up = new Vector3(0, 1, 0)
 const ballGeometry = new SphereGeometry(radius, 64, 48)
@@ -71,6 +72,11 @@ export class View {
   private scene = new Scene()
   private camera = new PerspectiveCamera(fov, 1, 0.009, 24)
   private table = new Group()
+  private layout = poolTable
+  private poolBed = buildTable(poolTable)
+  private snookerBed?: Group
+  private poolResin: ShaderMaterial[] = []
+  private snookerResin: ShaderMaterial[] = []
   private cue = buildCue()
   private environment = new WebGLCubeRenderTarget(256)
   private probe = new CubeCamera(0.01, 18, this.environment)
@@ -92,15 +98,18 @@ export class View {
       this.scene.add(light)
     }
 
-    this.scene.add(room(), buildTable())
+    this.scene.add(room(), this.poolBed)
     this.probe.position.y = 0.12
     this.reflect()
     canvas.addEventListener('webglcontextrestored', () => this.reflect())
 
     const contact = new MeshBasicMaterial({ map: softShadow(), transparent: true, depthWrite: false })
-    for (let id = 0; id <= 15; id++) {
-      const paint = id === 0 ? this.cuePaint : { value: ballPaint(id) }
-      const sphere = new Mesh(ballGeometry, resin(paint, this.environment))
+    for (let id = 0; id <= 21; id++) {
+      if (id <= 15) {
+        const paint = id === 0 ? this.cuePaint : { value: ballPaint(id) }
+        this.poolResin.push(resin(paint, this.environment))
+      }
+      const sphere = new Mesh(ballGeometry, this.poolResin[id] ?? this.poolResin[0]!)
       const shadow = new Mesh(shadowGeometry, contact)
       shadow.rotation.x = -Math.PI / 2
       this.table.add(sphere, shadow)
@@ -111,6 +120,34 @@ export class View {
     this.table.add(this.cue)
     this.scene.add(this.table)
     this.resize()
+  }
+
+  private switchTable(layout: Table) {
+    if (layout === this.layout) return
+    if (!this.snookerBed) {
+      this.snookerBed = buildTable(layout)
+      this.scene.add(this.snookerBed)
+      // Unnumbered reds share a single material, as do the two cue balls.
+      this.snookerResin = snookerPaints.map((color, value) => {
+        if (value === 0) return this.poolResin[0]!
+        const paint = texture(2, 2, ctx => {
+          ctx.fillStyle = color
+          ctx.fillRect(0, 0, 2, 2)
+        })
+        return resin({ value: paint }, this.environment)
+      })
+    }
+
+    this.layout = layout
+    this.poolBed.visible = !layout.snooker
+    this.snookerBed.visible = layout.snooker
+    for (const [id, mesh] of this.balls.entries()) {
+      if (layout.snooker) mesh.material = this.snookerResin[id ? valueOf(id) : 0]!
+      else if (id <= 15) mesh.material = this.poolResin[id]!
+      mesh.scale.setScalar(layout.radius / radius)
+      this.shadows[id]!.scale.setScalar(layout.radius / radius)
+    }
+    this.reflect()
   }
 
   private reflect() {
@@ -135,7 +172,7 @@ export class View {
     this.camera.updateProjectionMatrix()
   }
 
-  project(point: Point, height = radius) {
+  project(point: Point, height = this.layout.radius) {
     const p = new Vector3(point.x, height, point.z).project(this.camera)
     if (p.z < -1 || p.z > 1) return null
 
@@ -149,13 +186,14 @@ export class View {
     const ray = new Raycaster()
     ray.setFromCamera(cursor, this.camera)
     const { direction, origin } = ray.ray
-    const t = (radius - origin.y) / direction.y
+    const t = (this.layout.radius - origin.y) / direction.y
 
     return { x: origin.x + t * direction.x, z: origin.z + t * direction.z }
   }
 
   private positionCue(balls: Ball[], ball: Point, aim: Aim, pull: number) {
-    const { x, z, sin, cos, distance } = cueLine(ball, aim.angle, aim.side)
+    const { radius, cueClearance } = this.layout
+    const { x, z, sin, cos, distance } = cueLine(ball, aim.angle, aim.side, this.layout)
     const tipHeight = radius * (1 + aim.top)
     let lift = Math.max(0.047, Math.atan2(cueClearance - tipHeight, distance))
 
@@ -183,6 +221,7 @@ export class View {
   }
 
   private lineUp(focus: Point, aim: Aim, lift: number, rise: number) {
+    const { radius, halfWidth, halfLength } = this.layout
     const sin = Math.sin(aim.angle)
     const cos = Math.cos(aim.angle)
     const tilt = Math.max(aim.tilt, lift + 0.085)
@@ -223,8 +262,9 @@ export class View {
     this.camera.fov = MathUtils.lerp(fov, MathUtils.radToDeg(angle), rise)
   }
 
-  draw(balls: Ball[], focus: Point, aim: Aim, overhead: boolean, pull: number | null, rise: number) {
-    // Both disciplines reuse the same meshes, including the six absent in 9-ball.
+  draw(balls: Ball[], focus: Point, aim: Aim, overhead: boolean, pull: number | null, rise: number, layout: Table) {
+    this.switchTable(layout)
+    const { radius, pockets, halfWidth, halfLength } = layout
     for (const [id, mesh] of this.balls.entries()) {
       const b = balls[id]
       const shadow = this.shadows[id]!
@@ -251,7 +291,7 @@ export class View {
 
     this.camera.fov = fov
     if (overhead) {
-      const height = Math.max(halfWidth + 0.48, (halfLength + 0.31) / this.camera.aspect) / tangent
+      const height = Math.max(halfWidth + (layout.snooker ? 0.58 : 0.48), (halfLength + 0.31) / this.camera.aspect) / tangent
       this.camera.position.set(0, height, 0)
       this.camera.up.set(-1, 0, 0)
       this.camera.lookAt(0, 0, 0)

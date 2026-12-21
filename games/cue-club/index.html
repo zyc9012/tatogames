@@ -55,6 +55,11 @@
           <div><bdi id="player1"></bdi><small id="group1"></small></div>
           <strong id="score1"></strong>
         </div>
+        <div id="frameInfo" hidden>
+          <span><small data-text="currentBreak"></small><b id="run"></b></span>
+          <span><small data-text="difference"></small><b id="gap"></b></span>
+          <span><small data-text="pointsLeft"></small><b id="left"></b></span>
+        </div>
       </aside>
       <div id="clock" role="timer" data-label="shotClock" hidden></div>
 
@@ -74,6 +79,7 @@
         <div id="disciplines" role="group" data-label="discipline">
           <button id="eight" data-text="eightBall" aria-pressed="true"></button>
           <button id="nine" data-text="nineBall" aria-pressed="false"></button>
+          <button id="snooker" data-text="snooker" aria-pressed="false"></button>
         </div>
         <div id="turnInfo" aria-live="polite" hidden>
           <h2 id="turnTitle"></h2>
@@ -83,7 +89,7 @@
         <table id="breakdown" hidden>
           <thead>
             <tr>
-              <th data-text="player"></th><th data-text="score"></th><th data-text="shots"></th>
+              <th data-text="player"></th><th id="scoreLabel" data-text="score"></th><th id="shotsLabel" data-text="shots"></th>
               <th id="madeLabel" data-text="callsMade"></th><th data-text="fouls"></th>
             </tr>
           </thead>
@@ -102,6 +108,7 @@
           <button id="versus" class="secondary" data-text="versus"></button>
           <button id="accept" class="primary" data-text="accept" hidden></button>
           <button id="passBack" class="secondary" data-text="passBack" hidden></button>
+          <button id="replace" class="secondary" data-text="replaceShot" hidden></button>
           <button id="spot" class="primary" data-text="spot" hidden></button>
           <button id="takeBreak" class="secondary" data-text="takeBreak" hidden></button>
           <button id="giveBreak" class="secondary" data-text="giveBreak" hidden></button>
@@ -131,7 +138,7 @@
       <div class="keys">
         <span><kbd>S</kbd><span data-text="stroke"></span></span>
         <span><kbd>E</kbd><span data-text="spin"></span></span>
-        <span id="callKey"><kbd>C</kbd><span data-text="callKey"></span></span>
+        <span id="callKey"><kbd>C</kbd><span id="callLabel" data-text="callKey"></span></span>
         <span><kbd>V</kbd><span data-text="look"></span></span>
         <span id="moveKey"><kbd>M</kbd><span data-text="move"></span></span>
       </div>
@@ -170,7 +177,7 @@
         <label>
           <span data-text="format"></span>
           <select id="raceTo">
-            <option value="1" data-text="single"></option>
+            <option id="single" value="1" data-text="single"></option>
             <option value="3" data-text="three"></option>
             <option value="5" data-text="five"></option>
           </select>
@@ -209,8 +216,10 @@
 
       <p class="practice-only eight-only" data-text="goal"></p>
       <p class="practice-only nine-only" data-text="nineGoal"></p>
+      <p class="practice-only snooker-only" data-text="snookerGoal"></p>
       <p class="match-only eight-only" data-text="matchGoal"></p>
       <p class="match-only nine-only" data-text="nineMatchGoal"></p>
+      <p class="match-only snooker-only" data-text="frameGoal"></p>
       <details class="match-only eight-only">
         <summary data-text="rules"></summary>
         <p data-text="breakRules"></p>
@@ -223,15 +232,25 @@
         <p data-text="nineTurnRules"></p>
         <p data-text="nineFoulRules"></p>
       </details>
+      <details class="match-only snooker-only">
+        <summary data-text="snookerRules"></summary>
+        <p data-text="redRules"></p>
+        <p data-text="colourRules"></p>
+        <p data-text="penaltyRules"></p>
+        <p data-text="missRules"></p>
+      </details>
       <dl>
         <dt data-text="mouse"></dt><dd data-text="aimHelp"></dd>
         <dt>S</dt><dd data-text="strokeHelp"></dd>
         <dt>E</dt><dd data-text="spinHelp"></dd>
         <dt data-text="left"></dt><dd data-text="zoomHelp"></dd>
         <dt>V</dt><dd data-text="lookHelp"></dd>
-        <dt>M</dt><dd class="practice-only" data-text="moveHelp"></dd><dd class="match-only" data-text="handHelp"></dd>
+        <dt>M</dt><dd class="practice-only" data-text="moveHelp"></dd><dd class="match-only pool-only" data-text="handHelp"></dd>
+        <dd class="match-only snooker-only" data-text="dHelp"></dd>
         <dt class="eight-only" data-text="right"></dt><dd class="eight-only" data-text="callHelp"></dd>
-        <dt class="practice-only">B</dt><dd class="practice-only" data-text="editHelp"></dd>
+        <dt class="match-only snooker-only">C / 2–7</dt><dd class="match-only snooker-only" data-text="colourHelp"></dd>
+        <dt class="practice-only">B</dt><dd class="practice-only pool-only" data-text="editHelp"></dd>
+        <dd class="practice-only snooker-only" data-text="snookerEditHelp"></dd>
         <dt class="practice-only">T / Z / R</dt><dd class="practice-only" data-text="shortcuts"></dd>
         <dt class="match-only eight-only">F</dt><dd class="match-only eight-only" data-text="safetyHelp"></dd>
         <dt class="match-only nine-only">P</dt><dd class="match-only nine-only" data-text="pushHelp"></dd>

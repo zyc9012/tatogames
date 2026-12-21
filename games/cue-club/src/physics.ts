@@ -1,7 +1,4 @@
-import {
-  clamp, closestPoint, cueClearance, cueLine, halfLength, halfWidth, headSpot,
-  onCloth, pockets, radius, rails, type Point,
-} from './table.ts'
+import { clamp, closestPoint, cueLine, headSpot, onCloth, poolTable, radius, type Point, type Table } from './table.ts'
 
 const tick = 1 / 240
 const diameter = 2 * radius
@@ -19,10 +16,10 @@ export function validSpinStrength(value: number) {
 }
 
 // Invert the rendered butt lift at 35 degrees for this particular shaft line.
-export function minimumTop(cue: Point, angle: number, side = 0) {
-  const { distance } = cueLine(cue, angle, side)
-  const height = cueClearance - distance * maxCueSlope
-  return clamp(height / radius - 1, maxSpin)
+export function minimumTop(cue: Point, angle: number, side = 0, table = poolTable) {
+  const { distance } = cueLine(cue, angle, side, table)
+  const height = table.cueClearance - distance * maxCueSlope
+  return clamp(height / table.radius - 1, maxSpin)
 }
 
 export interface Shot {
@@ -61,26 +58,31 @@ export function ball(id: number, x: number, z: number): Ball {
 }
 
 export function rack(numbers = [1, 10, 3, 4, 8, 14, 13, 6, 11, 2, 7, 9, 5, 15, 12]) {
-  const balls = [ball(0, 0, headSpot)]
-  const pitch = diameter + 1e-8
   const diamond = numbers.length === 9
+  const objects = packedBalls(numbers, -headSpot, radius, diamond)
+  return [ball(0, 0, headSpot), ...objects].sort((a, b) => a.id - b.id)
+}
+
+export function packedBalls(numbers: number[], anchor: number, radius: number, diamond = false) {
+  const balls: Ball[] = []
+  const pitch = 2 * radius + 1e-8
   const rows = diamond ? [1, 2, 3, 2, 1] : [1, 2, 3, 4, 5]
 
   // The foot spot anchors the centre of a diamond but the apex of a triangle.
   for (const [row, width] of rows.entries()) {
-    const z = -headSpot - (row - (diamond ? 2 : 0)) * pitch * Math.sqrt(3) / 2
+    const z = anchor - (row - (diamond ? 2 : 0)) * pitch * Math.sqrt(3) / 2
     for (let i = 0; i < width; i++) {
-      const id = numbers[balls.length - 1]!
+      const id = numbers[balls.length]!
       balls.push(ball(id, (i - (width - 1) / 2) * pitch, z))
     }
   }
 
-  return balls.sort((a, b) => a.id - b.id)
+  return balls
 }
 
-export function canPlace(balls: Ball[], id: number, point: Point) {
-  return onCloth(point) && balls.every(b =>
-    b.id === id || b.pocket !== null || Math.hypot(point.x - b.x, point.z - b.z) >= diameter - 1e-9)
+export function canPlace(balls: Ball[], id: number, point: Point, table = poolTable) {
+  return onCloth(point, table) && balls.every(b =>
+    b.id === id || b.pocket !== null || Math.hypot(point.x - b.x, point.z - b.z) >= 2 * table.radius - 1e-9)
 }
 
 export function respot(balls: Ball[], behindHead = false) {
@@ -102,7 +104,7 @@ function moving(b: Ball) {
 
 // Store angular speeds as rim speeds: R * (omega.z * -1, omega.x)
 // equals (vx, vz) at pure roll. Side is R * omega.y.
-function turn(b: Ball, seconds: number) {
+function turn(b: Ball, seconds: number, radius: number) {
   const speed = Math.hypot(b.rollX, b.rollZ, b.side)
   if (!speed) return
 
@@ -170,7 +172,9 @@ interface Contact {
   pocket?: number
 }
 
-function firstContact(balls: Ball[], remaining: number) {
+function firstContact(balls: Ball[], remaining: number, table: Table) {
+  const { halfWidth, halfLength, radius, rails, pockets } = table
+  const diameter = 2 * radius
   let hit: Contact | undefined
   let time = remaining
 
@@ -229,12 +233,12 @@ function firstContact(balls: Ball[], remaining: number) {
 
 // Trace the stationary table at unit speed without moving the real cue ball.
 // A cushion or pocket before the first object ball rules out a direct call.
-export function aimedContact(balls: Ball[], angle: number) {
+export function aimedContact(balls: Ball[], angle: number, table = poolTable) {
   const cue = balls[0]!
   const probe = { ...cue, vx: Math.sin(angle), vz: -Math.cos(angle) }
-  const table = balls.slice()
-  table[0] = probe
-  const hit = firstContact(table, 2 * Math.hypot(halfWidth, halfLength))
+  const targets = balls.slice()
+  targets[0] = probe
+  const hit = firstContact(targets, 2 * Math.hypot(table.halfWidth, table.halfLength), table)
   if (!hit?.other) return null
 
   return {
@@ -268,7 +272,7 @@ function push(a: Ball, b: Ball | undefined, nx: number, nz: number, impulse: num
 
 // Resolve touching groups together. Serial pairwise impulses would send most
 // of a straight break down just one edge of the triangle.
-function scatter(balls: Ball[], first: Ball, second: Ball, speed: number) {
+function scatter(balls: Ball[], first: Ball, second: Ball, speed: number, diameter: number) {
   const group = new Set([first, second])
   const contacts = []
 
@@ -315,7 +319,7 @@ function scatter(balls: Ball[], first: Ball, second: Ball, speed: number) {
   return group.size
 }
 
-function collide(balls: Ball[], hit: Contact): Hit {
+function collide(balls: Ball[], hit: Contact, table: Table): Hit {
   const { ball: a, other: b } = hit
 
   if (hit.pocket !== undefined) {
@@ -323,7 +327,7 @@ function collide(balls: Ball[], hit: Contact): Hit {
     return { type: 'pocket', ball: a.id, target: hit.pocket, speed: Math.hypot(a.vx, a.vz) }
   }
 
-  const contact = b ?? closestPoint(a, rails[hit.rail!]!)
+  const contact = b ?? closestPoint(a, table.rails[hit.rail!]!)
   const length = Math.hypot(contact.x - a.x, contact.z - a.z)
   const nx = (contact.x - a.x) / length
   const nz = (contact.z - a.z) / length
@@ -332,7 +336,7 @@ function collide(balls: Ball[], hit: Contact): Hit {
   const speed = vx * nx + vz * nz
 
   if (b) {
-    const clusterSize = scatter(balls, a, b, speed)
+    const clusterSize = scatter(balls, a, b, speed, 2 * table.radius)
     return { type: 'ball', ball: a.id, target: b.id, speed, clusterSize }
   }
 
@@ -341,13 +345,15 @@ function collide(balls: Ball[], hit: Contact): Hit {
 }
 
 export class Simulation {
+  readonly table: Table
   balls: Ball[]
   moving = false
   readonly headCrossings = new Set<number>()
   private pending = 0
 
-  constructor(balls = rack()) {
+  constructor(balls = rack(), table = poolTable) {
     this.balls = balls
+    this.table = table
   }
 
   strike(shot: Shot) {
@@ -357,7 +363,7 @@ export class Simulation {
     if (this.moving || cue.pocket !== null) throw new Error('Cue ball is not ready')
     if (!Number.isFinite(shot.angle) || !(shot.speed > 0 && shot.speed <= maxSpeed) ||
       !(Math.hypot(shot.side, shot.top) <= maxSpin + 1e-8) || !validSpinStrength(spinStrength) ||
-      shot.top < minimumTop(cue, shot.angle, shot.side) - 1e-8) {
+      shot.top < minimumTop(cue, shot.angle, shot.side, this.table) - 1e-8) {
       throw new RangeError('Invalid shot')
     }
 
@@ -384,7 +390,7 @@ export class Simulation {
 
       // A break can transfer momentum through several rows in a single tick.
       while (remaining > 1e-10) {
-        const contact = firstContact(this.balls, remaining)
+        const contact = firstContact(this.balls, remaining, this.table)
         const dt = contact?.time ?? remaining
 
         for (const b of this.balls) {
@@ -392,12 +398,12 @@ export class Simulation {
           b.x += b.vx * dt
           const z = b.z + b.vz * dt
           // A ball may cross the head string and rebound before the next frame.
-          if (b.id && b.z <= headSpot && z > headSpot) this.headCrossings.add(b.id)
+          if (!this.table.snooker && b.id && b.z <= headSpot && z > headSpot) this.headCrossings.add(b.id)
           b.z = z
         }
 
         remaining -= dt
-        if (contact) onHit(collide(this.balls, contact))
+        if (contact) onHit(collide(this.balls, contact, this.table))
       }
 
       for (const b of this.balls) {
@@ -406,7 +412,7 @@ export class Simulation {
         if (b.pocket !== null) {
           b.fall = Math.min(1, b.fall + tick / 0.23)
         } else {
-          turn(b, tick)
+          turn(b, tick, this.table.radius)
           cloth(b)
         }
       }

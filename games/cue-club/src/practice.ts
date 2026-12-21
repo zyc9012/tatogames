@@ -1,13 +1,14 @@
 import { Game, type Discipline, type Setup } from './game.ts'
 import { nineOrder } from './nine-ball.ts'
 import { ball, rack, respot, Simulation } from './physics.ts'
+import { cueInD, snookerRack } from './snooker-table.ts'
 import type { Point } from './table.ts'
 
 export class Practice extends Game {
   result: 'scratch' | 'made' | 'missed' | 'clear' | null = null
 
   constructor(discipline: Discipline = 'eight') {
-    super(discipline, discipline === 'nine' ? rack(nineOrder()) : rack())
+    super(discipline, discipline === 'snooker' ? snookerRack() : discipline === 'nine' ? rack(nineOrder()) : rack())
   }
 
   override strike(speed: number, spinStrength?: number) {
@@ -22,7 +23,7 @@ export class Practice extends Game {
     }
 
     if (this.cue.pocket !== null) {
-      this.balls[0] = respot(this.balls)
+      this.balls[0] = this.table.snooker ? cueInD(this.balls) : respot(this.balls)
       this.result = 'scratch'
     } else if (!this.result && this.balls.slice(1).every(b => b.pocket !== null)) {
       this.result = 'clear'
@@ -32,7 +33,7 @@ export class Practice extends Game {
   undo() {
     if (!this.previous) return
 
-    this.simulation = new Simulation(this.previous.balls)
+    this.simulation = new Simulation(this.previous.balls, this.table)
     this.aim = this.previous.aim
     this.call = this.previous.automatic ? { ball: null, pocket: null } : this.previous.call
     this.previous = this.result = null

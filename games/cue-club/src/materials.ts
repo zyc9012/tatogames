@@ -1,6 +1,7 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 
 export const paints = ['#fff9e8', '#ffba0a', '#1154b0', '#d11724', '#67307e', '#f46815', '#08705d', '#812135', '#11121a']
+export const snookerPaints = ['#fff9e8', '#d41024', '#ffda18', '#008e48', '#99512b', '#1255d1', '#ff90ab', '#101017']
 
 export function random(seed: number) {
   return () => {

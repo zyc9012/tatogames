@@ -257,8 +257,17 @@ test('profiles preserve the shot multiplier and opt in to cue ball dots independ
   for (const spinStrength of [0, 1, 1.25, 2]) {
     profile.spinStrength = spinStrength
     save()
-    assert.deepEqual(JSON.parse(store.get(key)!), { ...settings, spinStrength, cueDots: true, discipline: 'nine', nineLayout })
+    assert.deepEqual(JSON.parse(store.get(key)!), {
+      ...settings, spinStrength, cueDots: true, discipline: 'nine', nineLayout, snookerLayout: null,
+    })
   }
+  profile.discipline = 'snooker'
+  const snookerLayout = [{ x: 0.75, z: 1.51 }, ...Array(21).fill(null)]
+  profile[layoutKey()] = snookerLayout
+  save()
+  assert.deepEqual(JSON.parse(store.get(key)!).snookerLayout, snookerLayout)
+  assert.deepEqual(profile.nineLayout, nineLayout)
+  assert.deepEqual(profile.layout, layout)
 })
 
 test('all six mouths accept a clean shot while a clipped side jaw can reject one', () => {

@@ -1,7 +1,12 @@
 import { ball, canPlace, type Ball, type Hit } from './physics.ts'
 import { headSpot, radius } from './table.ts'
 
-export type Hand = 'head' | 'any' | null
+export type Hand = 'head' | 'any' | 'd' | null
+export type Player = 0 | 1
+
+export function opponent(player: Player): Player {
+  return player === 0 ? 1 : 0
+}
 
 export function shuffle(ids: number[]) {
   for (let i = ids.length - 1; i > 0; i--) {

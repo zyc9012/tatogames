@@ -196,8 +196,11 @@ function confirmAction(action: 'concede' | 'restartMatch' | 'leaveMatch') {
   if (!match) return
 
   const t = words[language]
-  document.getElementById('confirmTitle')!.textContent = t[action]
-  document.getElementById('confirmText')!.textContent = action === 'concede' ? t.concedeHelp : t.discardHelp
+  const frame = action === 'concede' && match.frame
+  document.getElementById('confirmTitle')!.textContent = frame ? t.concedeFrame : t[action]
+  document.getElementById('confirmText')!.textContent = action === 'concede'
+    ? frame ? t.concedeFrameHelp : t.concedeHelp
+    : t.discardHelp
   button('confirm').onclick = () => {
     confirmation.close()
     if (action === 'restartMatch') newMatch(new Match(match.options))
@@ -337,6 +340,10 @@ window.addEventListener('keydown', event => {
     if (code === 'KeyF') safety()
     if (code === 'KeyP') pushOut()
     if (code === 'KeyC') toggleCall()
+    if (session.match?.frame && /^(Digit|Numpad)[02-7]$/.test(code)) {
+      const value = Number(code.at(-1))
+      session.selectColour(value ? 14 + value : null)
+    }
     const action = gestures[code]
 
     if (action) {
@@ -361,7 +368,9 @@ for (const [i, number] of numbers.entries()) {
 
     session.cancel()
     session.note = null
-    session.selected = i + 1
+    // One red button replenishes the next missing red, not 15 identical controls.
+    const red = session.practice.table.snooker && i === 0
+    session.selected = red ? session.practice.balls.find(b => b.id > 0 && b.id <= 15 && b.pocket !== null)?.id ?? 1 : i + 1
     invalidate()
   })
 }
@@ -397,7 +406,7 @@ button('load').addEventListener('click', () => {
   session.note = 'loaded'
 })
 
-for (const discipline of ['eight', 'nine'] as const) {
+for (const discipline of ['eight', 'nine', 'snooker'] as const) {
   button(discipline).addEventListener('click', () => {
     if (session.match || discipline === profile.discipline) return
 
@@ -435,10 +444,10 @@ setup.querySelector('form')!.addEventListener('submit', event => {
   newMatch(match)
 })
 
-for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak', 'passBack'] satisfies MatchChoice[]) {
+for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak', 'passBack', 'replace'] satisfies MatchChoice[]) {
   button(choice).addEventListener('click', () => {
     session.match!.choose(choice)
-    if (choice === 'giveBreak' || choice === 'passBack') return handoff()
+    if (choice === 'giveBreak' || choice === 'passBack' || choice === 'replace') return handoff()
     session.resetView()
     play()
   })

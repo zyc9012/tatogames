@@ -1,8 +1,8 @@
 import { aimedContact, ball, canPlace, defaultSpinStrength, Simulation, type Ball, type Hit } from './physics.ts'
 import { aim, limitSpin, type Aim } from './stroke.ts'
-import { pockets, type Point } from './table.ts'
+import { pockets, poolTable, snookerTable, type Point } from './table.ts'
 
-export type Discipline = 'eight' | 'nine'
+export type Discipline = 'eight' | 'nine' | 'snooker'
 
 export interface Call {
   ball: number | null
@@ -27,7 +27,11 @@ export abstract class Game {
 
   constructor(discipline: Discipline, balls: Ball[]) {
     this.discipline = discipline
-    this.simulation = new Simulation(balls)
+    this.simulation = new Simulation(balls, discipline === 'snooker' ? snookerTable : poolTable)
+  }
+
+  get table() {
+    return this.simulation.table
   }
 
   get balls() {
@@ -47,7 +51,7 @@ export abstract class Game {
   }
 
   get automaticCall() {
-    if (this.discipline === 'nine' || this.rolling || this.call.ball !== null || this.call.pocket !== null) return null
+    if (this.discipline !== 'eight' || this.rolling || this.call.ball !== null || this.call.pocket !== null) return null
     const contact = aimedContact(this.balls, this.aim.angle)
     if (!contact) return null
 
@@ -82,7 +86,7 @@ export abstract class Game {
   // Turning or moving the ball can free the selected tip without another adjustment.
   shotAim(cue: Point = this.shotOrigin) {
     const { aim } = this
-    return { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top) }
+    return { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top, this.table) }
   }
 
   strike(speed: number, spinStrength = defaultSpinStrength) {
@@ -113,7 +117,7 @@ export abstract class Game {
   protected abstract settle(setup: Setup): void
 
   canPlace(id: number, point: Point) {
-    return !this.rolling && !!this.balls[id] && canPlace(this.balls, id, point)
+    return !this.rolling && !!this.balls[id] && canPlace(this.balls, id, point, this.table)
   }
 
   place(id: number, point: Point) {

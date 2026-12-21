@@ -5,7 +5,7 @@ import { Practice } from './practice.ts'
 import { profile } from './profile.ts'
 import { sound } from './sound.ts'
 import { adjustSpin, Stroke, type Aim } from './stroke.ts'
-import { clamp, halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
+import { clamp, type Point } from './table.ts'
 import type { View } from './view.ts'
 
 export type State = 'ready' | 'playing' | 'paused' | 'edit' | 'handoff'
@@ -13,7 +13,7 @@ export type Gesture = 'aim' | 'spin' | 'stroke' | 'pan' | 'zoom' | 'move' | 'cal
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Session {
-  private practices = { eight: new Practice(), nine: new Practice('nine') }
+  private practices = { eight: new Practice(), nine: new Practice('nine'), snooker: new Practice('snooker') }
   match: Match | null = null
   state: State = 'ready'
   gesture: Gesture = 'aim'
@@ -28,7 +28,7 @@ export class Session {
   candidate: Point | null = null
   blocked = false
   note: 'saved' | 'loaded' | 'needCall' | 'wrongCall' | 'noHand' | 'noBreakCall' | 'blocked' | 'behindOnly' |
-    'noNineCall' | 'noPush' | null = null
+    'noNineCall' | 'noPush' | 'needColour' | 'noColour' | 'insideD' | 'noDHand' | null = null
 
   private age = 0
   private rise = 0
@@ -86,11 +86,15 @@ export class Session {
       this.note = 'noNineCall'
       return
     }
+    if (action === 'call' && this.game.table.snooker && !this.match?.frame?.canNominate) {
+      this.note = 'noColour'
+      return
+    }
     if (this.match) {
       if (!this.match.active) return
-      if (action === 'stroke' && !this.match.canStrike) this.note = 'needCall'
-      if (action === 'move' && !this.match.hand) this.note = 'noHand'
-      if (action === 'call' && this.match.breaking) this.note = 'noBreakCall'
+      if (action === 'stroke' && !this.match.canStrike) this.note = this.match.frame ? 'needColour' : 'needCall'
+      if (action === 'move' && !this.match.hand) this.note = this.match.frame ? 'noDHand' : 'noHand'
+      if (action === 'call' && this.match.breaking && !this.match.frame) this.note = 'noBreakCall'
       if (this.note) return
     }
 
@@ -134,10 +138,11 @@ export class Session {
       }
 
       case 'spin':
-        adjustSpin(camera, dx * scale, dy * scale, this.game.cue)
+        adjustSpin(camera, dx * scale, dy * scale, this.game.cue, this.game.table)
         break
 
       case 'pan': {
+        const { halfWidth, halfLength } = this.game.table
         const { point } = this.free!
         const sin = Math.sin(camera.angle)
         const cos = Math.cos(camera.angle)
@@ -182,22 +187,40 @@ export class Session {
   drop() {
     this.note = null
     if (this.selected !== null && this.candidate && !this.game.place(this.selected, this.candidate)) {
-      this.note = this.match?.hand === 'head' ? 'behindOnly' : 'blocked'
+      this.note = this.placementError
     }
     this.selected = this.candidate = null
     this.blocked = false
   }
 
+  get placementError() {
+    if (this.match?.hand === 'd') return 'insideD'
+    return this.match?.hand === 'head' ? 'behindOnly' : 'blocked'
+  }
+
   pick(point: Point) {
     const distance = (b: Point) => Math.hypot(b.x - point.x, b.z - point.z)
     const nearest = this.game.balls.filter(b => b.pocket === null).sort((a, b) => distance(a) - distance(b))[0]
-    return nearest && distance(nearest) < radius * 1.28 ? nearest.id : null
+    return nearest && distance(nearest) < this.game.table.radius * 1.28 ? nearest.id : null
+  }
+
+  selectColour(id: number | null) {
+    if (!this.match?.frame || this.free || this.game.rolling ||
+      (this.gesture !== 'aim' && this.gesture !== 'call')) return
+
+    if (!this.match.nominateColour(id)) {
+      this.note = this.match.frame.canNominate ? 'wrongCall' : 'noColour'
+      return
+    }
+    this.note = null
+    this.finish('call')
   }
 
   nominate(point: Point) {
     if (this.gesture !== 'call') return
     const id = this.pick(point)
-    const pocket = pockets.findIndex(p => Math.hypot(point.x - p.x, point.z - p.z) < p.lip * 1.27)
+    if (this.match?.frame) return this.selectColour(id || null)
+    const pocket = this.game.table.pockets.findIndex(p => Math.hypot(point.x - p.x, point.z - p.z) < p.lip * 1.27)
 
     this.note = null
     if (id && this.match && !this.match.canCall(id)) {
@@ -225,7 +248,7 @@ export class Session {
 
     if (this.state === 'playing' && game.rolling) {
       this.age += seconds
-      game.advance(seconds, hit => sound(hit.type, hit.speed, game.balls[hit.ball]!.x, hit.clusterSize))
+      game.advance(seconds, hit => sound(hit.type, hit.speed, game.balls[hit.ball]!.x / game.table.halfWidth, hit.clusterSize))
 
       if (profile.follow && !reduced.matches && this.age > 0.36) {
         this.rise = Math.min(1, this.rise + seconds / 1.14)
@@ -251,6 +274,6 @@ export class Session {
       balls[this.selected] = ball(this.selected, this.candidate.x, this.candidate.z)
     }
 
-    view.draw(balls, focus, aim, this.overhead, pull, this.rise ** 2 * (3 - 2 * this.rise))
+    view.draw(balls, focus, aim, this.overhead, pull, this.rise ** 2 * (3 - 2 * this.rise), game.table)
   }
 }

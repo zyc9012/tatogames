@@ -1,13 +1,15 @@
 import {
   BoxGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh,
-  MeshBasicMaterial, MeshPhongMaterial, Path, RepeatWrapping, ShaderMaterial, Shape, ShapeGeometry,
+  MeshBasicMaterial, MeshPhongMaterial, Path, RepeatWrapping, ShaderMaterial, Shape, ShapeGeometry, Vector2,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 import { grain, texture, timber } from './materials.ts'
-import { cushions, halfLength, halfWidth, headSpot, pockets, radius, railBack, railHeight } from './table.ts'
+import { colours, spots } from './snooker-table.ts'
+import { baulk, dRadius, headSpot, radius, railBack, type Table } from './table.ts'
 
-function cloth() {
+function cloth(table: Table) {
+  const { halfWidth, halfLength, snooker } = table
   const weave = texture(256, 256, ctx => {
     ctx.fillStyle = '#808080'
     ctx.fillRect(0, 0, 256, 256)
@@ -26,10 +28,12 @@ function cloth() {
   return new ShaderMaterial({
     uniforms: {
       weave: { value: weave },
-      blue: { value: new Color(0x1655c6) },
+      felt: { value: new Color(snooker ? 0x13845a : 0x1655c6) },
       width: { value: halfWidth },
       lengthZ: { value: halfLength },
-      line: { value: headSpot },
+      line: { value: snooker ? baulk : headSpot },
+      arc: { value: snooker ? dRadius : 0 },
+      spots: { value: colours.map(id => new Vector2(spots[id].x, spots[id].z)) },
     },
 
     vertexShader: `
@@ -41,23 +45,36 @@ function cloth() {
 
     fragmentShader: `
       uniform sampler2D weave;
-      uniform vec3 blue;
-      uniform float width, lengthZ, line;
+      uniform vec3 felt;
+      uniform float width, lengthZ, line, arc;
+      uniform vec2 spots[6];
       varying vec2 cloth;
 
       void main() {
         vec2 p = abs(cloth);
         float edge = min(width - p.x, lengthZ - p.y);
-        float light = 1.11 - .59 * p.x * p.x - .14 * p.y * p.y;
+        vec2 pool = p * vec2(.635 / width, 1.27 / lengthZ);
+        float light = 1.11 - .59 * pool.x * pool.x - .14 * pool.y * pool.y;
         light += .085 * cos(cloth.y * 5.1) * cos(cloth.x * 3.2);
         light *= 1. - .45 * exp(-max(0., edge) * 35.);
         float nap = texture2D(weave, cloth * 5.).r - .24;
-        vec3 color = blue * light * (1. + .61 * nap);
+        vec3 color = felt * light * (1. + .61 * nap);
 
         float pixel = fwidth(cloth.y) + .00001;
-        float chalk = 1. - smoothstep(.0, .00065 + pixel, abs(cloth.y - line));
-        color += vec3(.13) * chalk * min(1., .001 / pixel);
+        float mark = abs(cloth.y - line);
+        float chalk = (1. - smoothstep(.0, .00065 + pixel, mark)) * min(1., .001 / pixel);
         float spot = distance(cloth, vec2(0., -line));
+        if (arc > 0.) {
+          float ring = length(cloth - vec2(0., line)) - arc;
+          float ringPixel = fwidth(ring) + .00001;
+          chalk = 1. - smoothstep(.0009 - pixel, .0009 + pixel, mark);
+          if (cloth.y >= line) {
+            chalk = max(chalk, 1. - smoothstep(.0009 - ringPixel, .0009 + ringPixel, abs(ring)));
+          }
+          spot = distance(cloth, spots[0]);
+          for (int i = 1; i < 6; ++i) spot = min(spot, distance(cloth, spots[i]));
+        }
+        color += vec3(arc > 0. ? .45 : .13) * chalk;
         color *= .48 + .52 * smoothstep(.005, .007, spot);
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
@@ -74,7 +91,7 @@ function slab(shape: Shape, height: number, bevel: number, material: MeshPhongMa
   return mesh
 }
 
-function surround() {
+function surround({ halfWidth, halfLength, pockets }: Table) {
   const x = halfWidth + 0.177
   const z = halfLength + 0.177
   const curve = 0.112
@@ -106,14 +123,15 @@ function surround() {
   return shape
 }
 
-export function buildTable() {
+export function buildTable(layout: Table) {
+  const { halfWidth, halfLength, radius, pockets, cushions, railHeight, snooker } = layout
   const table = new Group()
   const wood = timber()
   const walnut = new MeshPhongMaterial({ map: wood, color: 0x986e5b, shininess: 54, specular: 0x735c4c })
   const leather = new MeshPhongMaterial({ color: 0x23191a, specular: 0x4a4040, shininess: 28 })
   const brass = new MeshPhongMaterial({ color: 0xc78d45, specular: 0xffda9b, shininess: 59 })
   const ivory = new MeshPhongMaterial({ color: 0xfff0cc, specular: 0xead39a })
-  const rubber = new MeshPhongMaterial({ color: 0x1249ac, specular: 0x061130, shininess: 14 })
+  const rubber = new MeshPhongMaterial({ color: snooker ? 0x106d4a : 0x1249ac, specular: 0x061130, shininess: 14 })
   const dark = new MeshBasicMaterial({ color: 0x09070a, side: DoubleSide })
 
   const bed = new Shape()
@@ -135,9 +153,9 @@ export function buildTable() {
     table.add(cup)
   }
 
-  const felt = new Mesh(new ShapeGeometry(bed, 40), cloth())
+  const felt = new Mesh(new ShapeGeometry(bed, 40), cloth(layout))
   felt.rotation.x = -Math.PI / 2
-  table.add(felt, slab(surround(), railHeight, 0.003, leather))
+  table.add(felt, slab(surround(layout), railHeight, 0.003, leather))
 
   const rail = new RoundedBoxGeometry(1, 1, 1, 3, 0.035)
   const diamond = new BoxGeometry(0.011, 0.001, 0.011)
@@ -150,10 +168,10 @@ export function buildTable() {
     }
     shape.closePath()
 
-    const a = points[1]!
-    const b = points[2]!
+    const a = points[points.length / 2 - 1]!
+    const b = points[points.length / 2]!
     const long = a.x === b.x
-    const bumper = slab(shape, 0.046, 0.002, rubber)
+    const bumper = slab(shape, railHeight - 0.004, 0.002, rubber)
 
     // Recess the foot of the rubber under the nose. The impact edge stays
     // aligned with the simulation at the height of the ball centre.
@@ -172,24 +190,25 @@ export function buildTable() {
     table.add(bumper)
 
     const x = long ? a.x + Math.sign(a.x) * 0.116 : 0
-    const z = long ? Math.sign(a.z) * halfWidth : a.z + Math.sign(a.z) * 0.116
+    const z = long ? Math.sign(a.z) * halfLength / 2 : a.z + Math.sign(a.z) * 0.116
+    const span = (long ? halfLength : 2 * halfWidth) - 0.175
     const group = new Group()
     group.position.set(x, 0, z)
     group.rotation.y = long ? 0 : Math.PI / 2
 
     const cap = new Mesh(rail, walnut)
-    cap.scale.set(0.115, 0.033, 1.095)
+    cap.scale.set(0.115, 0.033, span)
     cap.position.y = railHeight - 0.014
     group.add(cap)
 
     for (const sign of [-1, 1]) {
       const trim = new Mesh(rail, brass)
-      trim.scale.set(0.0021, 0.002, 1.067)
+      trim.scale.set(0.0021, 0.002, span - 0.028)
       trim.position.set(sign * 0.044, railHeight + 0.002, 0)
       group.add(trim)
     }
 
-    for (const n of [-1, 0, 1]) {
+    if (!snooker) for (const n of [-1, 0, 1]) {
       const inlay = new Mesh(diamond, ivory)
       inlay.position.set(0, railHeight + 0.0027, n * halfWidth / 2)
       inlay.rotation.y = Math.PI / 4
@@ -199,13 +218,15 @@ export function buildTable() {
     table.add(group)
   }
 
-  const frame = slab(surround(), 0.238, 0.004, walnut)
+  const frame = slab(surround(layout), 0.238, 0.004, walnut)
   frame.position.y -= 0.238
   table.add(frame)
 
   const leg = new CylinderGeometry(0.113, 0.084, 0.636, 20)
-  for (const x of [-0.58, 0.58]) {
-    for (const z of [-1.06, 1.06]) {
+  const legX = halfWidth - 0.055
+  const legZ = halfLength - 0.21
+  for (const x of [-legX, legX]) {
+    for (const z of snooker ? [-legZ, -legZ / 3, legZ / 3, legZ] : [-legZ, legZ]) {
       const foot = new Mesh(leg, walnut)
       foot.position.set(x, -0.5, z)
       table.add(foot)

@@ -4,13 +4,14 @@ import { title } from '../game.json'
 import { remaining } from './eight-ball.ts'
 import { words } from './locale.ts'
 import type { Match } from './match.ts'
-import { paints } from './materials.ts'
+import { paints, snookerPaints } from './materials.ts'
 import { lowestBall } from './nine-ball.ts'
 import { maxSpin, minimumTop } from './physics.ts'
 import { layoutKey, profile } from './profile.ts'
 import type { Session } from './session.ts'
+import { redsLeft, valueOf } from './snooker-table.ts'
 import { circleTop } from './stroke.ts'
-import { pockets, radius, type Point } from './table.ts'
+import type { Point, Table } from './table.ts'
 import type { View } from './view.ts'
 
 export const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!
@@ -19,12 +20,16 @@ const element = (id: string) => document.getElementById(id)!
 const enter = button('enter').querySelector('span')!
 const rack = element('rack')
 
-export const numbers = Array.from({ length: 15 }, (_, i) => {
+const colourNames = ['red', 'yellow', 'green', 'brown', 'blue', 'pink', 'black'] as const
+
+export const numbers = Array.from({ length: 21 }, (_, i) => {
   const number = document.createElement('button')
   const label = document.createElement('span')
-  label.textContent = String(i + 1)
-  number.className = i < 8 ? 'ball' : 'ball stripe'
-  number.style.setProperty('--color', paints[i < 8 ? i + 1 : i - 7]!)
+  const value = i < 15 ? i + 1 : valueOf(i + 1)
+  label.textContent = String(value)
+  number.className = i >= 8 && i < 15 ? 'ball stripe' : 'ball'
+  const paint = i >= 15 ? snookerPaints[value] : paints[value > 8 ? value - 8 : value]
+  number.style.setProperty('--color', paint!)
   number.append(label)
   rack.append(number)
   return number
@@ -62,13 +67,13 @@ function mark(id: string, point: { x: number; y: number } | null) {
 
 // At an angle, opposite sides of the tip circle have different clearance.
 // Sample only for the overlay; the shot uses the exact intersection.
-function spinMask(cue: Point, angle: number) {
+function spinMask(cue: Point, angle: number, table: Table) {
   const steps = 64
   const heights: number[] = []
   let blocked = false
   for (let i = 0; i <= steps; i++) {
     const side = maxSpin * (2 * i / steps - 1)
-    const top = minimumTop(cue, angle, side)
+    const top = minimumTop(cue, angle, side, table)
     if (top > -circleTop(side)) blocked = true
     heights.push(top)
   }
@@ -80,19 +85,30 @@ function spinMask(cue: Point, angle: number) {
 
 function score(match: Match, language: Language) {
   const t = words[language]
-  const { options, winner } = match
+  const { options, winner, frame } = match
   const nine = match.discipline === 'nine'
   const names = [options.names[0] || t.one, options.names[1] || t.two] as const
   const rackNo = match.score[0] + match.score[1] + (winner === null ? 1 : 0)
-  write(element('rackNo'), t.rackNo.replace('{n}', String(rackNo)))
-  write(element('race'), options.raceTo === 1 ? t.single : options.raceTo === 3 ? t.three : t.five)
-  write(element('madeLabel'), nine ? t.pots : t.callsMade)
+  write(element('rackNo'), (frame ? t.frameNo : t.rackNo).replace('{n}', String(rackNo)))
+  const single = frame ? t.singleFrame : t.single
+  write(element('race'), options.raceTo === 1 ? single : options.raceTo === 3 ? t.three : t.five)
+  write(element('scoreLabel'), frame ? t.frames : t.score)
+  write(element('shotsLabel'), frame ? t.points : t.shots)
+  write(element('madeLabel'), frame ? t.highBreak : nine ? t.pots : t.callsMade)
+  element('frameInfo').hidden = !frame
+  if (frame) {
+    const balls = match.rolling ? match.previous!.balls : match.balls
+    write(element('run'), String(frame.run))
+    write(element('gap'), String(Math.abs(frame.points[0] - frame.points[1])))
+    write(element('left'), String(frame.remaining(balls)))
+  }
 
   for (const player of [0, 1] as const) {
     const group = match.groupFor(player)
     const streak = match.foulRun[player]
     let label = t.openTable
-    if (nine) label = streak === 2 ? t.onTwo : t.foulRun.replace('{n}', String(streak))
+    if (frame) label = `${t.frames} ${match.score[player]} · ${t.highBreak} ${match.stats[player].high}`
+    else if (nine) label = streak === 2 ? t.onTwo : t.foulRun.replace('{n}', String(streak))
     else if (group) {
       const left = remaining(match.balls, group)
       label = !left && winner === null ? t.onEight : `${t[group]} · ${t.remaining} ${left}`
@@ -103,11 +119,11 @@ function score(match: Match, language: Language) {
     seat.classList.toggle('warning', nine && streak >= 2)
     write(element(`player${player}`), names[player])
     write(element(`group${player}`), label)
-    write(element(`score${player}`), String(match.score[player]))
+    write(element(`score${player}`), String(frame ? frame.points[player] : match.score[player]))
 
     if (winner !== null) {
-      const { shots, made, fouls } = match.stats[player]
-      const values = [names[player], match.score[player], shots, made, fouls]
+      const { shots, made, high, fouls } = match.stats[player]
+      const values = [names[player], match.score[player], frame ? frame.points[player] : shots, frame ? high : made, fouls]
       const cells = element(`row${player}`).children
       values.forEach((value, index) => write(cells[index]!, String(value)))
     }
@@ -135,33 +151,72 @@ function nineHint(match: Match, language: Language) {
   return hints.join(' · ')
 }
 
+function snookerHint(match: Match, language: Language) {
+  const frame = match.frame!
+  const t = words[language]
+  const target = frame.target(match.balls, match.aim.angle)
+  const hints = []
+  if (frame.misses >= 2) hints.push(t.missWarning)
+  if (frame.decider) hints.push(t.decider)
+
+  if (match.breaking) hints.push(t.breakD)
+  else if (target) {
+    const value = valueOf(target)
+    const name = t[colourNames[value - 1]!]
+    if (frame.freeBall && frame.nomination) {
+      const points = typeof frame.on === 'number' ? valueOf(frame.on) : 1
+      hints.push(`${t.freeBall} · ${name} → ${points}`, t.clearColour)
+    } else {
+      const label = frame.on !== 'colour' ? t.ballOn : frame.nomination ? t.called : t.autoCall
+      hints.push(`${label} · ${name} ${value}`)
+      if (frame.on === 'colour') hints.push(frame.nomination ? t.clearColour : t.changeCall)
+    }
+  } else if (frame.on === 'colour') hints.push(t.needColour)
+  else hints.push(`${t.ballOn} · ${t.red} 1`)
+
+  if (frame.freeBall && !frame.nomination) hints.push(t.chooseFree)
+  if (match.hand) hints.push(t.placeD)
+  return hints.join(' · ')
+}
+
 function menu(session: Session, language: Language) {
   const { match, state } = session
   const t = words[language]
   const nine = session.game.discipline === 'nine'
+  const snooker = session.game.table.snooker
   document.body.toggleAttribute('data-match', !!match)
   document.body.toggleAttribute('data-nine', nine)
+  document.body.toggleAttribute('data-snooker', snooker)
   document.body.toggleAttribute('data-overhead', session.overhead)
   element('prompt').hidden = state === 'playing' || state === 'edit'
   element('turnInfo').hidden = element('matchMenu').hidden = element('scoreboard').hidden = !match
   element('disciplines').hidden = element('firstShot').hidden = button('versus').hidden = !!match
-  button('eight').setAttribute('aria-pressed', String(!nine))
+  button('eight').setAttribute('aria-pressed', String(!nine && !snooker))
   button('nine').setAttribute('aria-pressed', String(nine))
+  button('snooker').setAttribute('aria-pressed', String(snooker))
   button('enter').hidden = !!match && !match.active
-  write(element('subtitle'), nine ? (match ? t.nineMatch : t.ninePractice) : (match ? t.match : t.practice))
-  write(element('setupTitle'), `${nine ? t.nineBall : t.eightBall} · ${t.versus}`)
+  const practice = snooker ? t.snookerPractice : nine ? t.ninePractice : t.practice
+  const versus = snooker ? t.snookerMatch : nine ? t.nineMatch : t.match
+  write(element('subtitle'), match ? versus : practice)
+  document.querySelector('canvas')!.setAttribute('aria-label', snooker ? t.snookerTable : t.table)
+  write(element('setupTitle'), `${snooker ? t.snooker : nine ? t.nineBall : t.eightBall} · ${t.versus}`)
+  write(element('single'), snooker ? t.singleFrame : t.single)
   write(element('resetLabel'), match ? t.restartMatch : t.reset)
   button('reset').setAttribute('aria-label', match ? t.restartMatch : t.reset)
   element('moveKey').hidden = !!match && !match.hand
-  element('callKey').hidden = nine || !!match?.breaking
+  element('callKey').hidden = snooker ? !match?.active || !match.frame?.canNominate : nine || !!match?.breaking
+  write(element('callLabel'), snooker ? t.nominate : t.callKey)
   button('pushOut').hidden = !match?.pushOut
 
   const short = match?.result === 'shortBreak'
   button('accept').hidden = !short && !match?.tableOffered
   button('passBack').hidden = !match?.tableOffered
+  button('replace').hidden = !match?.frame?.replay
+  write(button('accept'), snooker ? t.acceptFrame : t.accept)
+  write(button('passBack'), match?.frame?.decision === 'foul' ? t.askAgain : t.passBack)
   button('giveBreak').hidden = !short
-  button('spot').hidden = nine || !match?.decision || short
-  button('takeBreak').hidden = nine || !match?.decision
+  button('spot').hidden = match?.discipline !== 'eight' || !match.decision || short
+  button('takeBreak').hidden = match?.discipline !== 'eight' || !match.decision
   element('breakdown').hidden = !match || match.winner === null
   button('nextRack').hidden = !match || match.winner === null || match.finished
   button('rematch').hidden = !match?.finished
@@ -172,6 +227,8 @@ function menu(session: Session, language: Language) {
   }
 
   const names = score(match, language)
+  write(button('concede'), snooker ? t.concedeFrame : t.concede)
+  write(button('nextRack'), snooker ? t.nextFrame : t.nextRack)
   button('concede').hidden = !match.active || match.rolling
   button('safety').disabled = state !== 'playing' || match.breaking || match.rolling
   button('safety').setAttribute('aria-pressed', String(match.safety))
@@ -180,13 +237,18 @@ function menu(session: Session, language: Language) {
   write(enter, state === 'paused' ? t.resumeMatch : t.startTurn)
 
   if (state === 'playing') return
-  const title = match.finished ? t.matchWon : match.winner !== null ? t.rackWon :
+  const title = match.finished ? t.matchWon : match.winner !== null ? (snooker ? t.frameWon : t.rackWon) :
     match.tableOffered ? t.tableChoice : match.decision ? t.choose : state === 'paused' ? t.pause : t.turn
   write(element('turnTitle'), `${names[match.winner ?? match.turn]} · ${title}`)
-  const ruling = match.result ? t[match.result] : ''
-  write(element('ruling'), match.spottedNine ? `${ruling} ${t.nineSpotted}` : ruling)
+  let ruling = match.result ? t[match.result] : ''
+  if (match.spottedNine) ruling += ` ${t.nineSpotted}`
+  if (snooker && match.result === 'conceded') ruling = t.gaveFrame
+  else if (match.frame?.penalty && match.result) ruling += ` ${t.penalty.replace('{n}', String(match.frame.penalty))}`
+  write(element('ruling'), ruling)
   let hint = ''
   if (match.winner !== null && !match.finished) hint = `${t.nextBreak} · ${names[match.nextBreaker]}`
+  else if (match.frame?.decision === 'foul' && match.frame.freeBall) hint = t.chooseFree
+  else if (match.frame && match.active && !match.rolling) hint = snookerHint(match, language)
   else if (match.active && !match.rolling) {
     hint = nine ? nineHint(match, language) : match.breaking ? t.breakReady : match.hand === 'head' ? t.behindOnly :
       match.hand ? t.hand : match.canStrike ? '' : t.needCall
@@ -201,10 +263,13 @@ export function display(session: Session, view: View, language: Language) {
   const aiming = state === 'playing' && !game.rolling && !session.free && (gesture === 'aim' || gesture === 'stroke')
   const automatic = aiming && (match || !game.result) ? game.automaticCall : null
   const { ball, pocket } = gesture === 'call' ? session.draft : automatic ?? game.call
+  const { radius, pockets, snooker } = game.table
   const nine = game.discipline === 'nine'
   const lowest = nine && !game.rolling && (!match || match.winner === null) && match?.pushOut !== 'declared'
     ? lowestBall(game.balls) : null
-  const targetId = lowest ?? ball
+  const frame = match?.frame
+  const colour = frame && !game.rolling && match.active ? frame.target(game.balls, game.aim.angle) : null
+  const targetId = colour ?? lowest ?? ball
   const picking = gesture === 'call' || gesture === 'move' || (editing && selected !== null)
 
   menu(session, language)
@@ -217,20 +282,36 @@ export function display(session: Session, view: View, language: Language) {
   button('sound').setAttribute('aria-label', button('sound').title)
 
   let count = 0
+  const reds = snooker ? redsLeft(game.balls) : 0
   numbers.forEach((node, i) => {
     const object = game.balls[i + 1]
-    node.hidden = !object
+    node.hidden = !object || (snooker && i > 0 && i < 15)
     if (!object) return
-    const out = object.pocket !== null
-    if (out) count++
+    if (object.pocket !== null) count++
+    if (node.hidden) return
+
+    const red = snooker && i === 0
+    const out = red ? !reds : object.pocket !== null
+    if (i === 0) write(node.firstElementChild!, red ? `× ${reds}` : '1')
+    if (snooker) {
+      const value = valueOf(object.id)
+      const label = red ? t.redsLeft.replace('{n}', String(reds)) : `${t[colourNames[value - 1]!]} ${value}`
+      node.setAttribute('aria-label', label)
+      node.title = label
+    } else {
+      node.removeAttribute('aria-label')
+      node.removeAttribute('title')
+    }
+
     node.tabIndex = editing ? 0 : -1
     node.classList.toggle('out', out)
-    node.classList.toggle('selected', (editing ? selected : targetId) === i + 1)
+    const redOn = editing ? !!selected && selected <= 15 : frame?.on === 'red' && !colour && !game.rolling
+    node.classList.toggle('selected', red ? !!redOn : (editing ? selected : targetId) === i + 1)
   })
 
   const origin = selected === 0 && session.candidate && !session.blocked ? session.candidate : game.shotOrigin
   const tip = game.shotAim(origin)
-  const mask = spinMask(origin, tip.angle)
+  const mask = spinMask(origin, tip.angle, game.table)
   element('spin').hidden = gesture !== 'spin'
   document.body.style.setProperty('--tip-x', `${50 + tip.side * 50}%`)
   document.body.style.setProperty('--tip-y', `${50 - tip.top * 50}%`)
@@ -240,19 +321,19 @@ export function display(session: Session, view: View, language: Language) {
   let feedback = ''
 
   if (state === 'handoff' && match) {
-    status = match.finished ? t.matchWon : match.winner !== null ? t.rackWon :
+    status = match.finished ? t.matchWon : match.winner !== null ? (snooker ? t.frameWon : t.rackWon) :
       match.tableOffered ? t.tableChoice : match.decision ? t.choose : t.turn
   } else if (state === 'paused') status = t.pause
   else if (game.rolling) status = t.rolling
   else if (editing) {
     status = t.edit
-    feedback = session.note ? t[session.note] : selected !== null ? t.replace : t.editing
+    feedback = session.note ? t[session.note] : selected !== null ? t.replace : snooker ? t.snookerEditing : t.editing
   } else if (gesture === 'call') {
-    status = t.callKey
-    feedback = t.select
+    status = snooker ? t.nominate : t.callKey
+    feedback = snooker ? t.colourSelect : t.select
   } else if (gesture === 'move') {
     status = t.move
-    feedback = match?.hand === 'head' ? t.behindOnly : t.placing
+    feedback = match?.hand === 'd' ? t.insideD : match?.hand === 'head' ? t.behindOnly : t.placing
   } else if (gesture === 'stroke') status = session.stroke.pull >= 7 ? t.push : t.pull
   else if (gesture === 'spin') {
     status = t.spin
@@ -261,7 +342,8 @@ export function display(session: Session, view: View, language: Language) {
   else if (session.free) {
     status = t.look
     feedback = t.observe
-  } else if (nine && match) feedback = nineHint(match, language)
+  } else if (frame && match) feedback = snookerHint(match, language)
+  else if (nine && match) feedback = nineHint(match, language)
   else if (nine && lowest !== null && !game.result && state === 'playing') {
     feedback = t.lowest.replace('{n}', String(lowest))
   } else if (match?.safety) feedback = t.safeReady
@@ -282,7 +364,7 @@ export function display(session: Session, view: View, language: Language) {
   write(element('stats'), `${t.shots} ${game.shots} · ${t.remaining} ${game.balls.length - 1 - count}${speed}`)
   write(element('status'), status)
   if (session.note && state === 'playing') feedback = t[session.note]
-  if (session.blocked) feedback = match?.hand === 'head' ? t.behindOnly : t.blocked
+  if (session.blocked) feedback = t[session.placementError]
   write(element('feedback'), feedback)
 
   const target = !game.rolling && !editing && targetId !== null ? view.project(game.balls[targetId]!, 2.6 * radius) : null
