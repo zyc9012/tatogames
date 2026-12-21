@@ -1,3 +1,4 @@
+import type { Call } from './game.ts'
 import { Match } from './match.ts'
 import { ball } from './physics.ts'
 import { Practice } from './practice.ts'
@@ -22,6 +23,7 @@ export class Session {
   stroke = new Stroke()
 
   cursor = { x: 0, y: 0 }
+  draft: Call = { ball: null, pocket: null }
   selected: number | null = null
   candidate: Point | null = null
   blocked = false
@@ -88,6 +90,7 @@ export class Session {
     if (!this.match) this.practice.result = null
 
     if (action === 'stroke') this.stroke = new Stroke()
+    if (action === 'call') this.draft = { ball: null, pocket: null }
     if (action === 'move') this.selected = 0
     if (action === 'pan') {
       this.top = false
@@ -100,6 +103,7 @@ export class Session {
     if (this.gesture !== action) return
 
     if (action === 'move') this.drop()
+    if (action === 'call') this.note = null
     this.gesture = 'aim'
   }
 
@@ -140,6 +144,10 @@ export class Session {
         break
 
       case 'aim':
+        if (dx && !this.free) {
+          this.note = null
+          if (!this.match) this.practice.result = null
+        }
         camera.angle += dx * 0.00225 * scale
         if (!this.overhead) {
           const change = dy * 0.0026 * scale * (profile.invert ? -1 : 1)
@@ -178,23 +186,29 @@ export class Session {
   }
 
   nominate(point: Point) {
+    if (this.gesture !== 'call') return
     const id = this.pick(point)
     const pocket = pockets.findIndex(p => Math.hypot(point.x - p.x, point.z - p.z) < p.lip * 1.27)
 
     this.note = null
-    if (this.match) {
-      if (!this.match.active || this.match.breaking) return
-      this.match.safety = false
-      if (id && !this.match.canCall(id)) {
-        this.note = 'wrongCall'
-        this.game.call.ball = null
-        return
-      }
+    if (id && this.match && !this.match.canCall(id)) {
+      this.note = 'wrongCall'
+      return
     }
 
-    if (id) this.game.call.ball = id
-    else if (pocket !== -1) this.game.call.pocket = pocket
-    else this.game.call = { ball: null, pocket: null }
+    // Keep the previous call until both clicks are complete. Empty cloth
+    // explicitly clears it; cancelling the picker leaves it untouched.
+    if (id || pocket !== -1) {
+      if (id) this.draft.ball = id
+      else this.draft.pocket = pocket
+      if (this.draft.ball === null || this.draft.pocket === null) return
+      this.game.call = this.draft
+    } else {
+      this.game.call = { ball: null, pocket: null }
+    }
+
+    if (this.match) this.match.safety = false
+    this.finish('call')
   }
 
   draw(view: View, seconds: number) {

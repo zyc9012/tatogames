@@ -225,6 +225,13 @@ function placeCursor() {
   invalidate()
 }
 
+// A tap or C latches the picker so trackpads never need a button chord.
+function toggleCall() {
+  if (session.gesture === 'call') session.finish('call')
+  else session.begin('call')
+  if (session.gesture === 'call') placeCursor()
+}
+
 canvas.addEventListener('contextmenu', event => event.preventDefault())
 canvas.addEventListener('click', () => {
   if (session.state === 'ready' || session.state === 'paused') play()
@@ -250,12 +257,13 @@ canvas.addEventListener('mousedown', event => {
     }
   } else if (session.state === 'playing') {
     if (event.button === 2) {
-      session.begin('call')
-      if (session.gesture === 'call') placeCursor()
+      toggleCall()
     } else if (event.button === 0) {
       if (session.gesture === 'call') {
-        const { x, y } = session.cursor
-        session.nominate(view.unproject(x, y))
+        const point = document.pointerLockElement === canvas
+          ? view.unproject(session.cursor.x, session.cursor.y)
+          : session.pointAt(view, event.clientX, event.clientY)
+        session.nominate(point)
       } else session.begin('zoom')
     }
   }
@@ -267,8 +275,7 @@ window.addEventListener('mouseup', event => {
   if (dragging && event.button === 0) {
     session.drop()
     dragging = false
-  } else if (event.button === 2) session.finish('call')
-  else if (event.button === 0) session.finish('zoom')
+  } else if (event.button === 0) session.finish('zoom')
 
   invalidate()
 })
@@ -320,6 +327,7 @@ window.addEventListener('keydown', event => {
   else if (session.state === 'playing') {
     session.fine = event.shiftKey
     if (code === 'KeyF') safety()
+    if (code === 'KeyC') toggleCall()
     const action = gestures[code]
 
     if (action) {

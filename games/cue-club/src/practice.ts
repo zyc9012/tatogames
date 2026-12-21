@@ -29,7 +29,7 @@ export class Practice extends Game {
 
     this.simulation = new Simulation(this.previous.balls)
     this.aim = this.previous.aim
-    this.call = this.previous.call
+    this.call = this.previous.automatic ? { ball: null, pocket: null } : this.previous.call
     this.previous = this.result = null
     this.shots--
     this.speed = 0

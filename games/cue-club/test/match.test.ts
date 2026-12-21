@@ -9,11 +9,12 @@ import { headSpot, radius } from '../src/table.ts'
 const options: MatchOptions = { names: ['Lin', 'Sam'], opener: 0, raceTo: 1, seconds: 0 }
 const silent = () => {}
 
-function pot(match: Match, id: number, pocket = 4) {
+function pot(match: Match, id: number, pocket?: number) {
   match.balls[0] = ball(0, -0.32, 0)
   match.balls[id] = ball(id, 0.18, 0)
   match.aim.angle = Math.PI / 2
-  match.call = { ball: id, pocket }
+  if (pocket !== undefined) match.call = { ball: id, pocket }
+  else assert.deepEqual(match.automaticCall, { ball: id, pocket: 4 })
   match.strike(2.5)
   match.advance(15, silent)
   assert.equal(match.balls[id]!.pocket, 4)
@@ -102,12 +103,13 @@ test('an eight on the break gives the right player a choice, not a win or loss',
   }
 })
 
-test('a legal call assigns groups, clears the group and wins only on a separate called eight', () => {
+test('automatic calls assign a group and win only on a separate legal eight', () => {
   const match = openTable()
   assert.equal(match.canStrike, false)
   assert.equal(match.canCall(8), false)
   assert.equal(match.place(0, { x: 0, z: 0.2 }), false)
   assert.throws(() => match.strike(2), /not ready/)
+
   for (let id = 1; id <= 7; id++) {
     assert.equal(match.canCall(8), false)
     pot(match, id)
@@ -126,6 +128,35 @@ test('a legal call assigns groups, clears the group and wins only on a separate 
   assert.equal(match.stats[1].made, 8)
   assert.equal(match.canStrike, false)
   assert.throws(() => match.nextRack())
+})
+
+test('automatic calls never skip a blocker, override safety or apply to the break', () => {
+  const match = fixedRack()
+  match.aim.angle = Math.PI / 2
+  match.balls[3] = ball(3, 0.2, match.cue.z)
+  assert.equal(match.automaticCall, null)
+
+  const game = openTable()
+  pot(game, 1)
+  game.balls[0] = ball(0, -0.32, 0)
+  game.balls[2] = ball(2, 0.18, 0)
+  for (const id of [8, 12]) {
+    const original = game.balls[id]!
+    game.balls[id] = ball(id, 0, 0)
+    assert.equal(game.automaticCall, null)
+    assert.equal(game.canStrike, false)
+    game.balls[id] = original
+  }
+
+  game.balls[12] = ball(12, 0, 0)
+  game.balls[12].pocket = 2
+  assert.deepEqual(game.automaticCall, { ball: 2, pocket: 4 })
+  game.toggleSafety()
+  assert.equal(game.automaticCall, null)
+  assert.ok(game.canStrike)
+  game.strike(2.5)
+  game.advance(15, silent)
+  assert.equal(game.result, 'safeTurn')
 })
 
 test('a missed call and a declared safety pass play without assigning groups or returning pots', () => {

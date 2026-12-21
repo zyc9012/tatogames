@@ -122,6 +122,7 @@ function menu(session: Session, language: Language) {
   write(element('resetLabel'), match ? t.restartMatch : t.reset)
   button('reset').setAttribute('aria-label', match ? t.restartMatch : t.reset)
   element('moveKey').hidden = !!match && !match.hand
+  element('callKey').hidden = !!match?.breaking
 
   const short = match?.result === 'shortBreak'
   button('accept').hidden = button('giveBreak').hidden = !short
@@ -160,7 +161,9 @@ export function display(session: Session, view: View, language: Language) {
   const { game, match, gesture, state, selected } = session
   const t = words[language]
   const editing = state === 'edit'
-  const { ball, pocket } = game.call
+  const aiming = state === 'playing' && !game.rolling && !session.free && (gesture === 'aim' || gesture === 'stroke')
+  const automatic = aiming && (match || !game.result) ? game.automaticCall : null
+  const { ball, pocket } = gesture === 'call' ? session.draft : automatic ?? game.call
   const picking = gesture === 'call' || gesture === 'move' || (editing && selected !== null)
 
   menu(session, language)
@@ -200,7 +203,7 @@ export function display(session: Session, view: View, language: Language) {
     status = t.edit
     feedback = session.note ? t[session.note] : selected !== null ? t.replace : t.editing
   } else if (gesture === 'call') {
-    status = t.called
+    status = t.callKey
     feedback = t.select
   } else if (gesture === 'move') {
     status = t.move
@@ -214,14 +217,18 @@ export function display(session: Session, view: View, language: Language) {
     status = t.look
     feedback = t.observe
   } else if (match?.safety) feedback = t.safeReady
-  else if (ball !== null || pocket !== null) {
-    feedback = `${t.called} · ${ball ?? '—'} → ${t.pocket} ${pocket !== null ? pocket + 1 : '—'}`
-  } else if (match) {
+  else if (match) {
     const rule = match.breaking ? t.breakReady : match.hand === 'head' ? t.behindOnly :
       match.hand ? t.hand : match.result ? t[match.result] : ''
     feedback = [rule, match.breaking ? '' : t.needCall].filter(Boolean).join(' · ')
   } else if (game.result) feedback = t[game.result]
   else if (state === 'playing' && !game.shots && !session.fine) status = t.escape
+
+  if (aiming && ball !== null && pocket !== null) {
+    const label = automatic ? t.autoCall : t.called
+    const hint = match?.hand === 'head' ? t.behindOnly : match?.hand ? t.hand : t.changeCall
+    feedback = `${label} · ${ball} → ${t.pocket} ${pocket + 1} · ${hint}`
+  }
 
   const speed = game.speed ? ` · ${game.speed.toFixed(2)} m/s` : ''
   write(element('stats'), `${t.shots} ${game.shots} · ${t.remaining} ${numbers.length - count}${speed}`)
@@ -230,7 +237,7 @@ export function display(session: Session, view: View, language: Language) {
   if (session.blocked) feedback = match?.hand === 'head' ? t.behindOnly : t.blocked
   write(element('feedback'), feedback)
 
-  const target = !game.rolling && !editing && ball !== null ? view.project(game.balls[ball]!, 3.5 * radius) : null
+  const target = !game.rolling && !editing && ball !== null ? view.project(game.balls[ball]!, 2.6 * radius) : null
   const called = !game.rolling && !editing && pocket !== null ? view.project(pockets[pocket]!, 0.094) : null
   if (target && session.overhead) target.y -= innerHeight * 0.031
   if (called && session.overhead) called.y -= innerHeight * 0.045

@@ -280,6 +280,61 @@ test('placement respects the jaws, the lip and occupied spots, including after a
   assert.notEqual(game.cue.z, headSpot)
 })
 
+test('a cut calls the pocket along the impact normal and a retry follows the new angle', () => {
+  const game = new Practice()
+  game.straight()
+  game.balls[1] = ball(1, 0, 0)
+  // Cut 60 degrees to send the object ball straight across to the side pocket.
+  game.balls[0] = ball(0, -2 * radius - 0.2, 0.2 * Math.sqrt(3))
+  game.aim.angle = Math.PI / 6
+  const setup = structuredClone(game.balls)
+  assert.deepEqual(game.automaticCall, { ball: 1, pocket: 4 })
+  assert.deepEqual(game.balls, setup)
+
+  game.strike(3.5)
+  assert.equal(game.automaticCall, null)
+  assert.deepEqual(game.previous!.call, { ball: 1, pocket: 4 })
+  game.advance(15, silent)
+  assert.equal(game.result, 'made')
+
+  game.undo()
+  assert.deepEqual(game.automaticCall, { ball: 1, pocket: 4 })
+  game.aim.angle += Math.PI
+  assert.equal(game.automaticCall, null)
+})
+
+test('the same target can be cut to either corner, but a manual call stays locked', () => {
+  const game = new Practice()
+  game.straight()
+  game.aim.angle = Math.PI / 2 + 0.105
+  assert.deepEqual(game.automaticCall, { ball: 1, pocket: 3 })
+  game.aim.angle = Math.PI / 2 - 0.105
+  assert.deepEqual(game.automaticCall, { ball: 1, pocket: 5 })
+
+  game.call = { ball: 1, pocket: 0 }
+  game.aim.angle = Math.PI / 2
+  assert.equal(game.automaticCall, null)
+  game.strike(2.5)
+  game.advance(15, silent)
+  assert.equal(game.result, 'missed')
+  game.undo()
+  assert.deepEqual(game.call, { ball: 1, pocket: 0 })
+})
+
+test('a ball on a pocket shelf is not auto-called through a cushion', () => {
+  const game = new Practice()
+  game.straight()
+  assert.ok(game.place(0, { x: 0.6, z: -0.16 }))
+  assert.ok(game.place(1, { x: 0.615, z: -0.043 }))
+  game.aim.angle = Math.atan2(0.015, -0.117)
+  assert.equal(game.automaticCall, null)
+
+  const hits: Hit[] = []
+  game.strike(2)
+  game.advance(1, hit => hits.push(hit))
+  assert.equal(hits[0]?.type, 'rail')
+})
+
 test('a retry restores the entire shot setup, including spin and the called pocket', () => {
   const game = new Practice()
   game.straight()

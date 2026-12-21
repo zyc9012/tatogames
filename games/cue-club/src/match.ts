@@ -80,10 +80,19 @@ export class Match extends Game {
     return this.active && !this.breaking && !this.rolling && legalTarget(this.balls, this.group, id)
   }
 
+  override get automaticCall() {
+    if (!this.active || this.breaking || this.safety) return null
+    const call = super.automaticCall
+    if (!call || !this.canCall(call.ball)) return null
+    if (this.hand === 'head' && this.balls[call.ball]!.z > headSpot) return null
+    return call
+  }
+
   get canStrike() {
     if (!this.active || this.rolling) return false
-    const { ball, pocket } = this.call
-    return this.breaking || this.safety || (ball !== null && this.canCall(ball) && pocket !== null && !!pockets[pocket])
+    if (this.breaking || this.safety) return true
+    const { ball, pocket } = this.automaticCall ?? this.call
+    return ball !== null && this.canCall(ball) && pocket !== null && !!pockets[pocket]
   }
 
   override canPlace(id: number, point: Point) {

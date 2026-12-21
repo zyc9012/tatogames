@@ -1,6 +1,6 @@
-import { ball, canPlace, defaultSpinStrength, Simulation, type Ball, type Hit } from './physics.ts'
+import { aimedContact, ball, canPlace, defaultSpinStrength, Simulation, type Ball, type Hit } from './physics.ts'
 import { aim, limitSpin, type Aim } from './stroke.ts'
-import type { Point } from './table.ts'
+import { pockets, type Point } from './table.ts'
 
 export interface Call {
   ball: number | null
@@ -11,6 +11,7 @@ export interface Setup {
   balls: Ball[]
   aim: Aim
   call: Call
+  automatic: boolean
 }
 
 export abstract class Game {
@@ -37,6 +38,34 @@ export abstract class Game {
     return !this.rolling
   }
 
+  get automaticCall() {
+    if (this.rolling || this.call.ball !== null || this.call.pocket !== null) return null
+    const contact = aimedContact(this.balls, this.aim.angle)
+    if (!contact) return null
+
+    // For a cut, the object ball follows the line of centres at impact,
+    // not the cue's travel direction. Compare angles, not pocket distances.
+    const { target, x, z } = contact
+    const nx = target.x - x
+    const nz = target.z - z
+    let best = 0
+    let pocket: number | null = null
+    for (const [i, p] of pockets.entries()) {
+      const dx = p.x - target.x
+      const dz = p.z - target.z
+      const alignment = (dx * nx + dz * nz) / Math.hypot(dx, dz)
+      if (alignment > best + 1e-9) {
+        best = alignment
+        pocket = i
+      } else if (Math.abs(alignment - best) < 1e-9) {
+        // Do not choose arbitrarily between equally aligned pockets.
+        pocket = null
+      }
+    }
+
+    return pocket === null ? null : { ball: target.id, pocket }
+  }
+
   // The eye, follow-through and tip indicator stay at the stroke origin during play.
   get shotOrigin() {
     return this.rolling ? this.previous!.balls[0]! : this.cue
@@ -51,9 +80,10 @@ export abstract class Game {
   strike(speed: number, spinStrength = defaultSpinStrength) {
     if (!this.canStrike) throw new Error('Shot is not ready')
 
-    const { balls, aim, call } = this
+    const { balls, aim, automaticCall } = this
     const { angle, side, top } = this.shotAim()
-    const setup = structuredClone({ balls, aim, call })
+    // The referee must use the call shown before impact, never the eventual pot.
+    const setup = structuredClone({ balls, aim, call: automaticCall ?? this.call, automatic: !!automaticCall })
     this.simulation.strike({ angle, speed, side, top, spinStrength })
 
     this.previous = setup

@@ -217,6 +217,23 @@ function firstContact(balls: Ball[], remaining: number) {
   return hit
 }
 
+// Trace the stationary table at unit speed without moving the real cue ball.
+// A cushion or pocket before the first object ball rules out a direct call.
+export function aimedContact(balls: Ball[], angle: number) {
+  const cue = balls[0]!
+  const probe = { ...cue, vx: Math.sin(angle), vz: -Math.cos(angle) }
+  const table = balls.slice()
+  table[0] = probe
+  const hit = firstContact(table, 2 * Math.hypot(halfWidth, halfLength))
+  if (!hit?.other) return null
+
+  return {
+    target: hit.other,
+    x: cue.x + probe.vx * hit.time,
+    z: cue.z + probe.vz * hit.time,
+  }
+}
+
 function push(a: Ball, b: Ball | undefined, nx: number, nz: number, impulse: number) {
   // Tangential friction transfers side spin between balls and changes the
   // rebound angle at a cushion. The cushion nose sits above the equator.
