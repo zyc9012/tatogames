@@ -1,10 +1,11 @@
-import { ball, canPlace, rack, type Ball } from './physics.ts'
+import { ball, canPlace, defaultSpinStrength, rack, validSpinStrength, type Ball } from './physics.ts'
 import type { Point } from './table.ts'
 
 interface Profile {
   sound: boolean
   sensitivity: number
   power: number
+  spinStrength: number
   invert: boolean
   follow: boolean
   layout: (Point | null)[] | null
@@ -12,6 +13,14 @@ interface Profile {
 
 const key = 'cue-club.v1'
 export let storageError = false
+
+function readSpinStrength(value: unknown) {
+  if (value === undefined) return defaultSpinStrength
+  if (typeof value === 'number' && validSpinStrength(value)) return value
+
+  console.warn('Invalid Cue Club spin strength; using the default.')
+  return defaultSpinStrength
+}
 
 function validLayout(value: unknown): value is Profile['layout'] {
   if (value === null) return true
@@ -38,7 +47,9 @@ function load(): Profile {
         data.sensitivity >= 0.25 && data.sensitivity <= 2 && typeof data.power === 'number' &&
         data.power >= 0.25 && data.power <= 2 && validLayout(data.layout)) {
         const { sound, sensitivity, power, invert, follow, layout } = data
-        return { sound, sensitivity, power, invert, follow, layout }
+        const spinStrength = readSpinStrength(data.spinStrength)
+
+        return { sound, sensitivity, power, spinStrength, invert, follow, layout }
       }
 
       console.warn('Invalid Cue Club settings or ball layout; using defaults.')
@@ -49,7 +60,7 @@ function load(): Profile {
     console.warn('Could not read Cue Club settings', error)
   }
 
-  return { sound: true, sensitivity: 1, power: 1, invert: false, follow: true, layout: null }
+  return { sound: true, sensitivity: 1, power: 1, spinStrength: defaultSpinStrength, invert: false, follow: true, layout: null }
 }
 
 export const profile = load()

@@ -78,6 +78,67 @@ test('draw and follow change cue ball travel, and side spin reverses rail deflec
   }
 })
 
+test('full tip offset supports 0–200% spin without changing launch speed or the retry setup', () => {
+  const game = new Practice()
+  game.aim.angle = Math.PI / 4
+  adjustSpin(game.aim, 120, 160)
+  const tip = { ...game.aim }
+
+  game.strike(4)
+  const baseline = game.cue
+  assert.ok(Math.abs(baseline.side - 2.43) < 1e-9)
+  assert.ok(Math.abs(Math.hypot(baseline.rollX, baseline.rollZ) - 3.24) < 1e-9)
+
+  for (const strength of [0, 0.5, 1, 1.5, 2]) {
+    game.undo()
+    assert.deepEqual(game.aim, tip)
+    game.strike(4, strength)
+
+    assert.equal(game.cue.vx, baseline.vx)
+    assert.equal(game.cue.vz, baseline.vz)
+    for (const component of ['rollX', 'rollZ', 'side'] as const) {
+      assert.ok(Math.abs(game.cue[component] - baseline[component] * strength) < 1e-9)
+    }
+  }
+})
+
+test('spin gain and physical tip limits are checked independently', () => {
+  const sim = new Simulation()
+
+  for (const spinStrength of [-0.05, 2.05, NaN]) {
+    assert.throws(() => sim.strike({ ...centre, speed: 4, spinStrength }), RangeError)
+  }
+  assert.throws(() => sim.strike({ ...centre, speed: 4, top: 0.6, spinStrength: 0 }), RangeError)
+})
+
+test('profiles read and write the same spin multiplier used for shots', async t => {
+  const key = 'cue-club.v1'
+  const settings = { sound: false, sensitivity: 1, power: 1, spinStrength: 0.75, invert: true, follow: false, layout: null }
+  const store = new Map([[key, JSON.stringify(settings)]])
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (name: string) => store.get(name) ?? null,
+      setItem: (name: string, value: string) => store.set(name, value),
+    },
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+
+  const { profile, save } = await import('../src/profile.ts')
+  assert.equal(profile.spinStrength, settings.spinStrength)
+
+  for (const spinStrength of [0, 1, 1.25, 2]) {
+    profile.spinStrength = spinStrength
+    save()
+    assert.deepEqual(JSON.parse(store.get(key)!), { ...settings, spinStrength })
+  }
+})
+
 test('all six mouths accept a clean shot while a clipped side jaw can reject one', () => {
   for (const [index, p] of pockets.entries()) {
     const sim = new Simulation([ball(0, 0, 0)])

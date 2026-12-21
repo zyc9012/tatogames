@@ -26,7 +26,8 @@ const en = {
   editHelp: 'Drag balls, remove with right-click or select numbers to put them back. Save one setup locally.',
   shortcuts: 'Toggle overhead view / repeat the last shot / reset the rack.',
   pauseHelp: 'Release the mouse and pause / open this guide.',
-  sensitivity: 'Aim sensitivity', power: 'Stroke sensitivity', invert: 'Invert vertical view', follow: 'Lift camera after a shot',
+  sensitivity: 'Aim sensitivity', power: 'Stroke sensitivity', spinStrength: 'Spin strength',
+  invert: 'Invert vertical view', follow: 'Lift camera after a shot',
 
   storage: 'Local storage unavailable. Settings and setups may not be saved.',
   fallback: 'Mouse lock unavailable. Move within the table view. Esc pauses.',
@@ -62,7 +63,8 @@ const zh: typeof en = {
   editHelp: '拖动摆球，右键移除，点击上方球号放回。可在本机保存一组球型。',
   shortcuts: '切换俯视 / 重练上一杆 / 重新开球。',
   pauseHelp: '释放鼠标并暂停 / 打开操作说明。',
-  sensitivity: '瞄准灵敏度', power: '出杆灵敏度', invert: '反转垂直视角', follow: '击球后自动升高视角',
+  sensitivity: '瞄准灵敏度', power: '出杆灵敏度', spinStrength: '旋转强度',
+  invert: '反转垂直视角', follow: '击球后自动升高视角',
 
   storage: '本地存储不可用，设置和球型可能无法保存。',
   fallback: '浏览器未允许锁定鼠标，请在画面内操作，按 Esc 暂停。',

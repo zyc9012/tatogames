@@ -318,6 +318,7 @@ dt { font-weight: 750; color: var(--gold); }
 dd { color: #e6e2da; }
 dialog section { margin-top: 1rem; padding-top: .7rem; border-top: 1px solid var(--line); }
 dialog label { cursor: pointer; padding-block: .24rem; font-size: .9rem; }
+#spinValue { margin: 0 .65rem 0 auto; color: var(--gold); font-variant-numeric: tabular-nums; }
 input { accent-color: var(--gold); cursor: pointer; }
 input[type="range"] { width: 11rem; }
 

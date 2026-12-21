@@ -1,4 +1,4 @@
-import { ball, canPlace, respot, Simulation, type Ball, type Hit } from './physics.ts'
+import { ball, canPlace, defaultSpinStrength, respot, Simulation, type Ball, type Hit } from './physics.ts'
 import { aim, type Aim } from './stroke.ts'
 import type { Point } from './table.ts'
 
@@ -34,10 +34,12 @@ export class Practice {
     return this.simulation.moving
   }
 
-  strike(speed: number) {
+  strike(speed: number, spinStrength = defaultSpinStrength) {
     const { balls, aim, call } = this
     this.previous = structuredClone({ balls, aim, call })
-    this.simulation.strike({ ...aim, speed })
+
+    this.simulation.strike({ angle: aim.angle, speed, side: aim.side, top: aim.top, spinStrength })
+
     this.result = null
     this.speed = speed
     this.shots++

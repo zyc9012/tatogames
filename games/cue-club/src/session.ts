@@ -95,7 +95,7 @@ export class Session {
         if (!speed) return
 
         this.age = 0
-        this.game.strike(speed)
+        this.game.strike(speed, profile.spinStrength)
         this.gesture = 'aim'
         sound('cue', speed, 0)
         break

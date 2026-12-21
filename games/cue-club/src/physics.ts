@@ -4,14 +4,22 @@ const tick = 1 / 240
 const diameter = 2 * radius
 const slideDrag = 0.2 * 9.81
 const rollDrag = 0.017 * 9.81
+const cueSpinResponse = 1.875
+
 export const maxSpin = 0.54
 export const maxSpeed = 9.5
+export const defaultSpinStrength = 1
+
+export function validSpinStrength(value: number) {
+  return Number.isFinite(value) && value >= 0 && value <= 2
+}
 
 export interface Shot {
   angle: number
   speed: number
   side: number
   top: number
+  spinStrength?: number
 }
 
 export interface Ball extends Point {
@@ -300,15 +308,22 @@ export class Simulation {
 
   strike(shot: Shot) {
     const cue = this.balls[0]!
+    const { spinStrength = defaultSpinStrength } = shot
+
     if (this.moving || cue.pocket !== null) throw new Error('Cue ball is not ready')
     if (!Number.isFinite(shot.angle) || !(shot.speed > 0 && shot.speed <= maxSpeed) ||
-      !(Math.hypot(shot.side, shot.top) <= maxSpin + 1e-8)) throw new RangeError('Invalid shot')
+      !(Math.hypot(shot.side, shot.top) <= maxSpin + 1e-8) || !validSpinStrength(spinStrength)) {
+      throw new RangeError('Invalid shot')
+    }
+
+    // The cue sets initial rim speed per unit of tip offset, not the ball's rotational inertia.
+    const spin = cueSpinResponse * spinStrength
 
     cue.vx = Math.sin(shot.angle) * shot.speed
     cue.vz = -Math.cos(shot.angle) * shot.speed
-    cue.rollX = 2.5 * shot.top * cue.vx
-    cue.rollZ = 2.5 * shot.top * cue.vz
-    cue.side = 2.5 * shot.side * shot.speed
+    cue.rollX = spin * shot.top * cue.vx
+    cue.rollZ = spin * shot.top * cue.vz
+    cue.side = spin * shot.side * shot.speed
 
     this.moving = true
     this.pending = 0

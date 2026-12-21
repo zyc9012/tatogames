@@ -304,10 +304,25 @@ button('sound').addEventListener('click', () => {
   invalidate()
 })
 
-for (const key of ['sensitivity', 'power', 'invert', 'follow'] as const) {
+for (const key of ['sensitivity', 'power', 'spinStrength', 'invert', 'follow'] as const) {
   const field = document.querySelector<HTMLInputElement>(`#${key}`)!
   if (key === 'invert' || key === 'follow') field.checked = profile[key]
   else field.valueAsNumber = profile[key]
+
+  if (key === 'spinStrength') {
+    // Range inputs snap off-step values. Use the displayed setting for the first shot too.
+    profile.spinStrength = field.valueAsNumber
+
+    const value = document.getElementById('spinValue')!
+    const showStrength = () => {
+      const percent = `${Math.round(field.valueAsNumber * 100)}%`
+      value.textContent = percent
+      field.setAttribute('aria-valuetext', percent)
+    }
+
+    showStrength()
+    field.addEventListener('input', showStrength)
+  }
 
   field.addEventListener('change', () => {
     if (key === 'invert' || key === 'follow') profile[key] = field.checked
