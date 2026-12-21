@@ -4,14 +4,23 @@ import { clamp } from './table.ts'
 let audio: AudioContext | undefined
 let volume: GainNode
 let noise: AudioBuffer
-let impact: AudioBuffer | undefined
 let nextContact = 0
 
-async function loadImpact(ctx: AudioContext) {
-  // Keep the small clip out of the JS bundle so muted games never download it.
-  const response = await fetch(new URL('../assets/ball-impact.flac?no-inline', import.meta.url))
-  if (!response.ok) throw new Error(`Ball impact audio: HTTP ${response.status}`)
-  impact = await ctx.decodeAudioData(await response.arrayBuffer())
+type Sound = Hit['type'] | 'cue'
+const samples: Partial<Record<Sound, AudioBuffer>> = {}
+
+// Even the smallest recording stays out of the initial and muted downloads.
+const recordings = [
+  ['ball', new URL('../assets/ball-impact.flac?no-inline', import.meta.url)],
+  ['cue', new URL('../assets/cue-strike.flac?no-inline', import.meta.url)],
+  ['rail', new URL('../assets/rail-bounce.flac?no-inline', import.meta.url)],
+  ['pocket', new URL('../assets/pocket-drop.flac?no-inline', import.meta.url)],
+] as const
+
+async function load(ctx: AudioContext, type: Sound, url: URL) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`${type} audio: HTTP ${response.status}`)
+  samples[type] = await ctx.decodeAudioData(await response.arrayBuffer())
 }
 
 export function enableSound(enabled: boolean) {
@@ -24,7 +33,9 @@ export function enableSound(enabled: boolean) {
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
 
-    loadImpact(audio).catch(error => console.warn('Could not load Cue Club ball impact; using short clicks.', error))
+    for (const [type, url] of recordings) {
+      load(audio, type, url).catch(error => console.warn(`Could not load Cue Club ${type}; using filtered noise.`, error))
+    }
   }
 
   if (!audio) return
@@ -34,23 +45,33 @@ export function enableSound(enabled: boolean) {
   }
 }
 
-function playImpact(ctx: AudioContext, pan: StereoPannerNode, speed: number, clusterSize: number) {
+export function sound(type: Sound, speed: number, position: number, clusterSize = 2) {
+  const ctx = audio
+  if (!ctx || !volume.gain.value) return
+
   const now = ctx.currentTime
-  const sample = impact
-  const force = Math.min(1, Math.sqrt(speed / maxSpeed))
+  if (type === 'ball') {
+    if (speed < 0.06 || now < nextContact) return
+    nextContact = now + 0.009
+  } else if (type === 'rail' && speed < 0.045) return
+
+  const sample = samples[type]
+  const force = Math.min(1, Math.sqrt(Math.max(0, speed) / maxSpeed))
+  const pan = ctx.createStereoPanner()
+  pan.pan.value = clamp(position, 1) * 0.58
+  pan.connect(volume)
   const filter = ctx.createBiquadFilter()
   filter.connect(pan)
 
-  // The normal closing speed controls the attack. A thin cut should sound
-  // lighter than a full hit even when the cue ball travels just as fast.
+  // Hard strokes open up the recorded tone rather than adding a bright
+  // click to leather, rubber or the pocket. Only resin gets a slight boost.
   if (sample) {
     filter.type = 'highshelf'
-    filter.frequency.value = 3400
-    filter.gain.value = -5 + 12 * force
+    filter.frequency.value = { ball: 3400, cue: 1500, rail: 440, pocket: 900 }[type]
+    filter.gain.value = -5 + (type === 'ball' ? 7 : 5) * force
   } else {
-    // Supply a brief click while the local recording is being decoded.
     filter.type = 'bandpass'
-    filter.frequency.value = 2400 + 1000 * force
+    filter.frequency.value = { ball: 2100, cue: 570, rail: 210, pocket: 270 }[type] * (1 + 0.2 * force)
   }
 
   const tap = (delay: number, level: number) => {
@@ -59,73 +80,26 @@ function playImpact(ctx: AudioContext, pan: StereoPannerNode, speed: number, clu
     const start = now + delay
     source.buffer = sample ?? noise
     source.playbackRate.value = 0.94 + force * 0.1 + Math.random() * 0.03
-    gain.gain.setValueAtTime(level * (0.09 + force), start)
-    if (!sample) gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.012)
+    if (sample) gain.gain.setValueAtTime(level, start)
+    else {
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(level, start + (type === 'ball' ? 0.0005 : 0.004))
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + (type === 'ball' ? 0.012 : 0.06))
+    }
     source.connect(gain).connect(filter)
     source.start(start)
   }
 
-  // The solver reports one contact for a packed rack. Give the compression
-  // wave a short spread without creating extra hits for the referee.
-  tap(0, 1)
-  if (clusterSize > 2) tap(0.0024, 0.48)
-  if (clusterSize >= 6) {
-    tap(0.0061, 0.35)
-    tap(0.0128, 0.24)
-  }
-}
-
-export function sound(type: Hit['type'] | 'cue', speed: number, position: number, clusterSize = 2) {
-  const ctx = audio
-  if (!ctx || !volume.gain.value) return
-
-  const now = ctx.currentTime
-  if (type === 'ball') {
-    if (speed < 0.06 || now < nextContact) return
-    nextContact = now + 0.009
-  }
-
-  const pan = ctx.createStereoPanner()
-  pan.pan.value = clamp(position, 1) * 0.58
-  pan.connect(volume)
-  if (type === 'ball') return playImpact(ctx, pan, speed, clusterSize)
-
-  const strength = Math.min(1, 0.12 + Math.sqrt(speed / 7))
-  const pitch = 0.95 + Math.random() * 0.1
-
-  const knock = (hz: number, level: number, seconds: number, delay = 0) => {
-    const tone = ctx.createOscillator()
-    const envelope = ctx.createGain()
-    const start = now + delay
-
-    tone.frequency.setValueAtTime(hz * pitch, start)
-    tone.frequency.exponentialRampToValueAtTime(hz * 0.68, start + seconds)
-    envelope.gain.setValueAtTime(level * strength, start)
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + seconds)
-    tone.connect(envelope).connect(pan)
-    tone.start(start)
-    tone.stop(start + seconds)
-  }
-
-  const source = ctx.createBufferSource()
-  const envelope = ctx.createGain()
-  const filter = ctx.createBiquadFilter()
-  source.buffer = noise
-  filter.type = 'bandpass'
-  filter.frequency.value = { rail: 430, cue: 1300, pocket: 640 }[type]
-  envelope.gain.setValueAtTime(strength * 0.68, now)
-  envelope.gain.exponentialRampToValueAtTime(0.0001, now + (type === 'pocket' ? 0.11 : 0.04))
-  source.connect(filter).connect(envelope).connect(pan)
-  source.start(now)
-
-  if (type === 'cue') {
-    knock(620, 0.59, 0.054)
-    knock(208, 0.78, 0.11)
-  } else if (type === 'rail') {
-    knock(129, 0.69, 0.15)
-  } else {
-    knock(268, 0.72, 0.17)
-    knock(126, 0.72, 0.27, 0.091)
-    knock(234, 0.36, 0.16, 0.17)
+  // Even a slow hanger drops under gravity. The rack, by contrast,
+  // needs a short compression wave without extra referee events.
+  if (type === 'pocket') return tap(0, 0.68 + 0.45 * force)
+  const level = 0.09 + force
+  tap(0, level)
+  if (type === 'ball' && clusterSize > 2) {
+    tap(0.0024, 0.48 * level)
+    if (clusterSize >= 6) {
+      tap(0.0061, 0.35 * level)
+      tap(0.0128, 0.24 * level)
+    }
   }
 }

@@ -4,23 +4,24 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-import { grain, texture, timber } from './materials.ts'
+import { feltColor, grain, texture, timber } from './materials.ts'
 import { colours, spots } from './snooker-table.ts'
 import { baulk, dRadius, headSpot, radius, railBack, type Table } from './table.ts'
 
 function cloth(table: Table) {
-  const { halfWidth, halfLength, snooker } = table
+  const { halfWidth, halfLength, snooker, pockets } = table
   const weave = texture(256, 256, ctx => {
-    ctx.fillStyle = '#808080'
+    ctx.fillStyle = '#858585'
     ctx.fillRect(0, 0, 256, 256)
-    ctx.fillStyle = '#999'
-
-    for (let i = 0; i < 256; i += 4) {
-      ctx.fillRect(i, 0, 1, 256)
-      ctx.fillRect(0, i, 256, 1)
+    for (let y = 0; y < 256; y += 2) {
+      for (let x = y % 8 - 8; x < 256; x += 8) {
+        ctx.fillStyle = '#696969'
+        ctx.fillRect(x, y, 3, 1)
+        ctx.fillStyle = '#a0a0a0'
+        ctx.fillRect(x + 2, y + 1, 3, 1)
+      }
     }
-
-    grain(ctx, 116)
+    grain(ctx, 94)
   })
 
   weave.wrapS = weave.wrapT = RepeatWrapping
@@ -28,9 +29,12 @@ function cloth(table: Table) {
   return new ShaderMaterial({
     uniforms: {
       weave: { value: weave },
-      felt: { value: new Color(snooker ? 0x13845a : 0x1655c6) },
+      felt: { value: new Color(feltColor(snooker)) },
       width: { value: halfWidth },
       lengthZ: { value: halfLength },
+      corner: { value: new Vector2(pockets[5]!.x, pockets[5]!.z) },
+      middle: { value: new Vector2(pockets[4]!.x, 0) },
+      lips: { value: new Vector2(pockets[5]!.lip, pockets[4]!.lip) },
       line: { value: snooker ? baulk : headSpot },
       arc: { value: snooker ? dRadius : 0 },
       spots: { value: colours.map(id => new Vector2(spots[id].x, spots[id].z)) },
@@ -47,6 +51,7 @@ function cloth(table: Table) {
       uniform sampler2D weave;
       uniform vec3 felt;
       uniform float width, lengthZ, line, arc;
+      uniform vec2 corner, middle, lips;
       uniform vec2 spots[6];
       varying vec2 cloth;
 
@@ -54,11 +59,17 @@ function cloth(table: Table) {
         vec2 p = abs(cloth);
         float edge = min(width - p.x, lengthZ - p.y);
         vec2 pool = p * vec2(.635 / width, 1.27 / lengthZ);
-        float light = 1.11 - .59 * pool.x * pool.x - .14 * pool.y * pool.y;
-        light += .085 * cos(cloth.y * 5.1) * cos(cloth.x * 3.2);
-        light *= 1. - .45 * exp(-max(0., edge) * 35.);
-        float nap = texture2D(weave, cloth * 5.).r - .24;
-        vec3 color = felt * light * (1. + .61 * nap);
+        float light = 1.16 - .81 * pool.x * pool.x - .17 * pool.y * pool.y;
+        light += .085 * cos(pool.y * 7.8) * cos(pool.x * 3.2);
+        float lip = min(distance(p, corner) - lips.x, distance(p, middle) - lips.y);
+        light *= 1. - .58 * exp(-max(0., edge) * 33.);
+        light *= .44 + .56 * smoothstep(0., .042, lip);
+
+        vec3 eye = normalize(cameraPosition - vec3(cloth.x, 0., cloth.y));
+        float nap = texture2D(weave, cloth * 5.6).r - .25;
+        float fibers = texture2D(weave, cloth * vec2(1.45, .87)).r - .25;
+        float sheen = pow(1. - abs(eye.y), 3.) * (.1 + .06 * eye.z);
+        vec3 color = felt * light * (1. + sheen + .55 * nap + .22 * fibers);
 
         float pixel = fwidth(cloth.y) + .00001;
         float mark = abs(cloth.y - line);
@@ -127,12 +138,21 @@ export function buildTable(layout: Table) {
   const { halfWidth, halfLength, radius, pockets, cushions, railHeight, snooker } = layout
   const table = new Group()
   const wood = timber()
-  const walnut = new MeshPhongMaterial({ map: wood, color: 0x986e5b, shininess: 54, specular: 0x735c4c })
+  const walnut = new MeshPhongMaterial({ map: wood, color: 0xac8974, shininess: 77, specular: 0x997961 })
   const leather = new MeshPhongMaterial({ color: 0x23191a, specular: 0x4a4040, shininess: 28 })
   const brass = new MeshPhongMaterial({ color: 0xc78d45, specular: 0xffda9b, shininess: 59 })
   const ivory = new MeshPhongMaterial({ color: 0xfff0cc, specular: 0xead39a })
-  const rubber = new MeshPhongMaterial({ color: snooker ? 0x106d4a : 0x1249ac, specular: 0x061130, shininess: 14 })
-  const dark = new MeshBasicMaterial({ color: 0x09070a, side: DoubleSide })
+  const rubber = new MeshPhongMaterial({ color: feltColor(snooker), specular: 0x102232, shininess: 18 })
+  const lining = texture(4, 128, ctx => {
+    const shade = ctx.createLinearGradient(0, 0, 0, 128)
+    shade.addColorStop(0, '#473333')
+    shade.addColorStop(0.035, '#221619')
+    shade.addColorStop(0.23, '#0e0a0d')
+    shade.addColorStop(0.56, '#050408')
+    ctx.fillStyle = shade
+    ctx.fillRect(0, 0, 4, 128)
+  })
+  const dark = new MeshBasicMaterial({ map: lining, side: DoubleSide })
 
   const bed = new Shape()
   const width = halfWidth + 0.11
@@ -148,7 +168,7 @@ export function buildTable(layout: Table) {
     hole.absarc(pocket.x, -pocket.z, pocket.lip, 0, Math.PI * 2, false)
     bed.holes.push(hole)
 
-    const cup = new Mesh(new CylinderGeometry(pocket.lip, 0.048, 0.18, 48), dark)
+    const cup = new Mesh(new CylinderGeometry(pocket.lip, 0, 0.18, 48, 1, true), dark)
     cup.position.set(pocket.x, -0.09, pocket.z)
     table.add(cup)
   }
@@ -238,9 +258,9 @@ export function buildTable(layout: Table) {
 
 export function buildCue() {
   const shaft = new Group()
-  const maple = new MeshPhongMaterial({ map: timber(true), specular: 0xe2ba87, shininess: 72 })
+  const maple = new MeshPhongMaterial({ map: timber(true), specular: 0xe2ba87, shininess: 94 })
   const ferrule = new MeshPhongMaterial({ color: 0xffefd1, shininess: 42 })
-  const butt = new MeshPhongMaterial({ color: 0x301615, specular: 0xbba984, shininess: 98 })
+  const butt = new MeshPhongMaterial({ map: timber(), color: 0x935447, specular: 0xbba984, shininess: 98 })
   const ring = new MeshPhongMaterial({ color: 0xcda052, specular: 0xffce6c, shininess: 50 })
   const tip = new MeshPhongMaterial({ color: 0x39718c })
 
@@ -253,8 +273,10 @@ export function buildCue() {
   section(tip, 0, 0.004, 0.0054, 0.0062)
   section(ferrule, 0.004, 0.022, 0.0062, 0.00625)
   section(maple, 0.022, 0.714, 0.00625, 0.0108)
-  section(butt, 0.714, 0.738, 0.0108)
-  section(ring, 0.738, 0.749, 0.0108)
+  section(butt, 0.714, 0.73, 0.0108)
+  section(ring, 0.73, 0.734, 0.0108)
+  section(ferrule, 0.734, 0.745, 0.0108)
+  section(ring, 0.745, 0.749, 0.0108)
   section(butt, 0.749, 1.426, 0.0108, radius * 0.55)
   section(ring, 1.426, 1.434, radius * 0.55)
   section(butt, 1.434, 1.47, radius * 0.55)

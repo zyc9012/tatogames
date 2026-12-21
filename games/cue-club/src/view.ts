@@ -1,15 +1,15 @@
 import {
-  CubeCamera, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera,
+  Color, CubeCamera, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera,
   PlaneGeometry, PointLight, Raycaster, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3,
   WebGLCubeRenderTarget, WebGLRenderer, type CanvasTexture, type IUniform,
 } from 'three'
 
 import { buildCue, buildTable } from './bed.ts'
-import { ballPaint, snookerPaints, softShadow, texture } from './materials.ts'
+import { ballPaint, feltColor, shaftShadow, snookerPaints, softShadow, texture } from './materials.ts'
 import type { Ball } from './physics.ts'
 import { room } from './room.ts'
 import { valueOf } from './snooker-table.ts'
-import type { Aim } from './stroke.ts'
+import { restingTilt, type Aim } from './stroke.ts'
 import { cueLine, poolTable, radius, type Point, type Table } from './table.ts'
 
 const up = new Vector3(0, 1, 0)
@@ -18,10 +18,11 @@ const shadowGeometry = new PlaneGeometry(0.167, 0.167)
 
 // A static room reflection plus analytic overhead strip lights. The highlights
 // move across the resin with the camera, independently of the rolling decals.
-function resin(paint: IUniform<CanvasTexture>, environment: WebGLCubeRenderTarget) {
+function resin(paint: IUniform<CanvasTexture>, environment: WebGLCubeRenderTarget, felt: IUniform<Color>) {
   return new ShaderMaterial({
     uniforms: {
       paint,
+      felt,
       hall: { value: environment.texture },
     },
     vertexShader: `
@@ -37,6 +38,7 @@ function resin(paint: IUniform<CanvasTexture>, environment: WebGLCubeRenderTarge
     fragmentShader: `
       uniform sampler2D paint;
       uniform samplerCube hall;
+      uniform vec3 felt;
       varying vec2 decal;
       varying vec3 pos, surface;
 
@@ -45,19 +47,29 @@ function resin(paint: IUniform<CanvasTexture>, environment: WebGLCubeRenderTarge
         vec3 eye = normalize(cameraPosition - pos);
         vec3 ray = reflect(-eye, n);
         vec3 color = texture2D(paint, decal).rgb;
-        float light = .095 + .91 * smoothstep(-.78, .95, n.y) + .085 * n.x;
-        float fresnel = .042 + .45 * pow(1. - max(0., dot(eye, n)), 4.);
-        vec3 reflected = textureCube(hall, ray).rgb;
-        color = mix(color * light, reflected, fresnel);
-        color += vec3(.006, .018, .059) * max(0., -n.y);
-        color *= smoothstep(-1.11, -.59, n.y);
+        float key = dot(n, normalize(vec3(-pos.x, 1.35, -.46 * pos.z)));
+        float light = .14 + .9 * smoothstep(-.69, .92, key) + .045 * n.x;
+        float rim = pow(1. - clamp(dot(eye, n), 0., 1.), 4.);
+
+        // Intersect the reflected ray with the walls and bed before
+        // sampling the single room probe, so the reflection has parallax.
+        vec3 wall = mix(vec3(-3.84, 0., -3.84), vec3(3.84, 2.4, 3.84), step(0., ray));
+        vec3 range = abs(wall - pos) / max(vec3(.0001), abs(ray));
+        vec3 point = pos + ray * min(range.y, min(range.x, range.z));
+        vec3 reflected = textureCube(hall, point - vec3(0., .12, 0.)).rgb;
+        color = mix(color * light, reflected, .067 + .56 * rim);
+        color += felt * (.12 + .17 * color) * max(0., -n.y);
+        color += vec3(.035, .032, .027) * rim;
+        color *= smoothstep(-1.06, -.61, n.y);
 
         vec2 panel = pos.xz + ray.xz * (1.31 - pos.y) / max(.001, ray.y);
         float band = abs(abs(panel.x) - .22);
         float row = abs(panel.y - .68 * clamp(floor(panel.y / .68 + .5), -1., 1.));
-        float lamp = (1. - smoothstep(.058, .094, band)) * (1. - smoothstep(.20, .274, row));
+        vec2 blur = clamp(fwidth(panel) * .38, .017, .13);
+        float lamp = (1. - smoothstep(.066 - blur.x, .066 + blur.x, band))
+          * (1. - smoothstep(.21 - blur.y, .21 + blur.y, row));
         float glow = exp(-15. * band - 9. * max(0., row - .23));
-        color += vec3(1., .96, .86) * (.76 * lamp + .13 * glow);
+        color += vec3(1., .96, .86) * (1.08 * lamp + .18 * glow);
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
       }`,
@@ -77,14 +89,18 @@ export class View {
   private snookerBed?: Group
   private poolResin: ShaderMaterial[] = []
   private snookerResin: ShaderMaterial[] = []
+  private felt = { value: new Color(feltColor(false)) }
   private cue = buildCue()
+  private cueShade = new Mesh(new PlaneGeometry(), new MeshBasicMaterial({
+    map: shaftShadow(), transparent: true, depthWrite: false,
+  }))
   private environment = new WebGLCubeRenderTarget(256)
   private probe = new CubeCamera(0.01, 18, this.environment)
   private plainCue = ballPaint(0)
   private dottedCue = ballPaint(0, true)
   private cuePaint = { value: this.plainCue }
   private balls: Mesh[] = []
-  private shadows: Mesh[] = []
+  private shadows: Mesh<PlaneGeometry, MeshBasicMaterial>[] = []
   private width = 1
   private height = 1
 
@@ -107,17 +123,17 @@ export class View {
     for (let id = 0; id <= 21; id++) {
       if (id <= 15) {
         const paint = id === 0 ? this.cuePaint : { value: ballPaint(id) }
-        this.poolResin.push(resin(paint, this.environment))
+        this.poolResin.push(resin(paint, this.environment, this.felt))
       }
       const sphere = new Mesh(ballGeometry, this.poolResin[id] ?? this.poolResin[0]!)
-      const shadow = new Mesh(shadowGeometry, contact)
+      const shadow = new Mesh(shadowGeometry, id === 0 ? contact.clone() : contact)
       shadow.rotation.x = -Math.PI / 2
       this.table.add(sphere, shadow)
       this.balls.push(sphere)
       this.shadows.push(shadow)
     }
 
-    this.table.add(this.cue)
+    this.table.add(this.cue, this.cueShade)
     this.scene.add(this.table)
     this.resize()
   }
@@ -134,11 +150,12 @@ export class View {
           ctx.fillStyle = color
           ctx.fillRect(0, 0, 2, 2)
         })
-        return resin({ value: paint }, this.environment)
+        return resin({ value: paint }, this.environment, this.felt)
       })
     }
 
     this.layout = layout
+    this.felt.value.set(feltColor(layout.snooker))
     this.poolBed.visible = !layout.snooker
     this.snookerBed.visible = layout.snooker
     for (const [id, mesh] of this.balls.entries()) {
@@ -195,8 +212,8 @@ export class View {
 
   private positionCue(ball: Point, aim: Aim, pull: number) {
     const { radius } = this.layout
-    const { x, z, sin, cos } = cueLine(ball, aim.angle, aim.side, this.layout)
-    const lift = Math.max(0.047, aim.elevation)
+    const { x, z, sin, cos, distance } = cueLine(ball, aim.angle, aim.side, this.layout)
+    const lift = Math.max(restingTilt, aim.elevation)
     const axis = new Vector3(-sin * Math.cos(lift), Math.sin(lift), cos * Math.cos(lift))
     const depth = Math.sqrt(1 - aim.side ** 2 - aim.top ** 2) * radius
     this.cue.position.set(x, radius, z)
@@ -204,7 +221,17 @@ export class View {
     this.cue.position.addScaledVector(axis, depth + 0.008 + pull)
     this.cue.quaternion.setFromUnitVectors(up, axis)
 
-    return lift
+    const tip = this.cue.position
+    const start = (tip.z - z) * cos - (tip.x - x) * sin
+    const span = Math.min(distance - start, 1.47 * Math.cos(lift), 0.095 / Math.tan(lift))
+    const shade = this.cueShade
+    shade.visible = span > 0 && tip.y < 0.13
+    if (shade.visible) {
+      shade.position.set(tip.x - sin * span / 2, 0.0004, tip.z + cos * span / 2)
+      shade.rotation.set(-Math.PI / 2, -aim.angle, 0, 'YXZ')
+      shade.scale.set(0.033 + tip.y * 0.55, span, 1)
+      shade.material.opacity = 0.56 * (1 - tip.y / 0.13)
+    }
   }
 
   private lineUp(focus: Point, aim: Aim, lift: number, rise: number) {
@@ -264,7 +291,13 @@ export class View {
       mesh.rotateY(b.id === 1 ? -0.15 : Math.sin(b.id * 11) * 1.6)
       mesh.rotateZ(Math.sin(b.id * 3) * 1.2)
       mesh.rotateX(0.25 * Math.cos(b.id * 5))
-      shadow.position.set(b.x, 0.00025, b.z)
+      // The area lights cast a wider, fainter shadow as the cue ball rises.
+      const spread = 1 + b.height / radius
+      shadow.position.set(b.x + b.x * 0.013 * spread, 0.00025, b.z + b.z * 0.008 * spread)
+      if (!id) {
+        shadow.scale.setScalar(radius / poolTable.radius * Math.sqrt(spread))
+        shadow.material.opacity = 1 / spread
+      }
 
       if (b.pocket !== null) {
         const p = pockets[b.pocket]!
@@ -273,8 +306,8 @@ export class View {
       }
     }
 
-    this.cue.visible = pull !== null
-    const lift = pull === null ? 0 : this.positionCue(focus, aim, pull)
+    this.cue.visible = this.cueShade.visible = pull !== null
+    if (pull !== null) this.positionCue(focus, aim, pull)
 
     this.camera.fov = fov
     if (overhead) {
@@ -284,7 +317,7 @@ export class View {
       this.camera.lookAt(0, 0, 0)
     } else {
       this.camera.up.copy(up)
-      this.lineUp(focus, aim, Math.max(lift, aim.elevation), rise)
+      this.lineUp(focus, aim, Math.max(restingTilt, aim.elevation), rise)
     }
 
     this.camera.updateProjectionMatrix()

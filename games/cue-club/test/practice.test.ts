@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { ball, canPlace, maxSpeed, maxSpin, minimumTop, objectPath, Simulation, type Hit } from '../src/physics.ts'
 import { Practice } from '../src/practice.ts'
-import { adjustSpin, aim, Stroke } from '../src/stroke.ts'
+import { adjustSpin, aim, followThrough, Stroke } from '../src/stroke.ts'
 import { halfLength, halfWidth, headSpot, pockets, radius, snookerTable } from '../src/table.ts'
 
 const centre = { angle: 0, side: 0, top: 0 }
@@ -22,6 +22,18 @@ test('only a forward stroke through the ball fires, with power set by speed rath
   const fast = stroke.move(-30, 166, 1)!
 
   assert.ok(gentle > 0 && fast > gentle * 2)
+})
+
+test('an elevated stroke follows through without driving the tip into the bed, then withdraws', () => {
+  const stroke = { ...aim(), elevation: 1.2, top: -maxSpin }
+  const pull = (seconds: number) => followThrough(stroke, maxSpeed, seconds, radius)
+  const deepest = pull(0.08)!
+  assert.ok(deepest < pull(0)!)
+  const reach = radius * Math.sqrt(1 - stroke.top ** 2) + 0.008 + deepest
+  const height = radius * (1 + stroke.top * Math.cos(stroke.elevation)) + reach * Math.sin(stroke.elevation)
+  assert.ok(height >= 0.0054)
+  assert.ok(pull(0.24)! > 0)
+  assert.equal(pull(0.4), null)
 })
 
 test('a hard break spreads the pack without penetration and settles identically at 30 and 144 Hz', () => {

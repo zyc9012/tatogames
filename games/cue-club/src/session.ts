@@ -4,7 +4,7 @@ import { ball, maxElevation, offTable } from './physics.ts'
 import { Practice } from './practice.ts'
 import { profile } from './profile.ts'
 import { sound } from './sound.ts'
-import { adjustSpin, Stroke, type Aim } from './stroke.ts'
+import { adjustSpin, ease, followThrough, Stroke, type Aim } from './stroke.ts'
 import { clamp, type Point } from './table.ts'
 import type { View } from './view.ts'
 
@@ -32,6 +32,7 @@ export class Session {
 
   private age = 0
   private rise = 0
+  private returning: { from: Point; elevation: number; elapsed: number } | null = null
 
   get practice() {
     return this.practices[profile.discipline]
@@ -46,7 +47,7 @@ export class Session {
   }
 
   get animating() {
-    return this.state === 'playing' && (this.game.rolling || this.rise > 0)
+    return this.state === 'playing' && (this.game.rolling || !!this.returning)
   }
 
   cancel() {
@@ -58,6 +59,7 @@ export class Session {
 
   resetView() {
     this.cancel()
+    this.returning = null
     this.note = this.free = null
     this.age = this.rise = 0
   }
@@ -99,6 +101,7 @@ export class Session {
     }
 
     this.gesture = action
+    this.returning = null
     this.rise = 0
     if (!this.match) this.practice.result = null
 
@@ -108,7 +111,7 @@ export class Session {
     if (action === 'pan') {
       this.top = false
       const { x, z } = this.game.cue
-      this.free ??= { point: { x, z }, camera: { ...this.game.aim } }
+      this.free ??= { point: { x, z }, camera: { ...this.game.aim, elevation: 0, jump: false } }
     }
   }
 
@@ -264,27 +267,45 @@ export class Session {
   draw(view: View, seconds: number) {
     const { game } = this
     game.spinStrength = profile.spinStrength
+    let aim = this.free?.camera ?? game.shotAim()
+    let focus: Point = this.free?.point ?? game.shotOrigin
 
     if (this.state === 'playing' && game.rolling) {
       this.age += seconds
       game.advance(seconds, hit => sound(hit.target === offTable ? 'rail' : hit.type, hit.speed,
         game.balls[hit.ball]!.x / game.table.halfWidth, hit.clusterSize))
 
-      if (profile.follow && !reduced.matches && this.age > 0.36) {
-        this.rise = Math.min(1, this.rise + seconds / 1.14)
+      this.rise = profile.follow && !reduced.matches ? Math.max(0, Math.min(1, (this.age - 0.36) / 1.14)) : 0
+      if (!game.rolling) {
+        this.returning = { from: focus, elevation: aim.elevation, elapsed: 0 }
+        aim = game.shotAim()
+        focus = game.cue
       }
-    } else if (this.state === 'playing') {
+    } else if (this.state === 'playing' && this.returning) {
+      this.returning.elapsed += seconds
       this.rise = Math.max(0, this.rise - seconds / 0.55)
     }
 
-    const aim = this.free?.camera ?? game.shotAim()
-    const focus = this.free?.point ?? game.shotOrigin
+    // Interpolate from the original shot, never from the last rendered frame.
+    // This also handles a scratch or massé when automatic lift is disabled.
+    if (this.returning) {
+      const { from, elevation, elapsed } = this.returning
+      const t = this.overhead || reduced.matches ? 1 : ease(elapsed / 0.55)
+      if (t === 1) {
+        this.returning = null
+        this.rise = 0
+      } else {
+        focus = { x: from.x + (focus.x - from.x) * t, z: from.z + (focus.z - from.z) * t }
+        aim.elevation = elevation + (aim.elevation - elevation) * t
+      }
+    }
+
     let pull: number | null = null
 
     if (game.rolling) {
-      if (this.age < 0.18) pull = -0.008 - Math.min(0.13, game.speed * this.age * 0.33)
+      if (!reduced.matches) pull = followThrough(aim, game.speed, this.age, game.table.radius)
     } else if (!this.free && this.state !== 'edit' && this.state !== 'handoff' &&
-      this.gesture !== 'call' && this.gesture !== 'move' && !this.rise) {
+      this.gesture !== 'call' && this.gesture !== 'move' && !this.returning) {
       pull = this.gesture === 'stroke' ? this.stroke.pull * 0.0011 : 0
     }
 
@@ -294,6 +315,6 @@ export class Session {
       balls[this.selected] = ball(this.selected, this.candidate.x, this.candidate.z)
     }
 
-    view.draw(balls, focus, aim, this.overhead, pull, this.rise ** 2 * (3 - 2 * this.rise), game.table)
+    view.draw(balls, focus, aim, this.overhead, pull, ease(this.rise), game.table)
   }
 }

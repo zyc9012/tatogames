@@ -3,6 +3,10 @@ import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 export const paints = ['#fff9e8', '#ffba0a', '#1154b0', '#d11724', '#67307e', '#f46815', '#08705d', '#812135', '#11121a']
 export const snookerPaints = ['#fff9e8', '#d41024', '#ffda18', '#008e48', '#99512b', '#1255d1', '#ff90ab', '#101017']
 
+export function feltColor(snooker: boolean) {
+  return snooker ? 0x118057 : 0x1a60b6
+}
+
 export function random(seed: number) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -46,28 +50,36 @@ export function timber(light = false) {
   const map = texture(512, 1024, ctx => {
     const rand = random(51)
 
-    ctx.fillStyle = light ? '#e6b47a' : '#71351e'
+    ctx.fillStyle = light ? '#eac28f' : '#803e22'
     ctx.fillRect(0, 0, 512, 1024)
 
-    for (let i = 0; i < 2400; i++) {
+    // The grain follows the long axis of the rail or shaft. Whole cycles
+    // in Y keep the wavy growth rings continuous across the texture seam.
+    for (let i = 0; i < 1700; i++) {
       const x = rand() * 512
-      const w = rand() ** 5 * 5 + 0.25
-      ctx.fillStyle = rand() < 0.63 ? '#3c130a' : '#ffd89e'
-      ctx.globalAlpha = (light ? 0.11 : 0.16) * rand()
+      ctx.lineWidth = rand() ** 6 * 7 + 0.5
+      ctx.strokeStyle = rand() < 0.58 ? '#3c130a' : '#ffdb9d'
+      ctx.globalAlpha = (light ? 0.085 : 0.18) * rand()
       ctx.beginPath()
 
-      for (let y = 0; y <= 1024; y += 8) {
+      for (let y = 0; y <= 1024; y += 16) {
         const t = y * Math.PI / 512
-        const wave = 3 * Math.sin(t + x * 0.04) + 2 * Math.sin(3 * t + x * 0.03)
-        ctx.lineTo(x + wave, y)
+        const wave = 11 * Math.sin(t + x * 0.032) + 5 * Math.sin(3 * t + x * 0.06) + 1.5 * Math.sin(7 * t + x * 0.1)
+        ctx.lineTo(x + wave * (light ? 0.25 : 1), y)
       }
 
-      ctx.lineTo(x + w, 1024)
-      ctx.lineTo(x + w, 0)
-      ctx.fill()
+      ctx.stroke()
     }
 
     ctx.globalAlpha = 1
+    const glaze = ctx.createLinearGradient(0, 0, 512, 0)
+    glaze.addColorStop(0, '#1b080318')
+    glaze.addColorStop(0.18, '#ffe2ac25')
+    glaze.addColorStop(0.49, '#4816041b')
+    glaze.addColorStop(0.72, '#ffd18a1f')
+    glaze.addColorStop(1, '#1b080318')
+    ctx.fillStyle = glaze
+    ctx.fillRect(0, 0, 512, 1024)
     grain(ctx, 9)
   })
 
@@ -116,6 +128,9 @@ export function ballPaint(id: number, cueDots = false) {
       ctx.beginPath()
       ctx.arc(x, 128, 33, 0, 2 * Math.PI)
       ctx.fill()
+      ctx.strokeStyle = '#6b493258'
+      ctx.lineWidth = 1.4
+      ctx.stroke()
 
       ctx.fillStyle = '#13111b'
       ctx.textAlign = 'center'
@@ -129,12 +144,32 @@ export function ballPaint(id: number, cueDots = false) {
 export function softShadow() {
   return texture(128, 128, ctx => {
     const fade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-    fade.addColorStop(0, '#010210f5')
-    fade.addColorStop(0.17, '#020617c4')
-    fade.addColorStop(0.36, '#03071970')
-    fade.addColorStop(0.63, '#0a0d301c')
+    fade.addColorStop(0, '#010210fa')
+    fade.addColorStop(0.17, '#020617cc')
+    fade.addColorStop(0.36, '#03071956')
+    fade.addColorStop(0.63, '#0a0d3016')
     fade.addColorStop(1, '#0a0d3000')
     ctx.fillStyle = fade
     ctx.fillRect(0, 0, 128, 128)
+  })
+}
+
+export function shaftShadow() {
+  return texture(64, 256, ctx => {
+    const penumbra = ctx.createLinearGradient(0, 0, 64, 0)
+    penumbra.addColorStop(0, '#04102500')
+    penumbra.addColorStop(0.5, '#041025b5')
+    penumbra.addColorStop(1, '#04102500')
+    ctx.fillStyle = penumbra
+    ctx.fillRect(0, 0, 64, 256)
+
+    const falloff = ctx.createLinearGradient(0, 0, 0, 256)
+    falloff.addColorStop(0, '#0000')
+    falloff.addColorStop(0.12, '#0009')
+    falloff.addColorStop(0.99, '#000f')
+    falloff.addColorStop(1, '#0000')
+    ctx.globalCompositeOperation = 'destination-in'
+    ctx.fillStyle = falloff
+    ctx.fillRect(0, 0, 64, 256)
   })
 }

@@ -6,6 +6,7 @@ export function aim() {
 }
 
 export type Aim = ReturnType<typeof aim>
+export const restingTilt = 0.047
 
 export function cueElevation(balls: Ball[], cue: Point, aim: Aim, table: Table) {
   const { radius, cueClearance } = table
@@ -26,8 +27,28 @@ export function cueElevation(balls: Ball[], cue: Point, aim: Aim, table: Table) 
   }
 
   // The small resting rake of the cue is the neutral stroke.
-  const minimum = clearance > 0.047 ? clearance : 0
+  const minimum = clearance > restingTilt ? clearance : 0
   return Math.min(maxElevation, Math.max(minimum, aim.elevation, aim.jump ? jumpElevation : 0))
+}
+
+export function ease(t: number) {
+  const u = Math.min(1, Math.max(0, t))
+  return u * u * (3 - 2 * u)
+}
+
+// Travel past contact, then withdraw along the shaft. At high elevations
+// the bed, rather than the stroke speed, limits the follow-through.
+export function followThrough(aim: Aim, speed: number, age: number, radius: number) {
+  const duration = 0.13 - 0.006 * speed
+  const retract = ease((age - duration - 0.025) / 0.22)
+  if (retract === 1) return null
+
+  const tilt = Math.max(restingTilt, aim.elevation)
+  const depth = radius * Math.sqrt(1 - aim.top ** 2 - aim.side ** 2)
+  const room = depth + (radius * (1 + aim.top * Math.cos(tilt)) - 0.006) / Math.sin(tilt)
+  const reach = Math.min(room, 0.016 + 0.013 * speed)
+  const forward = 1 - (1 - Math.min(1, age / duration)) ** 3
+  return -0.008 - reach * forward * (1 - retract) + aim.distance * 0.82 * retract
 }
 
 export function circleTop(side: number) {

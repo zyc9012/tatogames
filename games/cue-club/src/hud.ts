@@ -69,7 +69,7 @@ function aimLine(session: Session, view: View) {
   const line = element('aimLine')
   line.hidden = true
   if (!profile.aimGuide || session.match || session.state !== 'playing' || session.free ||
-    session.gesture === 'move' || session.gesture === 'call' || session.practice.rolling) return
+    session.gesture === 'move' || session.gesture === 'call' || session.animating) return
 
   const { balls, table } = session.practice
   const path = objectPath(balls, session.practice.shotAim(), table)

@@ -47,7 +47,7 @@ npm run dev
   - 按 `H` 调节「旋转强度」（0%–200%，默认 100%）。设置按实际倍率自动保存（100% 对应 `1`，200% 对应 `2`），只影响出杆时施加的高低杆和侧旋，不改变击球点或出杆速度。
   - 在 `H` 设置中勾选「在母球上显示瞄点」，可通过随球转动的红点观察滚动和侧旋。默认关闭，选择会自动保存，不影响球的运动。
   - 三种自由练习均可在 `H` 设置中勾选「自由练习时显示目标球方向」。虚线箭头预估先碰到的目标球往哪个方向运动，止于下一颗球、库边或袋口。瞄准时按 3.5 m/s（跳球 7 m/s）估算，实际出杆速度会影响弧线和落点。默认关闭，选择会自动保存，对战中不显示。
-  - 球与球的碰撞声取自 Za-Games 的 [billiard ball clack](https://freesound.org/people/Za-Games/sounds/539854/)（[CC0](https://creativecommons.org/publicdomain/zero/1.0/)）。录音经裁剪、滤波和电平调整后以 FLAC 无损压缩，首次启用音效时加载，按撞击速度和同时接触的球数混音。
+  - 音效取自 Freesound 的 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 录音：[球碰球（Za-Games）](https://freesound.org/people/Za-Games/sounds/539854/)、[出杆（ChloePieterse）](https://freesound.org/people/ChloePieterse/sounds/763603/)、[碰库（mccarthy）](https://freesound.org/people/mccarthy@bedmas.com/sounds/42364/)、[落袋（ChloePieterse）](https://freesound.org/people/ChloePieterse/sounds/763601/)。碰库柔化起音，落袋保留短促的入袋声并削弱拖尾共振。录音经裁剪、滤波和电平调整后存为 FLAC，首次启用音效时加载，按撞击速度、位置和同时接触的球数混音。
   - `T` 俯视，`H` 打开操作与设置，`Esc` 暂停并释放鼠标。自由练习不设判罚，可用 `B` 摆球（拖动、右键移除、点击球号放回、保存或载入球型），`Z` 重练上一杆，`R` 重新开球。
 - [漂移海岸 / Drift Coast](http://127.0.0.1:5173/games/drift-coast/)：在珊瑚湾挑战三圈卡丁车计时赛，需要 WebGL 2。完赛后记录最快单圈和三圈总成绩；再次出发时可与自己的最佳幽灵车比拼走线。
   - `↑` / `W` 加速，`↓` / `S` 刹车，`←` / `→` 或 `A` / `D` 转向。转弯时按住 `Shift` 漂移集气，充满后按 `Space` 使用氮气加速。蓝色箭头可免费加速。
