@@ -1,8 +1,8 @@
-import { jumpElevation, maxElevation, maxSpeed, maxSpin, minimumTop, type Ball } from './physics.ts'
+import { maxElevation, maxSpeed, maxSpin, minimumTop, type Ball } from './physics.ts'
 import { clamp, cueLine, poolTable, type Point, type Table } from './table.ts'
 
 export function aim() {
-  return { angle: 0, tilt: 0.258, distance: 1.15, side: 0, top: 0, elevation: 0, jump: false }
+  return { angle: 0, tilt: 0.258, distance: 1.15, side: 0, top: 0, elevation: 0 }
 }
 
 export type Aim = ReturnType<typeof aim>
@@ -28,7 +28,7 @@ export function cueElevation(balls: Ball[], cue: Point, aim: Aim, table: Table) 
 
   // The small resting rake of the cue is the neutral stroke.
   const minimum = clearance > restingTilt ? clearance : 0
-  return Math.min(maxElevation, Math.max(minimum, aim.elevation, aim.jump ? jumpElevation : 0))
+  return Math.min(maxElevation, Math.max(minimum, aim.elevation))
 }
 
 export function ease(t: number) {

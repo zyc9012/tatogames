@@ -28,7 +28,7 @@ export class Session {
   candidate: Point | null = null
   blocked = false
   note: 'saved' | 'loaded' | 'needCall' | 'wrongCall' | 'noHand' | 'noBreakCall' | 'blocked' | 'behindOnly' |
-    'noNineCall' | 'noPush' | 'needColour' | 'noColour' | 'insideD' | 'noDHand' | 'noJump' | null = null
+    'noNineCall' | 'noPush' | 'needColour' | 'noColour' | 'insideD' | 'noDHand' | null = null
 
   private age = 0
   private rise = 0
@@ -111,7 +111,7 @@ export class Session {
     if (action === 'pan') {
       this.top = false
       const { x, z } = this.game.cue
-      this.free ??= { point: { x, z }, camera: { ...this.game.aim, elevation: 0, jump: false } }
+      this.free ??= { point: { x, z }, camera: { ...this.game.aim, elevation: 0 } }
     }
   }
 
@@ -121,18 +121,6 @@ export class Session {
     if (action === 'move') this.drop()
     if (action === 'call') this.note = null
     this.gesture = 'aim'
-  }
-
-  toggleJump() {
-    if (this.gesture !== 'aim' || this.free || this.game.rolling) return
-    if (this.game.table.snooker) {
-      this.note = 'noJump'
-      return
-    }
-
-    this.note = null
-    if (!this.match) this.practice.result = null
-    this.game.aim.jump = !this.game.aim.jump
   }
 
   move(dx: number, dy: number, now: number) {

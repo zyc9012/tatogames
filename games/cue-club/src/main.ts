@@ -354,7 +354,6 @@ window.addEventListener('keydown', event => {
     session.fine = event.shiftKey
     if (code === 'KeyF') safety()
     if (code === 'KeyP') pushOut()
-    if (code === 'KeyJ') session.toggleJump()
     if (code === 'KeyC') toggleCall()
     if (session.match?.frame && /^(Digit|Numpad)[02-7]$/.test(code)) {
       const value = Number(code.at(-1))

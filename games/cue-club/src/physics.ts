@@ -11,7 +11,6 @@ const maxCueSlope = Math.tan(35 * Math.PI / 180)
 export const maxSpin = 0.54
 export const maxSpeed = 9.5
 export const maxElevation = 80 * Math.PI / 180
-export const jumpElevation = Math.PI / 4
 export const offTable = -1
 export const defaultSpinStrength = 1
 
@@ -39,7 +38,6 @@ export interface Direction {
   side: number
   top: number
   elevation?: number
-  jump?: boolean
   spinStrength?: number
 }
 
@@ -123,28 +121,36 @@ function moving(b: Ball) {
     b.rollX !== 0 || b.rollZ !== 0 || b.side !== 0
 }
 
-function launch(cue: Ball, shot: Shot) {
+function rebound(aim: Direction, speed: number, table: Table) {
+  if (table.snooker) return 0
+
+  // Off-centre hits divert the downward impulse into spin. The bed absorbs
+  // the first part of the impact energy, so soft or shallow hits stay down.
+  const centred = Math.max(0, 1 - (aim.side ** 2 + aim.top ** 2) / maxSpin ** 2)
+  const down = speed * Math.sin(aim.elevation ?? 0) * centred
+  return 0.3 * Math.sqrt(Math.max(0, down ** 2 - 2.8 ** 2))
+}
+
+function launch(cue: Ball, shot: Shot, table: Table) {
   const { angle, speed, top, side, elevation = 0, spinStrength = defaultSpinStrength } = shot
   if (!Number.isFinite(angle) || !(speed > 0 && speed <= maxSpeed) ||
     !(elevation >= 0 && elevation <= maxElevation) || !(Math.hypot(side, top) <= maxSpin + 1e-8) ||
     !validSpinStrength(spinStrength)) throw new RangeError('Invalid shot')
 
-  const tilt = shot.jump ? Math.max(jumpElevation, elevation) : elevation
-  const horizontal = Math.cos(tilt) * speed
-  // Squirt is opposite the tip offset. It comes from shaft deflection, not
-  // the player's spin multiplier. A jump cue also rebounds off the bed.
+  const horizontal = Math.cos(elevation) * speed
+  // Squirt comes from shaft deflection, not the player's spin multiplier.
   const heading = angle - 0.05 * side
   cue.vx = Math.sin(heading) * horizontal
   cue.vz = -Math.cos(heading) * horizontal
-  cue.vy = shot.jump ? 0.25 * speed * Math.sin(tilt) : 0
+  cue.vy = rebound(shot, speed, table)
 
   // Tilting the spin axis converts some side into lateral roll. Cloth
   // friction bends the path towards that roll only while the ball slides.
   const spin = cueSpinResponse * spinStrength * speed
-  const lateral = side * Math.sin(tilt)
+  const lateral = side * Math.sin(elevation)
   cue.rollX = spin * (top * Math.sin(angle) + lateral * Math.cos(angle))
   cue.rollZ = spin * (-top * Math.cos(angle) + lateral * Math.sin(angle))
-  cue.side = spin * side * Math.cos(tilt)
+  cue.side = spin * side * Math.cos(elevation)
 }
 
 // Store angular speeds as rim speeds: R * (omega.z * -1, omega.x)
@@ -300,13 +306,15 @@ function travel(b: Ball, seconds: number) {
 export function aimedContact(balls: Ball[], aim: Direction, table = poolTable) {
   if (balls[0]!.pocket !== null || balls.some(b => b.pocket === null && moving(b))) return null
   const cue = { ...balls[0]! }
-  launch(cue, { ...aim, speed: aim.jump ? 7 : 3.5 })
+  // Use a firm reference only if its apex could clear a full ball.
+  const height = rebound(aim, 7, table) ** 2 / (2 * gravity)
+  launch(cue, { ...aim, speed: height >= 2 * table.radius ? 7 : 3.5 }, table)
   const targets = balls.slice()
   targets[0] = cue
 
   // A centre hit at this pace rolls farther than the diagonal. A steep
   // or spinning shot can stop short or even reverse before making contact.
-  const straight = !aim.jump && !aim.side && !aim.top && (aim.elevation ?? 0) <= Math.PI / 4
+  const straight = !cue.vy && !aim.side && !aim.top && (aim.elevation ?? 0) <= Math.PI / 4
   const interval = straight ? 2 * Math.hypot(table.halfWidth, table.halfLength) / Math.hypot(cue.vx, cue.vz) : tick
   while (moving(cue)) {
     if (cue.vy || cue.height) cue.vy -= gravity * tick
@@ -486,11 +494,11 @@ export class Simulation {
     const cue = this.balls[0]!
 
     if (this.moving || cue.pocket !== null) throw new Error('Cue ball is not ready')
-    if ((shot.jump && this.table.snooker) || shot.top < minimumTop(cue, shot.angle, shot.side, this.table) - 1e-8) {
+    if (shot.top < minimumTop(cue, shot.angle, shot.side, this.table) - 1e-8) {
       throw new RangeError('Invalid shot')
     }
 
-    launch(cue, shot)
+    launch(cue, shot, this.table)
     this.moving = true
     this.cueCrossedHead = false
     this.headCrossings.clear()

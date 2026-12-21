@@ -134,8 +134,6 @@ test('spin gain and physical tip limits are checked independently', () => {
   }
   assert.throws(() => sim.strike({ ...centre, speed: 4, top: 0.6, spinStrength: 0 }), RangeError)
   assert.throws(() => sim.strike({ ...centre, speed: 4, elevation: Math.PI / 2 }), RangeError)
-  const snooker = new Simulation([ball(0, 0, 0)], snookerTable)
-  assert.throws(() => snooker.strike({ ...centre, speed: 6, jump: true }), RangeError)
 })
 
 test('side deflects away from the tip, curves back on the cloth and can reverse with steep draw', () => {
@@ -160,11 +158,26 @@ test('side deflects away from the tip, curves back on the cloth and can reverse 
   }
 })
 
+test('one stroke model distinguishes a jump from a shallow, soft or off-centre stroke', () => {
+  const firm = { ...centre, elevation: Math.PI / 4, speed: 7 }
+  const takeoff = (shot: typeof firm, snooker = false) => {
+    const sim = new Simulation([ball(0, 0, 0)], snooker ? snookerTable : undefined)
+    sim.strike(shot)
+    return sim.balls[0]!.vy
+  }
+  assert.equal(takeoff({ ...firm, elevation: Math.PI / 12 }), 0)
+  assert.equal(takeoff({ ...firm, speed: 3 }), 0)
+  assert.equal(takeoff({ ...firm, side: 0.36, top: -0.35 }), 0)
+  assert.ok(takeoff(firm) > takeoff({ ...firm, side: 0.1 }))
+  assert.ok(takeoff({ ...firm, speed: 8 }) > takeoff(firm))
+  assert.equal(takeoff(firm, true), 0)
+})
+
 test('a jump clears the blocker only with enough power, and landing does not count as a rail', () => {
   function jump(speed: number, hz: number) {
     const balls = [ball(0, 0, 0.7), ball(1, 0, 0.2), ball(2, 0, -0.68)]
     const sim = new Simulation(balls)
-    const shot = { ...centre, jump: true, speed }
+    const shot = { ...centre, elevation: Math.PI / 4, speed }
     const line = objectPath(balls, shot, sim.table)!
     assert.equal(line.target.id, 2)
     const hits: Hit[] = []
@@ -189,7 +202,7 @@ test('a jump clears the blocker only with enough power, and landing does not cou
 test('the guide does not extend a steep shot past its stopping point', () => {
   const balls = [ball(0, 0, 0.6), ball(1, 0, -0.6)]
   const sim = new Simulation(balls)
-  const shot = { ...centre, speed: 3.5, elevation: 80 * Math.PI / 180 }
+  const shot = { ...centre, top: -0.4, speed: 3.5, elevation: 80 * Math.PI / 180 }
   assert.equal(objectPath(balls, shot, sim.table), null)
   sim.strike(shot)
   sim.advance(8, () => assert.fail('a short shot should not contact anything'))

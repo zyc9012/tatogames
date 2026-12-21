@@ -118,7 +118,6 @@ export abstract class Game {
 
   protected resetStroke() {
     this.aim.side = this.aim.top = this.aim.elevation = 0
-    this.aim.jump = false
     this.call = { ball: null, pocket: null }
   }
 

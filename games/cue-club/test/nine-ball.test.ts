@@ -182,15 +182,15 @@ test('a lowest-ball combination wins without a call and the next rack alternates
   assert.equal(match.hand, 'head')
 })
 
-test('jumping over the cushion gives ball in hand and clears the jump cue for the next player', () => {
+test('jumping over the cushion gives ball in hand and resets elevation for the next player', () => {
   const match = breakAt(8)
   lineUpNine(match)
-  match.aim.jump = true
+  match.aim.elevation = Math.PI / 4
   match.aim.angle = -Math.PI / 2
   shoot(match, 9)
   assert.equal(match.result, 'cueScratch')
   assert.equal(match.hand, 'any')
-  assert.equal(match.aim.jump, false)
+  assert.equal(match.aim.elevation, 0)
   assert.equal(match.cue.height, 0)
   assert.ok(canPlace(match.balls, 0, match.cue))
 })

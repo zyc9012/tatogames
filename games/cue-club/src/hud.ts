@@ -369,7 +369,7 @@ export function display(session: Session, view: View, language: Language) {
   } else if (gesture === 'stroke') status = session.stroke.pull >= 7 ? t.push : t.pull
   else if (gesture === 'elevate') {
     status = t.elevation
-    feedback = t.raiseHint
+    feedback = snooker ? t.raiseHint : t.raisePoolHint
   } else if (gesture === 'spin') {
     status = t.spin
     if (mask) feedback = t.railLimit
@@ -396,8 +396,8 @@ export function display(session: Session, view: View, language: Language) {
   }
 
   const speed = game.speed ? ` · ${game.speed.toFixed(2)} m/s` : ''
-  if (state === 'playing' && !game.rolling && !session.free && (tip.jump || game.aim.elevation || gesture === 'elevate')) {
-    status += ` · ${tip.jump ? t.jump + ' ' : ''}${Math.round(tip.elevation * 180 / Math.PI)}°`
+  if (state === 'playing' && !game.rolling && !session.free && (game.aim.elevation || gesture === 'elevate')) {
+    status += ` · ${Math.round(tip.elevation * 180 / Math.PI)}°`
   }
   write(element('stats'), `${t.shots} ${game.shots} · ${t.remaining} ${game.balls.length - 1 - count}${speed}`)
   write(element('status'), status)
