@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <meta name="theme-color" content="#16141a">
+    <title>Cue Club</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./src/style.css">
+  </head>
+
+  <body data-state="ready">
+    <canvas tabindex="-1" data-label="table"></canvas>
+
+    <header>
+      <div class="brand">
+        <a href="../../" data-label="lobby" class="tool">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+        </a>
+        <div>
+          <h1>Cue Club</h1>
+          <span data-text="practice"></span>
+        </div>
+      </div>
+
+      <div id="rack" role="group" data-label="objects"></div>
+
+      <div class="tools">
+        <div class="languages" role="group" aria-label="Language / 语言">
+          <button lang="zh-CN" aria-label="简体中文">中文</button>
+          <button lang="en" aria-label="English">EN</button>
+        </div>
+        <button id="sound" class="tool">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-5v16l-5-5H3Z"/>
+            <path class="on" d="M16 9q2 3 0 6m3-9q5 6 0 12"/>
+            <path class="off" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button id="help" class="tool" data-label="help" aria-keyshortcuts="H" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.2.7-1.5 1.2-1.5 2.4m0 3h.01"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <div id="markers" aria-hidden="true">
+        <span id="target" hidden></span>
+        <span id="pocket" hidden></span>
+        <span id="cursor" hidden></span>
+      </div>
+
+      <div id="spin" hidden>
+        <div class="white"><i></i></div>
+        <b data-text="spin"></b>
+        <small data-text="lockSpin"></small>
+      </div>
+
+      <div id="prompt">
+        <button id="enter" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>
+          </svg>
+          <span></span>
+        </button>
+        <p data-text="firstShot"></p>
+      </div>
+
+      <div id="feedback" role="status"></div>
+      <p id="notice" role="alert"></p>
+    </main>
+
+    <footer>
+      <div class="readout">
+        <div class="white" aria-hidden="true"><i></i></div>
+        <div>
+          <strong id="status"></strong>
+          <span id="stats"></span>
+        </div>
+      </div>
+
+      <div class="keys">
+        <span><kbd>S</kbd><span data-text="stroke"></span></span>
+        <span><kbd>E</kbd><span data-text="spin"></span></span>
+        <span><kbd>V</kbd><span data-text="look"></span></span>
+        <span><kbd>M</kbd><span data-text="move"></span></span>
+      </div>
+
+      <div class="actions">
+        <button id="top"><kbd>T</kbd><span data-text="top"></span></button>
+        <button id="edit"><kbd>B</kbd><span data-text="edit"></span></button>
+        <button id="undo" disabled><kbd>Z</kbd><span data-text="undo"></span></button>
+        <button id="reset"><kbd>R</kbd><span data-text="reset"></span></button>
+      </div>
+
+      <div class="editor">
+        <button id="straight" data-text="straight"></button>
+        <button id="empty" data-text="empty"></button>
+        <button id="save" data-text="save"></button>
+        <button id="load" data-text="load"></button>
+        <button id="done"><kbd>B</kbd><span data-text="done"></span></button>
+      </div>
+    </footer>
+
+    <dialog aria-labelledby="title">
+      <form method="dialog">
+        <h2 id="title" data-text="help"></h2>
+        <button class="tool" data-label="close" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </form>
+
+      <p data-text="goal"></p>
+      <dl>
+        <dt data-text="mouse"></dt><dd data-text="aimHelp"></dd>
+        <dt>S</dt><dd data-text="strokeHelp"></dd>
+        <dt>E</dt><dd data-text="spinHelp"></dd>
+        <dt data-text="left"></dt><dd data-text="zoomHelp"></dd>
+        <dt>V</dt><dd data-text="lookHelp"></dd>
+        <dt>M</dt><dd data-text="moveHelp"></dd>
+        <dt data-text="right"></dt><dd data-text="callHelp"></dd>
+        <dt>B</dt><dd data-text="editHelp"></dd>
+        <dt>T / Z / R</dt><dd data-text="shortcuts"></dd>
+        <dt>Esc / H</dt><dd data-text="pauseHelp"></dd>
+      </dl>
+
+      <section>
+        <label><span data-text="sensitivity"></span><input id="sensitivity" type="range" min="0.25" max="2" step="0.05"></label>
+        <label><span data-text="power"></span><input id="power" type="range" min="0.25" max="2" step="0.05"></label>
+        <label><span data-text="invert"></span><input id="invert" type="checkbox"></label>
+        <label><span data-text="follow"></span><input id="follow" type="checkbox"></label>
+      </section>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

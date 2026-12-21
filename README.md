@@ -26,6 +26,10 @@ npm run dev
 
 ## 游戏
 
+- [绅士台球 / Cue Club](http://127.0.0.1:5173/games/cue-club/)：美式 8 球自由练习，需电脑、键鼠和 WebGL 2，不支持手机。可自由选择进球顺序，不执行正式比赛判罚。
+  - 点击进入瞄准，鼠标左右转向、前后调整视角，按住 `Shift` 微调，按住左键前后移动缩放。按住 `S` 后拉再前推击球，触球瞬间的速度决定力度，提前松开取消。
+  - 按住 `E` 移动鼠标设置击球点，`M` 移动母球，`V` 平移自由视角（按 `S` 返回）。按住右键，用左键依次选择目标球和袋口。
+  - `T` 俯视，`B` 摆球（拖动、右键移除、点击球号放回、保存或载入球型），`Z` 重练上一杆，`R` 重新开球，`H` 打开操作与设置，`Esc` 暂停并释放鼠标。
 - [漂移海岸 / Drift Coast](http://127.0.0.1:5173/games/drift-coast/)：在珊瑚湾挑战三圈卡丁车计时赛，需要 WebGL 2。完赛后记录最快单圈和三圈总成绩；再次出发时可与自己的最佳幽灵车比拼走线。
   - `↑` / `W` 加速，`↓` / `S` 刹车，`←` / `→` 或 `A` / `D` 转向。转弯时按住 `Shift` 漂移集气，充满后按 `Space` 使用氮气加速。蓝色箭头可免费加速。
   - 触屏自动加速，使用屏幕按键转向、刹车、漂移和使用氮气。`P` / `Esc` 暂停或继续，`R` 重新开始。
@@ -44,6 +48,7 @@ npm run dev
 ```text
 index.html                  大厅入口
 portal/                     大厅界面、双语文字和像素背景
+games/cue-club/             桌面端 Three.js 台球练习、物理模拟和测试
 games/drift-coast/          独立的 Three.js 卡丁车计时赛、图标、配置和测试
 games/submarine-hunter/     独立的 Phaser 4 游戏、图标、配置和测试
 games/twisty-cube/          独立的 Three.js 魔方游戏、图标、配置和测试
@@ -78,5 +83,5 @@ test/                       平台测试
 
 ## 存档
 
-- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。各游戏独立保存进度：`drift-coast.v1`（含最佳幽灵车轨迹）、`submarine-hunter.v2` 和 `twisty-cube.v1`。
+- 平台只使用 `tatogames.language` 和 `tatogames.recent`，后者最多保留 12 个游戏 ID。各游戏独立保存进度：`cue-club.v1`（设置和一组练习球型）、`drift-coast.v1`（含最佳幽灵车轨迹）、`submarine-hunter.v2` 和 `twisty-cube.v1`。
 - 存档位于浏览器的 `localStorage`。协议、域名、端口相同即可沿用原有进度；切换端口或从 `127.0.0.1` 换成 `localhost` 会使用不同的存储。

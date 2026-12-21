@@ -1,0 +1,18 @@
+{
+  "id": "cue-club",
+  "title": {
+    "zh": "绅士台球",
+    "en": "Cue Club"
+  },
+  "description": {
+    "zh": "美式 8 球自由练习。用鼠标运杆，练习准度和走位。需电脑键鼠。",
+    "en": "Practice 8-ball in 3D. Aim, apply spin and stroke with a desktop mouse."
+  },
+  "category": "casual",
+  "controls": [
+    "keyboard",
+    "mouse"
+  ],
+  "icon": "icon.svg",
+  "published": true
+}

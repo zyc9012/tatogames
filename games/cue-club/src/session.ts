@@ -1,0 +1,202 @@
+import { ball, canPlace } from './physics.ts'
+import { Practice } from './practice.ts'
+import { profile } from './profile.ts'
+import { sound } from './sound.ts'
+import { adjustSpin, Stroke, type Aim } from './stroke.ts'
+import { clamp, halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
+import type { View } from './view.ts'
+
+export type State = 'ready' | 'playing' | 'paused' | 'edit'
+export type Gesture = 'aim' | 'spin' | 'stroke' | 'pan' | 'zoom' | 'move' | 'call'
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+
+export class Session {
+  game = new Practice()
+  state: State = 'ready'
+  gesture: Gesture = 'aim'
+  top = false
+  fine = false
+  free: { point: Point; camera: Aim } | null = null
+  stroke = new Stroke()
+
+  cursor = { x: 0, y: 0 }
+  selected: number | null = null
+  candidate: Point | null = null
+  blocked = false
+  note: 'saved' | 'loaded' | null = null
+
+  private age = 0
+  private rise = 0
+
+  get overhead() {
+    return this.top || this.state === 'edit' || this.gesture === 'call' || this.gesture === 'move'
+  }
+
+  get animating() {
+    return this.state === 'playing' && (this.game.rolling || this.rise > 0)
+  }
+
+  cancel() {
+    this.gesture = 'aim'
+    this.selected = this.candidate = null
+    this.blocked = this.fine = false
+    this.stroke = new Stroke()
+  }
+
+  reset(undo = false) {
+    if (undo && !this.game.previous) return
+    if (undo) this.game.undo()
+    else this.game = new Practice()
+
+    this.cancel()
+    this.note = this.free = null
+    this.age = this.rise = 0
+    if (!undo) this.top = false
+  }
+
+  begin(action: Gesture) {
+    if (action === 'stroke' && this.free) {
+      this.free = null
+      this.cancel()
+      return
+    }
+
+    if (this.gesture !== 'aim' || this.game.rolling) return
+    if (this.free && action !== 'pan' && action !== 'zoom') return
+
+    this.gesture = action
+    this.rise = 0
+    this.game.result = null
+
+    if (action === 'stroke') this.stroke = new Stroke()
+    if (action === 'move') this.selected = 0
+    if (action === 'pan') {
+      this.top = false
+      const { x, z } = this.game.cue
+      this.free ??= { point: { x, z }, camera: { ...this.game.aim } }
+    }
+  }
+
+  finish(action: Gesture) {
+    if (this.gesture !== action) return
+
+    if (action === 'move') this.drop()
+    this.gesture = 'aim'
+  }
+
+  move(dx: number, dy: number, now: number) {
+    if (this.game.rolling) return
+    const camera = this.free?.camera ?? this.game.aim
+    const scale = profile.sensitivity * (this.fine ? 0.12 : 1)
+
+    switch (this.gesture) {
+      case 'stroke': {
+        const speed = this.stroke.move(dy, now, profile.power)
+        if (!speed) return
+
+        this.age = 0
+        this.game.strike(speed)
+        this.gesture = 'aim'
+        sound('cue', speed, 0)
+        break
+      }
+
+      case 'spin':
+        adjustSpin(camera, dx * scale, dy * scale)
+        break
+
+      case 'pan': {
+        const { point } = this.free!
+        const sin = Math.sin(camera.angle)
+        const cos = Math.cos(camera.angle)
+        const ratio = camera.distance * scale * 0.0015
+
+        point.x = clamp(point.x + (dx * cos - dy * sin) * ratio, halfWidth)
+        point.z = clamp(point.z + (dy * cos + dx * sin) * ratio, halfLength)
+        break
+      }
+
+      case 'zoom':
+        camera.distance = Math.max(0.46, Math.min(2.1, camera.distance * Math.exp(dy * 0.004)))
+        break
+
+      case 'aim':
+        camera.angle += dx * 0.00225 * scale
+        if (!this.overhead) {
+          const change = dy * 0.0026 * scale * (profile.invert ? -1 : 1)
+          camera.tilt = Math.max(0.098, Math.min(1.45, camera.tilt - change))
+        }
+        break
+    }
+  }
+
+  pointAt(view: View, x: number, y: number) {
+    this.cursor.x = Math.max(0, Math.min(innerWidth, x))
+    this.cursor.y = Math.max(0, Math.min(innerHeight, y))
+    const point = view.unproject(this.cursor.x, this.cursor.y)
+
+    if (this.selected !== null) {
+      this.candidate = point
+      this.blocked = !canPlace(this.game.balls, this.selected, point)
+    }
+
+    return point
+  }
+
+  drop() {
+    if (this.selected !== null && this.candidate) this.game.place(this.selected, this.candidate)
+    this.selected = this.candidate = null
+    this.blocked = false
+    this.note = null
+  }
+
+  pick(point: Point) {
+    const distance = (b: Point) => Math.hypot(b.x - point.x, b.z - point.z)
+    const nearest = this.game.balls.filter(b => b.pocket === null).sort((a, b) => distance(a) - distance(b))[0]
+    return nearest && distance(nearest) < radius * 1.28 ? nearest.id : null
+  }
+
+  nominate(point: Point) {
+    const id = this.pick(point)
+    const pocket = pockets.findIndex(p => Math.hypot(point.x - p.x, point.z - p.z) < p.lip * 1.27)
+
+    if (id) this.game.call.ball = id
+    else if (pocket !== -1) this.game.call.pocket = pocket
+    else this.game.call = { ball: null, pocket: null }
+  }
+
+  draw(view: View, seconds: number) {
+    const { game } = this
+
+    if (this.state === 'playing' && game.rolling) {
+      this.age += seconds
+      game.advance(seconds, hit => sound(hit.type, hit.speed, game.balls[hit.ball]!.x))
+
+      if (profile.follow && !reduced.matches && this.age > 0.36) {
+        this.rise = Math.min(1, this.rise + seconds / 1.14)
+      }
+    } else if (this.state === 'playing') {
+      this.rise = Math.max(0, this.rise - seconds / 0.55)
+    }
+
+    const aim = this.free?.camera ?? game.aim
+    let focus = this.free?.point ?? game.cue
+    let pull: number | null = null
+
+    if (game.rolling) {
+      // The eye and follow-through stay at the stroke origin, not on the moving ball.
+      focus = game.previous!.balls[0]!
+      if (this.age < 0.18) pull = -0.008 - Math.min(0.13, game.speed * this.age * 0.33)
+    } else if (!this.free && this.state !== 'edit' && this.gesture !== 'call' && this.gesture !== 'move' && !this.rise) {
+      pull = this.gesture === 'stroke' ? this.stroke.pull * 0.0011 : 0
+    }
+
+    let balls = game.balls
+    if (this.selected !== null && this.candidate && !this.blocked) {
+      balls = balls.slice()
+      balls[this.selected] = ball(this.selected, this.candidate.x, this.candidate.z)
+    }
+
+    view.draw(balls, focus, aim, this.overhead, pull, this.rise ** 2 * (3 - 2 * this.rise))
+  }
+}
