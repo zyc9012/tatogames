@@ -116,7 +116,6 @@ h1:lang(zh) { font-size: 1.3rem; letter-spacing: .13em; }
   border-radius: 50%;
   width: var(--diameter);
   height: var(--diameter);
-  background: radial-gradient(circle at 43% 23%, white, #fff6df 46%, #d9cbaa 80%, #8f795e);
   box-shadow: inset 0 -.12rem .25rem #0003, 0 .13rem .3rem #0008;
 }
 
@@ -236,27 +235,25 @@ h1:lang(zh) { font-size: 1.3rem; letter-spacing: .13em; }
 #spin .white { --diameter: min(11rem, 25dvh); margin: 0 auto .74rem; }
 #spin small { color: var(--muted); margin-top: .22rem; display: block; }
 
-.white::before {
+.white {
+  background: linear-gradient(#452b2054, #452b2054) center / 1px 84% no-repeat,
+    linear-gradient(#452b2054, #452b2054) center / 84% 1px no-repeat,
+    radial-gradient(circle at 43% 23%, white, #fff6df 46%, #d9cbaa 80%, #8f795e);
+}
+
+.white::before, .white::after {
   content: "";
   position: absolute;
   inset: 23%;
-  border: 1px solid #452b2063;
   border-radius: 50%;
-  background: linear-gradient(#674531 1px, transparent 1px),
-    repeating-linear-gradient(135deg, #492f2366 0 2px, #492f232b 2px 5px);
-  background-size: 100% var(--spin-blocked, 0%);
-  background-position: bottom;
-  background-origin: border-box;
-  background-repeat: no-repeat;
 }
 
-.white::after {
-  content: "";
-  position: absolute;
-  inset: 8%;
-  background: linear-gradient(#452b2054, #452b2054) center / 1px 100% no-repeat,
-    linear-gradient(#452b2054, #452b2054) center / 100% 1px no-repeat;
+.white::before {
+  background: repeating-linear-gradient(135deg, #492f2366 0 2px, #492f232b 2px 5px);
+  clip-path: var(--spin-mask, inset(100%));
 }
+
+.white::after { border: 1px solid #452b2063; }
 
 .white i {
   position: absolute;

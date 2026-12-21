@@ -1,4 +1,4 @@
-import { ball, canPlace, defaultSpinStrength, minimumTop, respot, Simulation, type Ball, type Hit } from './physics.ts'
+import { ball, canPlace, defaultSpinStrength, respot, Simulation, type Ball, type Hit } from './physics.ts'
 import { aim, limitSpin, type Aim } from './stroke.ts'
 import type { Point } from './table.ts'
 
@@ -39,11 +39,10 @@ export class Practice {
     return this.rolling ? this.previous!.balls[0]! : this.cue
   }
 
-  // Keep the selected tip intact if the player moves the ball away from the rail.
+  // Turning or moving the ball can free the selected tip without another adjustment.
   shotAim(cue: Point = this.shotOrigin) {
     const { aim } = this
-    const minTop = minimumTop(cue)
-    return { ...aim, ...limitSpin(aim.side, aim.top, minTop), minTop }
+    return { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top) }
   }
 
   strike(speed: number, spinStrength = defaultSpinStrength) {

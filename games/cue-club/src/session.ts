@@ -1,4 +1,4 @@
-import { ball, canPlace, minimumTop } from './physics.ts'
+import { ball, canPlace } from './physics.ts'
 import { Practice } from './practice.ts'
 import { profile } from './profile.ts'
 import { sound } from './sound.ts'
@@ -102,7 +102,7 @@ export class Session {
       }
 
       case 'spin':
-        adjustSpin(camera, dx * scale, dy * scale, minimumTop(this.game.cue))
+        adjustSpin(camera, dx * scale, dy * scale, this.game.cue)
         break
 
       case 'pan': {

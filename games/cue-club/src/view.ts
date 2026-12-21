@@ -9,7 +9,7 @@ import { ballPaint, softShadow } from './materials.ts'
 import type { Ball } from './physics.ts'
 import { room } from './room.ts'
 import type { Aim } from './stroke.ts'
-import { cueClearance, halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
+import { cueClearance, cueLine, halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
 
 const up = new Vector3(0, 1, 0)
 const ballGeometry = new SphereGeometry(radius, 64, 48)
@@ -147,16 +147,9 @@ export class View {
   }
 
   private positionCue(balls: Ball[], ball: Point, aim: Aim, pull: number) {
-    const sin = Math.sin(aim.angle)
-    const cos = Math.cos(aim.angle)
-    const x = ball.x + radius * aim.side * cos
-    const z = ball.z + radius * aim.side * sin
-
-    // Lift the butt enough to clear the rail and balls behind the tip.
-    const toX = (halfWidth + Math.sign(sin) * x) / Math.abs(sin)
-    const toZ = (halfLength - Math.sign(cos) * z) / Math.abs(cos)
+    const { x, z, sin, cos, distance } = cueLine(ball, aim.angle, aim.side)
     const tipHeight = radius * (1 + aim.top)
-    let lift = Math.max(0.047, Math.atan2(cueClearance - tipHeight, Math.max(radius, Math.min(toX, toZ))))
+    let lift = Math.max(0.047, Math.atan2(cueClearance - tipHeight, distance))
 
     for (const other of balls) {
       if (!other.id || other.pocket !== null) continue

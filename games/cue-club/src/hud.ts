@@ -3,10 +3,11 @@ import type { Language } from '@tatogames/platform'
 import { title } from '../game.json'
 import { words } from './locale.ts'
 import { paints } from './materials.ts'
-import { maxSpin } from './physics.ts'
+import { maxSpin, minimumTop } from './physics.ts'
 import { profile } from './profile.ts'
 import type { Session } from './session.ts'
-import { pockets, radius } from './table.ts'
+import { circleTop } from './stroke.ts'
+import { pockets, radius, type Point } from './table.ts'
 import type { View } from './view.ts'
 
 export const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!
@@ -56,6 +57,24 @@ function mark(id: string, point: { x: number; y: number } | null) {
   item.style.top = `${point.y}px`
 }
 
+// At an angle, opposite sides of the tip circle have different clearance.
+// Sample only for the overlay; the shot uses the exact intersection.
+function spinMask(cue: Point, angle: number) {
+  const steps = 64
+  const heights: number[] = []
+  let blocked = false
+  for (let i = 0; i <= steps; i++) {
+    const side = maxSpin * (2 * i / steps - 1)
+    const top = minimumTop(cue, angle, side)
+    if (top > -circleTop(side)) blocked = true
+    heights.push(top)
+  }
+
+  if (!blocked) return ''
+  const edge = heights.map((top, i) => `${100 * i / steps}% ${(50 - 50 * top / maxSpin).toFixed(2)}%`)
+  return `polygon(0% 100%, ${edge.join(',')}, 100% 100%)`
+}
+
 export function display(session: Session, view: View, language: Language) {
   const { game, gesture, state, selected } = session
   const t = words[language]
@@ -82,12 +101,13 @@ export function display(session: Session, view: View, language: Language) {
     node.classList.toggle('selected', (editing ? selected : ball) === i + 1)
   })
 
-  const preview = selected === 0 && session.candidate && !session.blocked ? session.candidate : undefined
-  const tip = game.shotAim(preview)
+  const origin = selected === 0 && session.candidate && !session.blocked ? session.candidate : game.shotOrigin
+  const tip = game.shotAim(origin)
+  const mask = spinMask(origin, tip.angle)
   element('spin').hidden = gesture !== 'spin'
   document.body.style.setProperty('--tip-x', `${50 + tip.side * 50}%`)
   document.body.style.setProperty('--tip-y', `${50 - tip.top * 50}%`)
-  document.body.style.setProperty('--spin-blocked', `${(tip.minTop + maxSpin) * 50 / maxSpin}%`)
+  document.body.style.setProperty('--spin-mask', mask)
 
   let status = session.fine ? t.fine : t.aim
   let feedback = ''
@@ -106,7 +126,7 @@ export function display(session: Session, view: View, language: Language) {
   } else if (gesture === 'stroke') status = session.stroke.pull >= 7 ? t.push : t.pull
   else if (gesture === 'spin') {
     status = t.spin
-    if (tip.minTop > -maxSpin) feedback = t.railLimit
+    if (mask) feedback = t.railLimit
   } else if (gesture === 'zoom') status = t.zoom
   else if (session.free) {
     status = t.look

@@ -4,6 +4,7 @@ export const halfLength = 1.27
 export const radius = 0.05715 / 2
 export const headSpot = halfLength / 2
 export const railHeight = 0.05
+export const railBack = 0.052
 export const cueClearance = railHeight + 0.01
 
 export interface Point {
@@ -63,7 +64,7 @@ export function closestPoint(point: Point, rail: typeof rails[number]): Point {
   return { x: a.x + tx * along, z: a.z + tz * along }
 }
 
-export function railDistance(point: Point) {
+function railDistance(point: Point) {
   let distance = Infinity
   for (const rail of rails) {
     const { x, z } = closestPoint(point, rail)
@@ -71,6 +72,49 @@ export function railDistance(point: Point) {
   }
 
   return distance
+}
+
+// A shaft passing through a pocket mouth clears the far lip, not an
+// imaginary continuation of the cushion across the opening.
+function pocketBack(x: number, z: number, sin: number, cos: number) {
+  const toX = (halfWidth + railBack + Math.sign(sin) * x) / Math.abs(sin)
+  const toZ = (halfLength + railBack - Math.sign(cos) * z) / Math.abs(cos)
+  const distance = Math.min(toX, toZ)
+
+  for (const p of pockets) {
+    const behind = (p.z - z) * cos - (p.x - x) * sin
+    const lateral = (p.x - x) * cos + (p.z - z) * sin
+    const span = p.lip ** 2 - lateral ** 2
+    if ((distance - behind) ** 2 < span) return behind + Math.sqrt(span)
+  }
+
+  return distance
+}
+
+export function cueLine(ball: Point, angle: number, side: number) {
+  const sin = Math.sin(angle)
+  const cos = Math.cos(angle)
+  const x = ball.x + radius * side * cos
+  const z = ball.z + radius * side * sin
+  let distance = Infinity
+
+  // The shaft runs backwards along (-sin, cos). Intersect its offset
+  // centreline with each finite cushion face, including the pocket jaws.
+  for (const { a, tx, tz, length } of rails) {
+    const across = tx * cos + tz * sin
+    if (Math.abs(across) < 1e-10) continue
+
+    const dx = a.x - x
+    const dz = a.z - z
+    const along = -(dx * cos + dz * sin) / across
+    if (along < -1e-9 || along > length + 1e-9) continue
+
+    const behind = (dz + along * tz) * cos - (dx + along * tx) * sin
+    if (behind > 0) distance = Math.min(distance, behind)
+  }
+
+  if (distance === Infinity) distance = pocketBack(x, z, sin, cos)
+  return { x, z, sin, cos, distance: Math.max(radius, distance) }
 }
 
 export function onCloth(point: Point) {

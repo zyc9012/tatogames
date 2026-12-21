@@ -1,5 +1,5 @@
-import { maxSpeed, maxSpin } from './physics.ts'
-import { clamp } from './table.ts'
+import { maxSpeed, maxSpin, minimumTop } from './physics.ts'
+import { clamp, type Point } from './table.ts'
 
 export function aim() {
   return { angle: 0, tilt: 0.258, distance: 1.15, side: 0, top: 0 }
@@ -7,23 +7,38 @@ export function aim() {
 
 export type Aim = ReturnType<typeof aim>
 
-export function limitSpin(side: number, top: number, minTop: number) {
-  const scale = Math.max(1, Math.hypot(side, top) / maxSpin)
-
-  // Below the cushion cutoff, slide along the chord without losing side spin.
-  if (top / scale < minTop) {
-    const width = Math.sqrt(maxSpin ** 2 - minTop ** 2)
-    return { side: clamp(side, width), top: minTop }
-  }
-
-  return { side: side / scale, top: top / scale }
+export function circleTop(side: number) {
+  return Math.sqrt(maxSpin ** 2 - side ** 2)
 }
 
-export function adjustSpin(cue: Aim, dx: number, dy: number, minTop = -maxSpin) {
-  const start = limitSpin(cue.side, cue.top, minTop)
-  const tip = limitSpin(start.side + dx * 0.005, start.top - dy * 0.005, minTop)
-  cue.side = tip.side
-  cue.top = tip.top
+export function limitSpin(cue: Point, angle: number, side: number, top: number) {
+  const scale = Math.max(1, Math.hypot(side, top) / maxSpin)
+  const floor = minimumTop(cue, angle, side / scale)
+  if (top / scale >= floor) return { side: side / scale, top: top / scale, minTop: floor }
+
+  // Keep the requested side when lifting the tip. If the whole column is
+  // blocked, find where the sloping rail limit meets the upper tip circle.
+  let x = clamp(side, maxSpin)
+  if (minimumTop(cue, angle, x) > circleTop(x)) {
+    let inside = 0
+    let outside = x
+    while (Math.abs(outside - inside) > 1e-10) {
+      const mid = (inside + outside) / 2
+      if (minimumTop(cue, angle, mid) > circleTop(mid)) outside = mid
+      else inside = mid
+    }
+    x = inside
+  }
+
+  const minTop = minimumTop(cue, angle, x)
+  return { side: x, top: Math.max(minTop, clamp(top, circleTop(x))), minTop }
+}
+
+export function adjustSpin(aim: Aim, dx: number, dy: number, cue: Point) {
+  const start = limitSpin(cue, aim.angle, aim.side, aim.top)
+  const tip = limitSpin(cue, aim.angle, start.side + dx * 0.005, start.top - dy * 0.005)
+  aim.side = tip.side
+  aim.top = tip.top
 }
 
 export class Stroke {

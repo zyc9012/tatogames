@@ -5,7 +5,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 import { grain, texture, timber } from './materials.ts'
-import { cushions, halfLength, halfWidth, headSpot, pockets, radius, railHeight } from './table.ts'
+import { cushions, halfLength, halfWidth, headSpot, pockets, radius, railBack, railHeight } from './table.ts'
 
 function cloth() {
   const weave = texture(256, 256, ctx => {
@@ -96,7 +96,7 @@ function surround() {
   for (const i of [4, 5, 2, 1, 0, 3]) {
     const p = pockets[i]!
     const arc = Math.atan2(Math.sign(p.z), Math.sign(p.x))
-    const extra = Math.acos((halfWidth + 0.052 - Math.abs(p.x)) / p.lip)
+    const extra = Math.acos((halfWidth + railBack - Math.abs(p.x)) / p.lip)
     const span = p.z ? Math.PI / 4 + extra : extra
     cut.absarc(p.x, p.z, p.lip, arc - span, arc + span, false)
   }

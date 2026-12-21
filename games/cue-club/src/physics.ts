@@ -1,6 +1,6 @@
 import {
-  clamp, closestPoint, cueClearance, halfLength, halfWidth, headSpot, onCloth,
-  pockets, radius, railDistance, rails, type Point,
+  clamp, closestPoint, cueClearance, cueLine, halfLength, halfWidth, headSpot,
+  onCloth, pockets, radius, rails, type Point,
 } from './table.ts'
 
 const tick = 1 / 240
@@ -18,10 +18,10 @@ export function validSpinStrength(value: number) {
   return Number.isFinite(value) && value >= 0 && value <= 2
 }
 
-// Allow up to 35 degrees of cue elevation over the nearest cushion. Convert
-// the lowest reachable height above the cloth to radii above the ball centre.
-export function minimumTop(cue: Point) {
-  const height = cueClearance - railDistance(cue) * maxCueSlope
+// Invert the rendered butt lift at 35 degrees for this particular shaft line.
+export function minimumTop(cue: Point, angle: number, side = 0) {
+  const { distance } = cueLine(cue, angle, side)
+  const height = cueClearance - distance * maxCueSlope
   return clamp(height / radius - 1, maxSpin)
 }
 
@@ -323,8 +323,8 @@ export class Simulation {
 
     if (this.moving || cue.pocket !== null) throw new Error('Cue ball is not ready')
     if (!Number.isFinite(shot.angle) || !(shot.speed > 0 && shot.speed <= maxSpeed) ||
-      !(Math.hypot(shot.side, shot.top) <= maxSpin + 1e-8) || shot.top < minimumTop(cue) - 1e-8 ||
-      !validSpinStrength(spinStrength)) {
+      !(Math.hypot(shot.side, shot.top) <= maxSpin + 1e-8) || !validSpinStrength(spinStrength) ||
+      shot.top < minimumTop(cue, shot.angle, shot.side) - 1e-8) {
       throw new RangeError('Invalid shot')
     }
 

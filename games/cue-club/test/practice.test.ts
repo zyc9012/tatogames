@@ -69,8 +69,9 @@ test('draw and follow change cue ball travel, and side spin reverses rail deflec
   for (const side of [-1, 1]) {
     const sim = new Simulation([ball(0, 0, 0.18)])
     const cue = aim()
-    adjustSpin(cue, side * 180, 0)
-    sim.strike({ ...cue, angle: Math.PI / 2, speed: 3 })
+    cue.angle = Math.PI / 2
+    adjustSpin(cue, side * 180, 0, sim.balls[0]!)
+    sim.strike({ ...cue, speed: 3 })
     sim.advance(0.28, silent)
 
     assert.ok(sim.balls[0]!.vx < 0)
@@ -81,7 +82,7 @@ test('draw and follow change cue ball travel, and side spin reverses rail deflec
 test('full tip offset supports 0–200% spin without changing launch speed or the retry setup', () => {
   const game = new Practice()
   game.aim.angle = Math.PI / 4
-  adjustSpin(game.aim, 120, 160)
+  adjustSpin(game.aim, 120, 160, game.cue)
   const tip = { ...game.aim }
 
   game.strike(4)
@@ -113,18 +114,62 @@ test('spin gain and physical tip limits are checked independently', () => {
 
 test('cushion clearance opens up centre and then draw, with room at pocket mouths', () => {
   const edge = halfWidth - radius
-  const floor = (gap: number) => minimumTop({ x: edge - gap, z: 0.4 })
+  const floor = (gap: number) => minimumTop({ x: edge - gap, z: 0.4 }, -Math.PI / 2)
   assert.ok(floor(0) > floor(0.01) && floor(0.01) > 0)
   assert.ok(floor(0.02) < 0 && floor(0.02) > floor(0.03))
   assert.ok(floor(0.03) > -maxSpin)
   assert.equal(floor(0.05), -maxSpin)
 
   for (const sign of [-1, 1]) {
-    assert.ok(Math.abs(minimumTop({ x: sign * edge, z: -0.4 }) - floor(0)) < 1e-9)
-    assert.ok(Math.abs(minimumTop({ x: 0.2, z: sign * (halfLength - radius) }) - floor(0)) < 1e-9)
-    assert.equal(minimumTop({ x: sign * 0.61, z: 0 }), -maxSpin)
-    assert.ok(minimumTop({ x: sign * 0.61, z: 0.015 }) > -maxSpin)
+    const across = -sign * Math.PI / 2
+    const end = { x: 0.2, z: sign * (halfLength - radius) }
+    assert.ok(Math.abs(minimumTop({ x: sign * edge, z: -0.4 }, across) - floor(0)) < 1e-9)
+    assert.ok(Math.abs(minimumTop(end, sign > 0 ? 0 : Math.PI) - floor(0)) < 1e-9)
+
+    const mouth = { x: sign * 0.61, z: 0.015 }
+    assert.equal(minimumTop(mouth, across), -maxSpin)
+    assert.ok(minimumTop(mouth, Math.atan2(-sign * 0.035, 0.046)) > -maxSpin)
   }
+})
+
+test('turning along a frozen rail toward the same-side corner restores the selected draw', () => {
+  for (const sign of [-1, 1]) {
+    const game = new Practice()
+    const cue = { x: sign * (halfWidth - radius), z: 0.4 }
+    const pocket = pockets.find(p => Math.sign(p.x) === sign && p.z < 0)!
+    assert.ok(game.place(0, cue))
+    game.aim.top = -0.4
+    game.aim.angle = -sign * Math.PI / 2
+    assert.ok(game.shotAim().top > 0)
+
+    const corner = Math.atan2(pocket.x - cue.x, cue.z - pocket.z)
+    for (const angle of [0, sign * Math.PI / 2, corner]) {
+      game.aim.angle = angle
+      assert.equal(game.shotAim().top, -0.4)
+    }
+
+    game.strike(2)
+    assert.ok(game.cue.rollZ > 0)
+    game.undo()
+    assert.equal(game.shotAim().top, -0.4)
+  }
+})
+
+test('an oblique cue has different clearance on each side of the ball', () => {
+  const game = new Practice()
+  assert.ok(game.place(0, { x: halfWidth - radius, z: 0.4 }))
+  game.aim.angle = -Math.PI / 4
+  const centreHeight = game.shotAim().top
+
+  adjustSpin(game.aim, -60, 200, game.cue)
+  const { angle, top, side } = game.shotAim()
+  assert.ok(top < 0 && centreHeight > 0)
+  assert.throws(() => game.simulation.strike({ angle, top, side: -side, speed: 2 }), RangeError)
+
+  adjustSpin(game.aim, 120, 200, game.cue)
+  assert.ok(game.aim.top > centreHeight)
+  game.strike(2)
+  assert.ok(game.cue.side > 0 && game.cue.rollZ < 0)
 })
 
 test('a frozen cue ball raises the actual shot and retry without losing the open-table selection', () => {
@@ -135,7 +180,7 @@ test('a frozen cue ball raises the actual shot and retry without losing the open
   assert.ok(preview.top > 0)
   assert.ok(game.place(0, point))
   assert.deepEqual(game.shotAim(), preview)
-  assert.throws(() => game.simulation.strike({ ...centre, speed: 2 }), RangeError)
+  assert.throws(() => game.simulation.strike({ ...centre, angle: game.aim.angle, speed: 2 }), RangeError)
 
   game.aim.top = -maxSpin
   const raised = game.shotAim()
@@ -154,11 +199,11 @@ test('spin input slides along the rail limit and stays inside the tip circle', (
   const game = new Practice()
   assert.ok(game.place(0, { x: 0, z: halfLength - radius }))
   const floor = game.shotAim().minTop
-  adjustSpin(game.aim, 0, -1, floor)
+  adjustSpin(game.aim, 0, -1, game.cue)
   assert.ok(game.aim.top > floor)
 
   for (const direction of [-1, 1]) {
-    adjustSpin(game.aim, direction * 500, 500, floor)
+    adjustSpin(game.aim, direction * 500, 500, game.cue)
     const { side, top } = game.aim
     assert.equal(top, floor)
     assert.ok(side * direction > 0)
