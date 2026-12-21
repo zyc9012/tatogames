@@ -35,6 +35,7 @@ test('a hard break spreads the pack without penetration and settles identically 
 
     assert.equal(hits[0]?.type, 'ball')
     assert.equal(hits[0]?.target, 1)
+    assert.equal(hits[0]?.clusterSize, original.length)
     assert.ok(hits.some(hit => hit.type === 'rail'))
     assert.ok(!sim.moving)
 
@@ -52,6 +53,16 @@ test('a hard break spreads the pack without penetration and settles identically 
   }
 
   assert.deepEqual(run(30), run(144))
+})
+
+test('an isolated hard hit reports a single pair, not a rack impact', () => {
+  const sim = new Simulation([ball(0, 0, 0.2), ball(1, 0, -0.04)])
+  const hits: Hit[] = []
+  sim.strike({ ...centre, speed: maxSpeed })
+  sim.advance(0.03, hit => hits.push(hit))
+
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0]!.clusterSize, 2)
 })
 
 test('draw and follow change cue ball travel, and side spin reverses rail deflection', () => {

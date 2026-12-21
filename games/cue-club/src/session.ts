@@ -216,7 +216,7 @@ export class Session {
 
     if (this.state === 'playing' && game.rolling) {
       this.age += seconds
-      game.advance(seconds, hit => sound(hit.type, hit.speed, game.balls[hit.ball]!.x))
+      game.advance(seconds, hit => sound(hit.type, hit.speed, game.balls[hit.ball]!.x, hit.clusterSize))
 
       if (profile.follow && !reduced.matches && this.age > 0.36) {
         this.rise = Math.min(1, this.rise + seconds / 1.14)

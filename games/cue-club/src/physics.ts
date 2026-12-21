@@ -45,7 +45,13 @@ export interface Ball extends Point {
   fall: number
 }
 
-export type Hit = { type: 'ball' | 'rail' | 'pocket'; ball: number; target: number; speed: number }
+export interface Hit {
+  type: 'ball' | 'rail' | 'pocket'
+  ball: number
+  target: number
+  speed: number
+  clusterSize?: number
+}
 
 export function ball(id: number, x: number, z: number): Ball {
   return {
@@ -278,7 +284,7 @@ function scatter(balls: Ball[], first: Ball, second: Ball, speed: number) {
   if (contacts.length === 1) {
     const { a, b, x, z } = contacts[0]!
     push(a, b, x, z, speed * 0.975)
-    return
+    return group.size
   }
 
   // Sample the compression wave in units of 1/16 of a contact period.
@@ -301,6 +307,8 @@ function scatter(balls: Ball[], first: Ball, second: Ball, speed: number) {
       if (impulse) push(a, b, x, z, impulse)
     }
   }
+
+  return group.size
 }
 
 function collide(balls: Ball[], hit: Contact): Hit {
@@ -319,10 +327,13 @@ function collide(balls: Ball[], hit: Contact): Hit {
   const vz = a.vz - (b?.vz ?? 0)
   const speed = vx * nx + vz * nz
 
-  if (b) scatter(balls, a, b, speed)
-  else push(a, undefined, nx, nz, speed * 1.81)
+  if (b) {
+    const clusterSize = scatter(balls, a, b, speed)
+    return { type: 'ball', ball: a.id, target: b.id, speed, clusterSize }
+  }
 
-  return { type: b ? 'ball' : 'rail', ball: a.id, target: b?.id ?? hit.rail!, speed }
+  push(a, undefined, nx, nz, speed * 1.81)
+  return { type: 'rail', ball: a.id, target: hit.rail!, speed }
 }
 
 export class Simulation {
