@@ -83,13 +83,13 @@ test('a ball crossing and dropping counts once; the nine can win on a qualifying
   assert.equal(judgeNine(match, match.balls, log, new Set([9, 3])), 'softBreak')
   assert.equal(judgeNine(match, match.balls, log, new Set([9, 3, 4])), 'goldenBreak')
 
-  const short = breakAt(7.55, -19 * 0.00225)
+  const short = breakAt(7.55, 0.02484)
   assert.equal(short.result, 'softBreak')
   assert.ok(short.spottedNine)
   assert.equal(short.balls[9]!.pocket, null)
   assert.equal(short.winner, null)
 
-  const golden = breakAt(9.5, 0.009)
+  const golden = breakAt(9.5, 0.027)
   assert.equal(golden.result, 'goldenBreak')
   assert.equal(golden.winner, 0)
   assert.deepEqual(golden.score, [1, 0])
@@ -97,7 +97,7 @@ test('a ball crossing and dropping counts once; the nine can win on a qualifying
 })
 
 test('a push-out is optional on the second stroke and gives the opponent a single play-or-pass choice', () => {
-  for (const [speed, player] of [[8, 0], [9.5, 1]] as const) {
+  for (const [speed, player] of [[9.5, 0], [8, 1]] as const) {
     const match = breakAt(speed)
     assert.equal(match.turn, player)
     assert.ok(match.canStrike)
@@ -146,12 +146,12 @@ test('a pushed or illegally potted nine is spotted, but a scratch still fouls on
 })
 
 test('a break scratch returns only the nine and a spot never freezes it to the cue ball', () => {
-  const match = breakAt(9.5, 19 * 0.00225)
+  const match = breakAt(8, 0.03888)
   assert.equal(match.result, 'cueScratch')
   assert.equal(match.hand, 'any')
   assert.equal(match.pushOut, null)
   assert.ok(match.spottedNine)
-  assert.deepEqual(match.balls.filter(b => b.pocket !== null).map(b => b.id), [1])
+  assert.deepEqual(match.balls.filter(b => b.pocket !== null).map(b => b.id), [7])
 
   lineUpNine(match)
   match.balls[9]!.pocket = 4
@@ -163,7 +163,7 @@ test('a break scratch returns only the nine and a spot never freezes it to the c
 })
 
 test('a lowest-ball combination wins without a call and the next rack alternates the break', () => {
-  const match = breakAt(9.5)
+  const match = breakAt(8)
   lineUpNine(match)
   match.balls[1] = ball(1, -0.04, 0)
   match.balls[5] = ball(5, 0.1, 0.5)
@@ -180,6 +180,19 @@ test('a lowest-ball combination wins without a call and the next rack alternates
   assert.ok(match.breaking)
   assert.equal(match.balls.length, 10)
   assert.equal(match.hand, 'head')
+})
+
+test('jumping over the cushion gives ball in hand and clears the jump cue for the next player', () => {
+  const match = breakAt(8)
+  lineUpNine(match)
+  match.aim.jump = true
+  match.aim.angle = -Math.PI / 2
+  shoot(match, 9)
+  assert.equal(match.result, 'cueScratch')
+  assert.equal(match.hand, 'any')
+  assert.equal(match.aim.jump, false)
+  assert.equal(match.cue.height, 0)
+  assert.ok(canPlace(match.balls, 0, match.cue))
 })
 
 test('the three-foul rule is per player and rack, including timeouts but not an intervening legal shot', () => {

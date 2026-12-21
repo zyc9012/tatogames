@@ -69,7 +69,7 @@ test('the last red still earns a colour before the six-ball clearance and a 147 
     assert.equal(frame.on, 'colour')
     assert.equal(frame.remaining(game.balls), (15 - id) * 8 + 34)
     lineUp(game, 21)
-    assert.equal(frame.target(game.balls, game.aim.angle), 21)
+    assert.equal(frame.target(game.balls, game.shotAim()), 21)
     shoot(game, 2.5)
     assert.equal(game.balls[21]!.pocket, null)
     assert.equal(game.balls[21]!.z, spots[21].z)

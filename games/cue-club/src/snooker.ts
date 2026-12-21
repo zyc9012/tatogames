@@ -1,4 +1,4 @@
-import { aimedContact, ball, type Ball } from './physics.ts'
+import { aimedContact, ball, type Ball, type Direction } from './physics.ts'
 import { opponent, type Player, type ShotLog } from './rules.ts'
 import { colours, cueInD, dPositions, isColour, redsLeft, spotColours, spots, valueOf, type Colour } from './snooker-table.ts'
 import { snookerTable, type Point } from './table.ts'
@@ -89,10 +89,10 @@ export class SnookerFrame {
     return this.on === 'colour' || this.freeBall
   }
 
-  target(balls: Ball[], angle: number): Colour | null {
+  target(balls: Ball[], aim: Direction): Colour | null {
     if (this.nomination !== null) return this.nomination
     if (this.on !== 'colour') return this.on === 'red' ? null : this.on
-    const id = aimedContact(balls, angle, snookerTable)?.target.id
+    const id = aimedContact(balls, aim, snookerTable)?.target.id
     return id && isColour(id) ? id : null
   }
 

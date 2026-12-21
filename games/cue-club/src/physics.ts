@@ -2,13 +2,17 @@ import { clamp, closestPoint, cueLine, headSpot, onCloth, poolTable, radius, typ
 
 const tick = 1 / 240
 const diameter = 2 * radius
-const slideDrag = 0.2 * 9.81
-const rollDrag = 0.017 * 9.81
+const gravity = 9.81
+const slideDrag = 0.2 * gravity
+const rollDrag = 0.017 * gravity
 const cueSpinResponse = 1.875
 const maxCueSlope = Math.tan(35 * Math.PI / 180)
 
 export const maxSpin = 0.54
 export const maxSpeed = 9.5
+export const maxElevation = 80 * Math.PI / 180
+export const jumpElevation = Math.PI / 4
+export const offTable = -1
 export const defaultSpinStrength = 1
 
 export function validSpinStrength(value: number) {
@@ -22,18 +26,26 @@ export function minimumTop(cue: Point, angle: number, side = 0, table = poolTabl
   return clamp(height / table.radius - 1, maxSpin)
 }
 
-export interface Shot {
+export interface Direction {
   angle: number
-  speed: number
   side: number
   top: number
+  elevation?: number
+  jump?: boolean
   spinStrength?: number
+}
+
+export interface Shot extends Direction {
+  speed: number
 }
 
 export interface Ball extends Point {
   id: number
   vx: number
   vz: number
+  // Clearance above the cloth, not the height of the centre.
+  height: number
+  vy: number
   rollX: number
   rollZ: number
   side: number
@@ -52,7 +64,7 @@ export interface Hit {
 
 export function ball(id: number, x: number, z: number): Ball {
   return {
-    id, x, z, vx: 0, vz: 0, rollX: 0, rollZ: 0, side: 0,
+    id, x, z, vx: 0, vz: 0, height: 0, vy: 0, rollX: 0, rollZ: 0, side: 0,
     rotation: [0, 0, 0, 1], pocket: null, fall: 0,
   }
 }
@@ -99,7 +111,32 @@ export function respot(balls: Ball[], behindHead = false) {
 
 function moving(b: Ball) {
   if (b.pocket !== null) return b.fall < 1
-  return b.vx !== 0 || b.vz !== 0 || b.rollX !== 0 || b.rollZ !== 0 || b.side !== 0
+  return b.vx !== 0 || b.vz !== 0 || b.height !== 0 || b.vy !== 0 ||
+    b.rollX !== 0 || b.rollZ !== 0 || b.side !== 0
+}
+
+function launch(cue: Ball, shot: Shot) {
+  const { angle, speed, top, side, elevation = 0, spinStrength = defaultSpinStrength } = shot
+  if (!Number.isFinite(angle) || !(speed > 0 && speed <= maxSpeed) ||
+    !(elevation >= 0 && elevation <= maxElevation) || !(Math.hypot(side, top) <= maxSpin + 1e-8) ||
+    !validSpinStrength(spinStrength)) throw new RangeError('Invalid shot')
+
+  const tilt = shot.jump ? Math.max(jumpElevation, elevation) : elevation
+  const horizontal = Math.cos(tilt) * speed
+  // Squirt is opposite the tip offset. It comes from shaft deflection, not
+  // the player's spin multiplier. A jump cue also rebounds off the bed.
+  const heading = angle - 0.05 * side
+  cue.vx = Math.sin(heading) * horizontal
+  cue.vz = -Math.cos(heading) * horizontal
+  cue.vy = shot.jump ? 0.25 * speed * Math.sin(tilt) : 0
+
+  // Tilting the spin axis converts some side into lateral roll. Cloth
+  // friction bends the path towards that roll only while the ball slides.
+  const spin = cueSpinResponse * spinStrength * speed
+  const lateral = side * Math.sin(tilt)
+  cue.rollX = spin * (top * Math.sin(angle) + lateral * Math.cos(angle))
+  cue.rollZ = spin * (-top * Math.cos(angle) + lateral * Math.sin(angle))
+  cue.side = spin * side * Math.cos(tilt)
 }
 
 // Store angular speeds as rim speeds: R * (omega.z * -1, omega.x)
@@ -153,12 +190,12 @@ function cloth(b: Ball) {
 
 // First contact of a moving point with a circle. Use the smaller quadratic
 // root in rational form so a tightly packed rack doesn't lose precision.
-function approach(x: number, z: number, vx: number, vz: number, r: number) {
-  const toward = x * vx + z * vz
+function approach(x: number, z: number, vx: number, vz: number, r: number, y = 0, vy = 0) {
+  const toward = x * vx + z * vz + y * vy
   if (toward <= 1e-10) return Infinity
 
-  const gap = x * x + z * z - r * r
-  const discriminant = toward * toward - gap * (vx * vx + vz * vz)
+  const gap = x * x + z * z + y * y - r * r
+  const discriminant = toward * toward - gap * (vx * vx + vz * vz + vy * vy)
   if (discriminant <= 0) return Infinity
 
   return Math.max(0, gap / (toward + Math.sqrt(discriminant)))
@@ -170,6 +207,7 @@ interface Contact {
   other?: Ball
   rail?: number
   pocket?: number
+  landing?: boolean
 }
 
 function firstContact(balls: Ball[], remaining: number, table: Table) {
@@ -179,12 +217,17 @@ function firstContact(balls: Ball[], remaining: number, table: Table) {
   let time = remaining
 
   for (const a of balls) {
-    if (a.pocket !== null || (!a.vx && !a.vz)) continue
+    if (a.pocket !== null || (!a.vx && !a.vz && !a.vy)) continue
+
+    if (a.vy < 0 && a.height + a.vy * time <= 0) {
+      time = -a.height / a.vy
+      hit = { ball: a, time, landing: true }
+    }
 
     for (const b of balls) {
-      if (b.pocket !== null || b === a || (b.id < a.id && (b.vx || b.vz))) continue
+      if (b.pocket !== null || b === a || (b.id < a.id && (b.vx || b.vz || b.vy))) continue
 
-      const t = approach(b.x - a.x, b.z - a.z, a.vx - b.vx, a.vz - b.vz, diameter)
+      const t = approach(b.x - a.x, b.z - a.z, a.vx - b.vx, a.vz - b.vz, diameter, b.height - a.height, a.vy - b.vy)
       if (t < time) {
         time = t
         hit = { ball: a, other: b, time }
@@ -194,8 +237,10 @@ function firstContact(balls: Ball[], remaining: number, table: Table) {
     if (Math.abs(a.x) + Math.abs(a.vx) * time < halfWidth - radius &&
       Math.abs(a.z) + Math.abs(a.vz) * time < halfLength - radius) continue
 
+    // At low speed the rounded shelf can draw a ball a few mm farther in.
+    const rollIn = 0.13 * radius * Math.max(0, 1 - Math.hypot(a.vx, a.vz) / 0.65)
     for (const [index, p] of pockets.entries()) {
-      const t = approach(p.x - a.x, p.z - a.z, a.vx, a.vz, p.drop)
+      const t = approach(p.x - a.x, p.z - a.z, a.vx, a.vz, p.drop + rollIn)
       if (t < time) {
         time = t
         hit = { ball: a, pocket: index, time }
@@ -231,35 +276,56 @@ function firstContact(balls: Ball[], remaining: number, table: Table) {
   return hit
 }
 
-// Trace the stationary table at unit speed without moving the real cue ball.
-// A cushion or pocket before the first object ball rules out a direct call.
-export function aimedContact(balls: Ball[], angle: number, table = poolTable) {
-  const cue = balls[0]!
-  const probe = { ...cue, vx: Math.sin(angle), vz: -Math.cos(angle) }
-  const targets = balls.slice()
-  targets[0] = probe
-  const hit = firstContact(targets, 2 * Math.hypot(table.halfWidth, table.halfLength), table)
-  if (!hit?.other) return null
+function land(cue: Ball) {
+  cue.height = 0
+  cue.vy = cue.vy < -0.65 ? -0.22 * cue.vy : 0
+}
 
-  return {
-    target: hit.other,
-    x: cue.x + probe.vx * hit.time,
-    z: cue.z + probe.vz * hit.time,
+function travel(b: Ball, seconds: number) {
+  b.x += b.vx * seconds
+  b.z += b.vz * seconds
+  b.height = Math.max(0, b.height + b.vy * seconds)
+}
+
+// Power isn't known until the forward stroke. Trace a reference stroke
+// without rotating or modifying any ball in the actual game.
+export function aimedContact(balls: Ball[], aim: Direction, table = poolTable) {
+  if (balls[0]!.pocket !== null || balls.some(b => b.pocket === null && moving(b))) return null
+  const cue = { ...balls[0]! }
+  launch(cue, { ...aim, speed: aim.jump ? 7 : 3.5 })
+  const targets = balls.slice()
+  targets[0] = cue
+
+  // A centre hit at this pace rolls farther than the diagonal. A steep
+  // or spinning shot can stop short or even reverse before making contact.
+  const straight = !aim.jump && !aim.side && !aim.top && (aim.elevation ?? 0) <= Math.PI / 4
+  const interval = straight ? 2 * Math.hypot(table.halfWidth, table.halfLength) / Math.hypot(cue.vx, cue.vz) : tick
+  while (moving(cue)) {
+    if (cue.vy || cue.height) cue.vy -= gravity * tick
+    let left = interval
+    while (left > 1e-10) {
+      const hit = firstContact(targets, left, table)
+      const dt = hit?.time ?? left
+      travel(cue, dt)
+      left -= dt
+      if (hit?.landing) land(cue)
+      else if (hit?.other) return { target: hit.other, cue }
+      else if (hit || straight) return null
+    }
+    if (!cue.height && !cue.vy) cloth(cue)
   }
+  return null
 }
 
 // The cue is leaving the collision. Trace only the struck ball's first
 // leg, using the same cut-induced throw and pocket jaws as a real shot.
-export function objectPath(balls: Ball[], angle: number, table: Table) {
-  const contact = aimedContact(balls, angle, table)
+export function objectPath(balls: Ball[], aim: Direction, table: Table) {
+  const contact = aimedContact(balls, aim, table)
   if (!contact) return null
 
-  const { target, x, z } = contact
-  const cue = { ...balls[0]!, vx: Math.sin(angle), vz: -Math.cos(angle) }
+  const { target, cue } = contact
   const probe = { ...target }
-  const nx = (target.x - x) / (2 * table.radius)
-  const nz = (target.z - z) / (2 * table.radius)
-  push(cue, probe, nx, nz, (cue.vx * nx + cue.vz * nz) * 0.975)
+  collide([cue, probe], { ball: cue, other: probe, time: 0 }, table)
 
   const speed = Math.hypot(probe.vx, probe.vz)
   if (speed < 1e-8) return null
@@ -304,7 +370,7 @@ function scatter(balls: Ball[], first: Ball, second: Ball, speed: number, diamet
 
   for (const a of group) {
     for (const b of balls) {
-      if (a === b || b.pocket !== null) continue
+      if (a === b || b.pocket !== null || b.height) continue
 
       const length = Math.hypot(b.x - a.x, b.z - a.z)
       if (length > diameter + 1e-7) continue
@@ -348,9 +414,30 @@ function scatter(balls: Ball[], first: Ball, second: Ball, speed: number, diamet
 function collide(balls: Ball[], hit: Contact, table: Table): Hit {
   const { ball: a, other: b } = hit
 
-  if (hit.pocket !== undefined) {
-    a.pocket = hit.pocket
-    return { type: 'pocket', ball: a.id, target: hit.pocket, speed: Math.hypot(a.vx, a.vz) }
+  // Clearing the cushion is a scratch, with no descent into a pocket.
+  const out = !b && a.height > table.railHeight
+  if (hit.pocket !== undefined || out) {
+    a.pocket = out ? offTable : hit.pocket!
+    if (out) a.fall = 1
+    return { type: 'pocket', ball: a.id, target: a.pocket, speed: Math.hypot(a.vx, a.vz) }
+  }
+
+  if (b && (a.height || b.height)) {
+    // Only the cue can jump. The bed absorbs the downward component
+    // of the impulse on the object ball, so its effective inverse mass
+    // along the normal is 1 - ny² rather than 1.
+    const [cue, object] = a.height ? [a, b] : [b, a]
+    const nx = (object.x - cue.x) / (2 * table.radius)
+    const nz = (object.z - cue.z) / (2 * table.radius)
+    const ny = -cue.height / (2 * table.radius)
+    const speed = (cue.vx - object.vx) * nx + (cue.vz - object.vz) * nz + cue.vy * ny
+    const impulse = 1.95 * speed / (2 - ny * ny)
+    cue.vx -= impulse * nx
+    cue.vz -= impulse * nz
+    cue.vy -= impulse * ny
+    object.vx += impulse * nx
+    object.vz += impulse * nz
+    return { type: 'ball', ball: cue.id, target: object.id, speed, clusterSize: 2 }
   }
 
   const contact = b ?? closestPoint(a, table.rails[hit.rail!]!)
@@ -366,7 +453,11 @@ function collide(balls: Ball[], hit: Contact, table: Table): Hit {
     return { type: 'ball', ball: a.id, target: b.id, speed, clusterSize }
   }
 
-  push(a, undefined, nx, nz, speed * 1.81)
+  // Rubber loses more energy on a hard bank. The shorter jaw facings
+  // absorb soft grazes but can still rattle a firm shot out of the throat.
+  const jaw = table.rails[hit.rail!]!.jaw
+  const restitution = jaw ? 0.55 + 0.25 * speed / (speed + 1) : 0.84 - 0.14 * speed / (speed + 3)
+  push(a, undefined, nx, nz, speed * (1 + restitution))
   return { type: 'rail', ball: a.id, target: hit.rail!, speed }
 }
 
@@ -375,6 +466,7 @@ export class Simulation {
   balls: Ball[]
   moving = false
   readonly headCrossings = new Set<number>()
+  cueCrossedHead = false
   private pending = 0
 
   constructor(balls = rack(), table = poolTable) {
@@ -384,25 +476,15 @@ export class Simulation {
 
   strike(shot: Shot) {
     const cue = this.balls[0]!
-    const { spinStrength = defaultSpinStrength } = shot
 
     if (this.moving || cue.pocket !== null) throw new Error('Cue ball is not ready')
-    if (!Number.isFinite(shot.angle) || !(shot.speed > 0 && shot.speed <= maxSpeed) ||
-      !(Math.hypot(shot.side, shot.top) <= maxSpin + 1e-8) || !validSpinStrength(spinStrength) ||
-      shot.top < minimumTop(cue, shot.angle, shot.side, this.table) - 1e-8) {
+    if ((shot.jump && this.table.snooker) || shot.top < minimumTop(cue, shot.angle, shot.side, this.table) - 1e-8) {
       throw new RangeError('Invalid shot')
     }
 
-    // The cue sets initial rim speed per unit of tip offset, not the ball's rotational inertia.
-    const spin = cueSpinResponse * spinStrength
-
-    cue.vx = Math.sin(shot.angle) * shot.speed
-    cue.vz = -Math.cos(shot.angle) * shot.speed
-    cue.rollX = spin * shot.top * cue.vx
-    cue.rollZ = spin * shot.top * cue.vz
-    cue.side = spin * shot.side * shot.speed
-
+    launch(cue, shot)
     this.moving = true
+    this.cueCrossedHead = false
     this.headCrossings.clear()
     this.pending = 0
   }
@@ -413,6 +495,8 @@ export class Simulation {
     while (this.moving && this.pending + 1e-10 >= tick) {
       this.pending -= tick
       let remaining = tick
+      const cue = this.balls[0]!
+      if (cue.pocket === null && (cue.vy || cue.height)) cue.vy -= gravity * tick
 
       // A break can transfer momentum through several rows in a single tick.
       while (remaining > 1e-10) {
@@ -420,16 +504,17 @@ export class Simulation {
         const dt = contact?.time ?? remaining
 
         for (const b of this.balls) {
-          if (b.pocket !== null || (!b.vx && !b.vz)) continue
-          b.x += b.vx * dt
-          const z = b.z + b.vz * dt
-          // A ball may cross the head string and rebound before the next frame.
-          if (!this.table.snooker && b.id && b.z <= headSpot && z > headSpot) this.headCrossings.add(b.id)
-          b.z = z
+          if (b.pocket !== null || (!b.vx && !b.vz && !b.vy)) continue
+          const z = b.z
+          travel(b, dt)
+          // A massé can cross the head string and return without hitting a rail.
+          if (!this.table.snooker && b.id && z <= headSpot && b.z > headSpot) this.headCrossings.add(b.id)
+          if (!b.id && b.z <= headSpot) this.cueCrossedHead = true
         }
 
         remaining -= dt
-        if (contact) onHit(collide(this.balls, contact, this.table))
+        if (contact?.landing) land(cue)
+        else if (contact) onHit(collide(this.balls, contact, this.table))
       }
 
       for (const b of this.balls) {
@@ -439,7 +524,7 @@ export class Simulation {
           b.fall = Math.min(1, b.fall + tick / 0.23)
         } else {
           turn(b, tick, this.table.radius)
-          cloth(b)
+          if (!b.height && !b.vy) cloth(b)
         }
       }
 

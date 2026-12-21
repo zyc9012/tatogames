@@ -1,6 +1,6 @@
 import type { Call } from './game.ts'
 import { Match } from './match.ts'
-import { ball } from './physics.ts'
+import { ball, maxElevation, offTable } from './physics.ts'
 import { Practice } from './practice.ts'
 import { profile } from './profile.ts'
 import { sound } from './sound.ts'
@@ -9,7 +9,7 @@ import { clamp, type Point } from './table.ts'
 import type { View } from './view.ts'
 
 export type State = 'ready' | 'playing' | 'paused' | 'edit' | 'handoff'
-export type Gesture = 'aim' | 'spin' | 'stroke' | 'pan' | 'zoom' | 'move' | 'call'
+export type Gesture = 'aim' | 'spin' | 'elevate' | 'stroke' | 'pan' | 'zoom' | 'move' | 'call'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Session {
@@ -28,7 +28,7 @@ export class Session {
   candidate: Point | null = null
   blocked = false
   note: 'saved' | 'loaded' | 'needCall' | 'wrongCall' | 'noHand' | 'noBreakCall' | 'blocked' | 'behindOnly' |
-    'noNineCall' | 'noPush' | 'needColour' | 'noColour' | 'insideD' | 'noDHand' | null = null
+    'noNineCall' | 'noPush' | 'needColour' | 'noColour' | 'insideD' | 'noDHand' | 'noJump' | null = null
 
   private age = 0
   private rise = 0
@@ -120,6 +120,18 @@ export class Session {
     this.gesture = 'aim'
   }
 
+  toggleJump() {
+    if (this.gesture !== 'aim' || this.free || this.game.rolling) return
+    if (this.game.table.snooker) {
+      this.note = 'noJump'
+      return
+    }
+
+    this.note = null
+    if (!this.match) this.practice.result = null
+    this.game.aim.jump = !this.game.aim.jump
+  }
+
   move(dx: number, dy: number, now: number) {
     if (this.game.rolling) return
     const camera = this.free?.camera ?? this.game.aim
@@ -140,6 +152,12 @@ export class Session {
       case 'spin':
         adjustSpin(camera, dx * scale, dy * scale, this.game.cue, this.game.table)
         break
+
+      case 'elevate': {
+        const from = dy < 0 ? this.game.shotAim().elevation : camera.elevation
+        camera.elevation = Math.min(maxElevation, Math.max(0, from - dy * scale * Math.PI / 360))
+        break
+      }
 
       case 'pan': {
         const { halfWidth, halfLength } = this.game.table
@@ -245,10 +263,12 @@ export class Session {
 
   draw(view: View, seconds: number) {
     const { game } = this
+    game.spinStrength = profile.spinStrength
 
     if (this.state === 'playing' && game.rolling) {
       this.age += seconds
-      game.advance(seconds, hit => sound(hit.type, hit.speed, game.balls[hit.ball]!.x / game.table.halfWidth, hit.clusterSize))
+      game.advance(seconds, hit => sound(hit.target === offTable ? 'rail' : hit.type, hit.speed,
+        game.balls[hit.ball]!.x / game.table.halfWidth, hit.clusterSize))
 
       if (profile.follow && !reduced.matches && this.age > 0.36) {
         this.rise = Math.min(1, this.rise + seconds / 1.14)

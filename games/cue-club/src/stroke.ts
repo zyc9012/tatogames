@@ -1,11 +1,34 @@
-import { maxSpeed, maxSpin, minimumTop } from './physics.ts'
-import { clamp, poolTable, type Point } from './table.ts'
+import { jumpElevation, maxElevation, maxSpeed, maxSpin, minimumTop, type Ball } from './physics.ts'
+import { clamp, cueLine, poolTable, type Point, type Table } from './table.ts'
 
 export function aim() {
-  return { angle: 0, tilt: 0.258, distance: 1.15, side: 0, top: 0 }
+  return { angle: 0, tilt: 0.258, distance: 1.15, side: 0, top: 0, elevation: 0, jump: false }
 }
 
 export type Aim = ReturnType<typeof aim>
+
+export function cueElevation(balls: Ball[], cue: Point, aim: Aim, table: Table) {
+  const { radius, cueClearance } = table
+  const { x, z, sin, cos, distance } = cueLine(cue, aim.angle, aim.side, table)
+  const tipHeight = radius * (1 + aim.top)
+  let clearance = Math.atan2(cueClearance - tipHeight, distance)
+
+  for (const other of balls) {
+    if (!other.id || other.pocket !== null) continue
+    const dx = other.x - x
+    const dz = other.z - z
+    const behind = dz * cos - dx * sin
+    const lateral = dx * cos + dz * sin
+    const span = (radius + 0.009) ** 2 - lateral ** 2
+    if (behind > 0 && span > 0) {
+      clearance = Math.max(clearance, Math.atan2(radius + Math.sqrt(span) - tipHeight, behind))
+    }
+  }
+
+  // The small resting rake of the cue is the neutral stroke.
+  const minimum = clearance > 0.047 ? clearance : 0
+  return Math.min(maxElevation, Math.max(minimum, aim.elevation, aim.jump ? jumpElevation : 0))
+}
 
 export function circleTop(side: number) {
   return Math.sqrt(maxSpin ** 2 - side ** 2)

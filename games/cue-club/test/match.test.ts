@@ -85,7 +85,7 @@ test('an eight on the break gives the right player a choice, not a win or loss',
   for (const scratch of [false, true]) {
     // A fixed order reproduces these two breaks independently of the match shuffle.
     const match = fixedRack()
-    match.aim.angle = scratch ? -0.0458 : -0.0228
+    match.aim.angle = scratch ? 0.038 : -0.0342
     match.aim.side = scratch ? -0.12 : -0.24
     match.aim.top = scratch ? 0.3 : 0
     match.strike(9.5)

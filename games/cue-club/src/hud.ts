@@ -71,8 +71,8 @@ function aimLine(session: Session, view: View) {
   if (!profile.aimGuide || session.match || session.state !== 'playing' || session.free ||
     session.gesture === 'move' || session.gesture === 'call' || session.practice.rolling) return
 
-  const { balls, aim, table } = session.practice
-  const path = objectPath(balls, aim.angle, table)
+  const { balls, table } = session.practice
+  const path = objectPath(balls, session.practice.shotAim(), table)
   if (!path) return
   const start = view.project(path.target)
   const end = view.project(path)
@@ -180,7 +180,7 @@ function nineHint(match: Match, language: Language) {
 function snookerHint(match: Match, language: Language) {
   const frame = match.frame!
   const t = words[language]
-  const target = frame.target(match.balls, match.aim.angle)
+  const target = frame.target(match.balls, match.shotAim())
   const hints = []
   if (frame.misses >= 2) hints.push(t.missWarning)
   if (frame.decider) hints.push(t.decider)
@@ -294,7 +294,7 @@ export function display(session: Session, view: View, language: Language) {
   const lowest = nine && !game.rolling && (!match || match.winner === null) && match?.pushOut !== 'declared'
     ? lowestBall(game.balls) : null
   const frame = match?.frame
-  const colour = frame && !game.rolling && match.active ? frame.target(game.balls, game.aim.angle) : null
+  const colour = frame && !game.rolling && match.active ? frame.target(game.balls, game.shotAim()) : null
   const targetId = colour ?? lowest ?? ball
   const picking = gesture === 'call' || gesture === 'move' || (editing && selected !== null)
 
@@ -361,7 +361,10 @@ export function display(session: Session, view: View, language: Language) {
     status = t.move
     feedback = match?.hand === 'd' ? t.insideD : match?.hand === 'head' ? t.behindOnly : t.placing
   } else if (gesture === 'stroke') status = session.stroke.pull >= 7 ? t.push : t.pull
-  else if (gesture === 'spin') {
+  else if (gesture === 'elevate') {
+    status = t.elevation
+    feedback = t.raiseHint
+  } else if (gesture === 'spin') {
     status = t.spin
     if (mask) feedback = t.railLimit
   } else if (gesture === 'zoom') status = t.zoom
@@ -387,6 +390,9 @@ export function display(session: Session, view: View, language: Language) {
   }
 
   const speed = game.speed ? ` · ${game.speed.toFixed(2)} m/s` : ''
+  if (state === 'playing' && !game.rolling && !session.free && (tip.jump || game.aim.elevation || gesture === 'elevate')) {
+    status += ` · ${tip.jump ? t.jump + ' ' : ''}${Math.round(tip.elevation * 180 / Math.PI)}°`
+  }
   write(element('stats'), `${t.shots} ${game.shots} · ${t.remaining} ${game.balls.length - 1 - count}${speed}`)
   write(element('status'), status)
   if (session.note && state === 'playing') feedback = t[session.note]

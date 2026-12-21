@@ -67,7 +67,7 @@ function buildTable(halfWidth: number, halfLength: number, radius: number, snook
     const tx = (b.x - a.x) / length
     const tz = (b.z - a.z) / length
 
-    return { a, b, tx, tz, length }
+    return { a, b, tx, tz, length, jaw: i !== points.length / 2 - 1 }
   }))
 
   return {

@@ -108,7 +108,7 @@ export class Match extends Game {
 
   get canStrike() {
     if (!this.active || this.rolling) return false
-    if (this.frame) return this.frame.on !== 'colour' || this.frame.target(this.balls, this.aim.angle) !== null
+    if (this.frame) return this.frame.on !== 'colour' || this.frame.target(this.balls, this.shotAim()) !== null
     if (this.discipline === 'nine' || this.breaking || this.safety) return true
     const { ball, pocket } = this.automaticCall ?? this.call
     return ball !== null && this.canCall(ball) && pocket !== null && !!pockets[pocket]
@@ -140,7 +140,7 @@ export class Match extends Game {
   }
 
   override strike(speed: number, spinStrength?: number) {
-    const target = this.frame?.target(this.balls, this.aim.angle)
+    const target = this.frame?.target(this.balls, this.shotAim())
     super.strike(speed, spinStrength)
     if (this.frame?.on === 'colour') this.frame.nomination = target ?? null
     this.log = new ShotLog()
@@ -151,7 +151,7 @@ export class Match extends Game {
 
   override advance(seconds: number, onHit: (hit: Hit) => void) {
     super.advance(seconds, hit => {
-      this.log.record(hit, this.cue.z)
+      this.log.record(hit, this.cue.z, this.simulation.cueCrossedHead)
       onHit(hit)
     })
   }
@@ -286,8 +286,7 @@ export class Match extends Game {
       this.foul(this.breaking ? 'head' : 'any')
     }
     this.secondsLeft = this.options.seconds
-    this.call = { ball: null, pocket: null }
-    this.aim.side = this.aim.top = 0
+    this.resetStroke()
     this.safety = false
     return true
   }

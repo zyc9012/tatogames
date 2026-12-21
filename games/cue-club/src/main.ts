@@ -319,7 +319,7 @@ window.addEventListener('mousemove', event => {
   invalidate()
 })
 
-const gestures: Record<string, Gesture> = { KeyS: 'stroke', KeyE: 'spin', KeyV: 'pan', KeyM: 'move' }
+const gestures: Record<string, Gesture> = { KeyS: 'stroke', KeyE: 'spin', KeyQ: 'elevate', KeyV: 'pan', KeyM: 'move' }
 
 window.addEventListener('keydown', event => {
   if (!view || modalOpen() || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
@@ -339,6 +339,7 @@ window.addEventListener('keydown', event => {
     session.fine = event.shiftKey
     if (code === 'KeyF') safety()
     if (code === 'KeyP') pushOut()
+    if (code === 'KeyJ') session.toggleJump()
     if (code === 'KeyC') toggleCall()
     if (session.match?.frame && /^(Digit|Numpad)[02-7]$/.test(code)) {
       const value = Number(code.at(-1))

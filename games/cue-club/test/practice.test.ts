@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { ball, canPlace, maxSpeed, maxSpin, minimumTop, objectPath, Simulation, type Hit } from '../src/physics.ts'
 import { Practice } from '../src/practice.ts'
 import { adjustSpin, aim, Stroke } from '../src/stroke.ts'
-import { halfLength, halfWidth, headSpot, pockets, radius } from '../src/table.ts'
+import { halfLength, halfWidth, headSpot, pockets, radius, snookerTable } from '../src/table.ts'
 
 const centre = { angle: 0, side: 0, top: 0 }
 const silent = () => {}
@@ -121,6 +121,78 @@ test('spin gain and physical tip limits are checked independently', () => {
     assert.throws(() => sim.strike({ ...centre, speed: 4, spinStrength }), RangeError)
   }
   assert.throws(() => sim.strike({ ...centre, speed: 4, top: 0.6, spinStrength: 0 }), RangeError)
+  assert.throws(() => sim.strike({ ...centre, speed: 4, elevation: Math.PI / 2 }), RangeError)
+  const snooker = new Simulation([ball(0, 0, 0)], snookerTable)
+  assert.throws(() => snooker.strike({ ...centre, speed: 6, jump: true }), RangeError)
+})
+
+test('side deflects away from the tip, curves back on the cloth and can reverse with steep draw', () => {
+  for (const sign of [-1, 1]) {
+    const cue = ball(0, 0, 0.4)
+    const sim = new Simulation([cue])
+    sim.strike({ ...centre, side: 0.34 * sign, elevation: Math.PI / 12, speed: 2.5 })
+    assert.ok(cue.vx * sign < 0)
+    sim.advance(0.4, silent)
+    assert.ok(cue.x * sign > 0.01 && cue.vz < 0)
+
+    const game = new Practice()
+    game.aim.elevation = 78 * Math.PI / 180
+    game.aim.side = 0.34 * sign
+    game.aim.top = -0.38
+    game.strike(2.5)
+    assert.ok(game.cue.vz < 0)
+    game.advance(0.6, silent)
+    assert.ok(game.cue.vz > 0 && game.cue.x * sign > 0.1)
+    game.undo()
+    assert.equal(game.aim.elevation, 78 * Math.PI / 180)
+  }
+})
+
+test('a jump clears the blocker only with enough power, and landing does not count as a rail', () => {
+  function jump(speed: number, hz: number) {
+    const balls = [ball(0, 0, 0.7), ball(1, 0, 0.2), ball(2, 0, -0.68)]
+    const sim = new Simulation(balls)
+    const shot = { ...centre, jump: true, speed }
+    const line = objectPath(balls, shot, sim.table)!
+    assert.equal(line.target.id, 2)
+    const hits: Hit[] = []
+    sim.strike(shot)
+    let peak = 0
+    for (let i = 0; i < 20 * hz && sim.moving; i++) {
+      sim.advance(1 / hz, hit => hits.push(hit))
+      peak = Math.max(peak, balls[0]!.height)
+    }
+    assert.ok(!sim.moving)
+    assert.equal(hits[0]!.type, 'ball')
+    assert.equal(hits[0]!.target, speed === 7 ? 2 : 1)
+    assert.equal(peak > 2 * radius, speed === 7)
+    assert.equal(balls[0]!.height, 0)
+    return balls
+  }
+
+  jump(3, 60)
+  assert.deepEqual(jump(7, 30), jump(7, 144))
+})
+
+test('the guide does not extend a steep shot past its stopping point', () => {
+  const balls = [ball(0, 0, 0.6), ball(1, 0, -0.6)]
+  const sim = new Simulation(balls)
+  const shot = { ...centre, speed: 3.5, elevation: 80 * Math.PI / 180 }
+  assert.equal(objectPath(balls, shot, sim.table), null)
+  sim.strike(shot)
+  sim.advance(8, () => assert.fail('a short shot should not contact anything'))
+  assert.ok(!sim.moving)
+})
+
+test('a slow ball can hang on the shelf or roll off its rounded lip', () => {
+  for (const speed of [0.06, 0.07]) {
+    const cue = ball(0, 0.61, 0)
+    const sim = new Simulation([cue])
+    sim.strike({ ...centre, angle: Math.PI / 2, speed })
+    sim.advance(2, silent)
+    assert.ok(cue.x < pockets[4]!.x - pockets[4]!.drop)
+    assert.equal(cue.pocket, speed === 0.06 ? null : 4)
+  }
 })
 
 test('cushion clearance opens up centre and then draw, with room at pocket mouths', () => {
@@ -356,7 +428,7 @@ test('a ball on a pocket shelf is not auto-called through a cushion', () => {
   assert.ok(game.place(1, { x: 0.615, z: -0.043 }))
   game.aim.angle = Math.atan2(0.015, -0.117)
   assert.equal(game.automaticCall, null)
-  assert.equal(objectPath(game.balls, game.aim.angle, game.table), null)
+  assert.equal(objectPath(game.balls, game.shotAim(), game.table), null)
 
   const hits: Hit[] = []
   game.strike(2)
@@ -370,7 +442,7 @@ test('the practice guide follows the first cut on each table, stopping at a ball
     game.straight()
     const { balls, table } = game
     const { radius, pockets } = table
-    const path = () => objectPath(balls, game.aim.angle, table)
+    const path = () => objectPath(balls, game.shotAim(), table)
     const pocket = pockets[4]!
     assert.ok(Math.abs(path()!.x - (pocket.x - pocket.drop)) < 1e-8)
     assert.ok(game.place(2, { x: 0.36, z: 0 }))

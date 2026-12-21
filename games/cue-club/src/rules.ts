@@ -53,10 +53,9 @@ export class ShotLog {
     return this.rails.size - Number(this.rails.has(0))
   }
 
-  record(hit: Hit, cueZ: number) {
+  record(hit: Hit, cueZ: number, crossedHead = false) {
     if (this.first === null) {
-      // Before first contact, the cue ball can reverse direction only at a rail.
-      if (cueZ <= headSpot) this.crossedHead = true
+      if (crossedHead || cueZ <= headSpot) this.crossedHead = true
       if (hit.type === 'ball' && (!hit.ball || !hit.target)) this.first = hit.ball || hit.target
     }
 

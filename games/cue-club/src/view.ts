@@ -193,25 +193,10 @@ export class View {
     return { x: origin.x + t * direction.x, z: origin.z + t * direction.z }
   }
 
-  private positionCue(balls: Ball[], ball: Point, aim: Aim, pull: number) {
-    const { radius, cueClearance } = this.layout
-    const { x, z, sin, cos, distance } = cueLine(ball, aim.angle, aim.side, this.layout)
-    const tipHeight = radius * (1 + aim.top)
-    let lift = Math.max(0.047, Math.atan2(cueClearance - tipHeight, distance))
-
-    for (const other of balls) {
-      if (!other.id || other.pocket !== null) continue
-      const dx = other.x - x
-      const dz = other.z - z
-      const behind = dz * cos - dx * sin
-      const lateral = dx * cos + dz * sin
-      const clearance = (radius + 0.009) ** 2 - lateral ** 2
-
-      if (behind > 0 && clearance > 0) {
-        lift = Math.max(lift, Math.atan2(radius + Math.sqrt(clearance) - tipHeight, behind))
-      }
-    }
-
+  private positionCue(ball: Point, aim: Aim, pull: number) {
+    const { radius } = this.layout
+    const { x, z, sin, cos } = cueLine(ball, aim.angle, aim.side, this.layout)
+    const lift = Math.max(0.047, aim.elevation)
     const axis = new Vector3(-sin * Math.cos(lift), Math.sin(lift), cos * Math.cos(lift))
     const depth = Math.sqrt(1 - aim.side ** 2 - aim.top ** 2) * radius
     this.cue.position.set(x, radius, z)
@@ -274,7 +259,7 @@ export class View {
       shadow.visible = b?.pocket === null
       if (!b || !mesh.visible) continue
 
-      mesh.position.set(b.x, radius, b.z)
+      mesh.position.set(b.x, radius + b.height, b.z)
       mesh.quaternion.fromArray(b.rotation)
       mesh.rotateY(b.id === 1 ? -0.15 : Math.sin(b.id * 11) * 1.6)
       mesh.rotateZ(Math.sin(b.id * 3) * 1.2)
@@ -289,7 +274,7 @@ export class View {
     }
 
     this.cue.visible = pull !== null
-    const lift = pull === null ? 0 : this.positionCue(balls, focus, aim, pull)
+    const lift = pull === null ? 0 : this.positionCue(focus, aim, pull)
 
     this.camera.fov = fov
     if (overhead) {
@@ -299,7 +284,7 @@ export class View {
       this.camera.lookAt(0, 0, 0)
     } else {
       this.camera.up.copy(up)
-      this.lineUp(focus, aim, lift, rise)
+      this.lineUp(focus, aim, Math.max(lift, aim.elevation), rise)
     }
 
     this.camera.updateProjectionMatrix()

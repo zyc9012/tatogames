@@ -1,5 +1,5 @@
 import { aimedContact, ball, canPlace, defaultSpinStrength, Simulation, type Ball, type Hit } from './physics.ts'
-import { aim, limitSpin, type Aim } from './stroke.ts'
+import { aim, cueElevation, limitSpin, type Aim } from './stroke.ts'
 import { pockets, poolTable, snookerTable, type Point } from './table.ts'
 
 export type Discipline = 'eight' | 'nine' | 'snooker'
@@ -24,6 +24,7 @@ export abstract class Game {
   previous: Setup | null = null
   shots = 0
   speed = 0
+  spinStrength = defaultSpinStrength
 
   constructor(discipline: Discipline, balls: Ball[]) {
     this.discipline = discipline
@@ -52,14 +53,14 @@ export abstract class Game {
 
   get automaticCall() {
     if (this.discipline !== 'eight' || this.rolling || this.call.ball !== null || this.call.pocket !== null) return null
-    const contact = aimedContact(this.balls, this.aim.angle)
+    const contact = aimedContact(this.balls, this.shotAim())
     if (!contact) return null
 
     // For a cut, the object ball follows the line of centres at impact,
     // not the cue's travel direction. Compare angles, not pocket distances.
-    const { target, x, z } = contact
-    const nx = target.x - x
-    const nz = target.z - z
+    const { target, cue } = contact
+    const nx = target.x - cue.x
+    const nz = target.z - cue.z
     let best = 0
     let pocket: number | null = null
     for (const [i, p] of pockets.entries()) {
@@ -86,17 +87,19 @@ export abstract class Game {
   // Turning or moving the ball can free the selected tip without another adjustment.
   shotAim(cue: Point = this.shotOrigin) {
     const { aim } = this
-    return { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top, this.table) }
+    const tip = { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top, this.table) }
+    const balls = this.rolling ? this.previous!.balls : this.balls
+    const elevation = cueElevation(balls, cue, tip, this.table)
+    return { ...tip, elevation, spinStrength: this.spinStrength }
   }
 
-  strike(speed: number, spinStrength = defaultSpinStrength) {
+  strike(speed: number, spinStrength = this.spinStrength) {
     if (!this.canStrike) throw new Error('Shot is not ready')
 
     const { balls, aim, automaticCall } = this
-    const { angle, side, top } = this.shotAim()
     // The referee must use the call shown before impact, never the eventual pot.
     const setup = structuredClone({ balls, aim, call: automaticCall ?? this.call, automatic: !!automaticCall })
-    this.simulation.strike({ angle, speed, side, top, spinStrength })
+    this.simulation.strike({ ...this.shotAim(), speed, spinStrength })
 
     this.previous = setup
     this.speed = speed
@@ -110,7 +113,12 @@ export abstract class Game {
 
     // Rule decisions use the pre-shot table, even if several balls fell together.
     this.settle(this.previous!)
-    this.aim.side = this.aim.top = 0
+    this.resetStroke()
+  }
+
+  protected resetStroke() {
+    this.aim.side = this.aim.top = this.aim.elevation = 0
+    this.aim.jump = false
     this.call = { ball: null, pocket: null }
   }
 
