@@ -242,6 +242,12 @@ h1:lang(zh) { font-size: 1.3rem; letter-spacing: .13em; }
   inset: 23%;
   border: 1px solid #452b2063;
   border-radius: 50%;
+  background: linear-gradient(#674531 1px, transparent 1px),
+    repeating-linear-gradient(135deg, #492f2366 0 2px, #492f232b 2px 5px);
+  background-size: 100% var(--spin-blocked, 0%);
+  background-position: bottom;
+  background-origin: border-box;
+  background-repeat: no-repeat;
 }
 
 .white::after {

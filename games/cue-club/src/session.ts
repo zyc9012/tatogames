@@ -1,4 +1,4 @@
-import { ball, canPlace } from './physics.ts'
+import { ball, canPlace, minimumTop } from './physics.ts'
 import { Practice } from './practice.ts'
 import { profile } from './profile.ts'
 import { sound } from './sound.ts'
@@ -102,7 +102,7 @@ export class Session {
       }
 
       case 'spin':
-        adjustSpin(camera, dx * scale, dy * scale)
+        adjustSpin(camera, dx * scale, dy * scale, minimumTop(this.game.cue))
         break
 
       case 'pan': {
@@ -179,13 +179,11 @@ export class Session {
       this.rise = Math.max(0, this.rise - seconds / 0.55)
     }
 
-    const aim = this.free?.camera ?? game.aim
-    let focus = this.free?.point ?? game.cue
+    const aim = this.free?.camera ?? game.shotAim()
+    const focus = this.free?.point ?? game.shotOrigin
     let pull: number | null = null
 
     if (game.rolling) {
-      // The eye and follow-through stay at the stroke origin, not on the moving ball.
-      focus = game.previous!.balls[0]!
       if (this.age < 0.18) pull = -0.008 - Math.min(0.13, game.speed * this.age * 0.33)
     } else if (!this.free && this.state !== 'edit' && this.gesture !== 'call' && this.gesture !== 'move' && !this.rise) {
       pull = this.gesture === 'stroke' ? this.stroke.pull * 0.0011 : 0

@@ -4,12 +4,12 @@ import {
   WebGLCubeRenderTarget, WebGLRenderer,
 } from 'three'
 
-import { buildCue, buildTable, railHeight } from './bed.ts'
+import { buildCue, buildTable } from './bed.ts'
 import { ballPaint, softShadow } from './materials.ts'
 import type { Ball } from './physics.ts'
 import { room } from './room.ts'
 import type { Aim } from './stroke.ts'
-import { halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
+import { cueClearance, halfLength, halfWidth, pockets, radius, type Point } from './table.ts'
 
 const up = new Vector3(0, 1, 0)
 const ballGeometry = new SphereGeometry(radius, 64, 48)
@@ -156,7 +156,7 @@ export class View {
     const toX = (halfWidth + Math.sign(sin) * x) / Math.abs(sin)
     const toZ = (halfLength - Math.sign(cos) * z) / Math.abs(cos)
     const tipHeight = radius * (1 + aim.top)
-    let lift = Math.max(0.047, Math.atan2(railHeight + 0.01 - tipHeight, Math.max(radius, Math.min(toX, toZ))))
+    let lift = Math.max(0.047, Math.atan2(cueClearance - tipHeight, Math.max(radius, Math.min(toX, toZ))))
 
     for (const other of balls) {
       if (!other.id || other.pocket !== null) continue

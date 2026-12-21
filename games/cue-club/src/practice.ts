@@ -1,5 +1,5 @@
-import { ball, canPlace, defaultSpinStrength, respot, Simulation, type Ball, type Hit } from './physics.ts'
-import { aim, type Aim } from './stroke.ts'
+import { ball, canPlace, defaultSpinStrength, minimumTop, respot, Simulation, type Ball, type Hit } from './physics.ts'
+import { aim, limitSpin, type Aim } from './stroke.ts'
 import type { Point } from './table.ts'
 
 export interface Call {
@@ -34,11 +34,24 @@ export class Practice {
     return this.simulation.moving
   }
 
+  // The eye, follow-through and tip indicator stay at the stroke origin during play.
+  get shotOrigin() {
+    return this.rolling ? this.previous!.balls[0]! : this.cue
+  }
+
+  // Keep the selected tip intact if the player moves the ball away from the rail.
+  shotAim(cue: Point = this.shotOrigin) {
+    const { aim } = this
+    const minTop = minimumTop(cue)
+    return { ...aim, ...limitSpin(aim.side, aim.top, minTop), minTop }
+  }
+
   strike(speed: number, spinStrength = defaultSpinStrength) {
     const { balls, aim, call } = this
+    const { angle, side, top } = this.shotAim()
     this.previous = structuredClone({ balls, aim, call })
 
-    this.simulation.strike({ angle: aim.angle, speed, side: aim.side, top: aim.top, spinStrength })
+    this.simulation.strike({ angle, speed, side, top, spinStrength })
 
     this.result = null
     this.speed = speed

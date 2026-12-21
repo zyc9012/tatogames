@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ball, canPlace, maxSpeed, Simulation, type Hit } from '../src/physics.ts'
+import { ball, canPlace, maxSpeed, maxSpin, minimumTop, Simulation, type Hit } from '../src/physics.ts'
 import { Practice } from '../src/practice.ts'
 import { adjustSpin, aim, Stroke } from '../src/stroke.ts'
-import { halfWidth, headSpot, pockets, radius } from '../src/table.ts'
+import { halfLength, halfWidth, headSpot, pockets, radius } from '../src/table.ts'
 
 const centre = { angle: 0, side: 0, top: 0 }
 const silent = () => {}
@@ -109,6 +109,64 @@ test('spin gain and physical tip limits are checked independently', () => {
     assert.throws(() => sim.strike({ ...centre, speed: 4, spinStrength }), RangeError)
   }
   assert.throws(() => sim.strike({ ...centre, speed: 4, top: 0.6, spinStrength: 0 }), RangeError)
+})
+
+test('cushion clearance opens up centre and then draw, with room at pocket mouths', () => {
+  const edge = halfWidth - radius
+  const floor = (gap: number) => minimumTop({ x: edge - gap, z: 0.4 })
+  assert.ok(floor(0) > floor(0.01) && floor(0.01) > 0)
+  assert.ok(floor(0.02) < 0 && floor(0.02) > floor(0.03))
+  assert.ok(floor(0.03) > -maxSpin)
+  assert.equal(floor(0.05), -maxSpin)
+
+  for (const sign of [-1, 1]) {
+    assert.ok(Math.abs(minimumTop({ x: sign * edge, z: -0.4 }) - floor(0)) < 1e-9)
+    assert.ok(Math.abs(minimumTop({ x: 0.2, z: sign * (halfLength - radius) }) - floor(0)) < 1e-9)
+    assert.equal(minimumTop({ x: sign * 0.61, z: 0 }), -maxSpin)
+    assert.ok(minimumTop({ x: sign * 0.61, z: 0.015 }) > -maxSpin)
+  }
+})
+
+test('a frozen cue ball raises the actual shot and retry without losing the open-table selection', () => {
+  const game = new Practice()
+  game.aim.angle = -Math.PI / 2
+  const point = { x: halfWidth - radius, z: 0.4 }
+  const preview = game.shotAim(point)
+  assert.ok(preview.top > 0)
+  assert.ok(game.place(0, point))
+  assert.deepEqual(game.shotAim(), preview)
+  assert.throws(() => game.simulation.strike({ ...centre, speed: 2 }), RangeError)
+
+  game.aim.top = -maxSpin
+  const raised = game.shotAim()
+  game.strike(2)
+  assert.ok(game.cue.rollX < 0)
+  game.advance(0.1, silent)
+  assert.deepEqual(game.shotAim(), raised)
+  game.undo()
+  assert.deepEqual(game.shotAim(), raised)
+
+  assert.ok(game.place(0, { x: 0, z: 0.4 }))
+  assert.equal(game.shotAim().top, -maxSpin)
+})
+
+test('spin input slides along the rail limit and stays inside the tip circle', () => {
+  const game = new Practice()
+  assert.ok(game.place(0, { x: 0, z: halfLength - radius }))
+  const floor = game.shotAim().minTop
+  adjustSpin(game.aim, 0, -1, floor)
+  assert.ok(game.aim.top > floor)
+
+  for (const direction of [-1, 1]) {
+    adjustSpin(game.aim, direction * 500, 500, floor)
+    const { side, top } = game.aim
+    assert.equal(top, floor)
+    assert.ok(side * direction > 0)
+    assert.ok(Math.abs(Math.hypot(side, top) - maxSpin) < 1e-9)
+  }
+
+  game.strike(2, 2)
+  assert.ok(game.cue.rollZ < 0 && game.cue.side > 0)
 })
 
 test('profiles read and write the same spin multiplier used for shots', async t => {

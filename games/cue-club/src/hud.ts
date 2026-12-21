@@ -3,6 +3,7 @@ import type { Language } from '@tatogames/platform'
 import { title } from '../game.json'
 import { words } from './locale.ts'
 import { paints } from './materials.ts'
+import { maxSpin } from './physics.ts'
 import { profile } from './profile.ts'
 import type { Session } from './session.ts'
 import { pockets, radius } from './table.ts'
@@ -81,10 +82,12 @@ export function display(session: Session, view: View, language: Language) {
     node.classList.toggle('selected', (editing ? selected : ball) === i + 1)
   })
 
-  const tip = game.aim
+  const preview = selected === 0 && session.candidate && !session.blocked ? session.candidate : undefined
+  const tip = game.shotAim(preview)
   element('spin').hidden = gesture !== 'spin'
   document.body.style.setProperty('--tip-x', `${50 + tip.side * 50}%`)
   document.body.style.setProperty('--tip-y', `${50 - tip.top * 50}%`)
+  document.body.style.setProperty('--spin-blocked', `${(tip.minTop + maxSpin) * 50 / maxSpin}%`)
 
   let status = session.fine ? t.fine : t.aim
   let feedback = ''
@@ -101,8 +104,10 @@ export function display(session: Session, view: View, language: Language) {
     status = t.move
     feedback = t.placing
   } else if (gesture === 'stroke') status = session.stroke.pull >= 7 ? t.push : t.pull
-  else if (gesture === 'spin') status = t.spin
-  else if (gesture === 'zoom') status = t.zoom
+  else if (gesture === 'spin') {
+    status = t.spin
+    if (tip.minTop > -maxSpin) feedback = t.railLimit
+  } else if (gesture === 'zoom') status = t.zoom
   else if (session.free) {
     status = t.look
     feedback = t.observe

@@ -3,6 +3,8 @@ export const halfWidth = 0.635
 export const halfLength = 1.27
 export const radius = 0.05715 / 2
 export const headSpot = halfLength / 2
+export const railHeight = 0.05
+export const cueClearance = railHeight + 0.01
 
 export interface Point {
   x: number
@@ -61,13 +63,22 @@ export function closestPoint(point: Point, rail: typeof rails[number]): Point {
   return { x: a.x + tx * along, z: a.z + tz * along }
 }
 
+export function railDistance(point: Point) {
+  let distance = Infinity
+  for (const rail of rails) {
+    const { x, z } = closestPoint(point, rail)
+    distance = Math.min(distance, Math.hypot(point.x - x, point.z - z))
+  }
+
+  return distance
+}
+
 export function onCloth(point: Point) {
   const distance = (other: Point) => Math.hypot(point.x - other.x, point.z - other.z)
 
   // A ball may rest on a pocket shelf beyond the straight cushion noses.
   return Math.abs(point.x) <= halfWidth + 0.022 && Math.abs(point.z) <= halfLength + 0.022 &&
-    pockets.every(p => distance(p) > p.drop) &&
-    rails.every(rail => distance(closestPoint(point, rail)) >= radius - 1e-9)
+    pockets.every(p => distance(p) > p.drop) && railDistance(point) >= radius - 1e-9
 }
 
 export function clamp(value: number, limit: number) {

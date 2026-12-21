@@ -5,9 +5,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 import { grain, texture, timber } from './materials.ts'
-import { cushions, halfLength, halfWidth, headSpot, pockets, radius } from './table.ts'
-
-export const railHeight = 0.05
+import { cushions, halfLength, halfWidth, headSpot, pockets, radius, railHeight } from './table.ts'
 
 function cloth() {
   const weave = texture(256, 256, ctx => {
