@@ -6,7 +6,10 @@ const gravity = 9.81
 const slideDrag = 0.2 * gravity
 const rollDrag = 0.017 * gravity
 const cueSpinResponse = 1.875
-const maxCueSlope = Math.tan(35 * Math.PI / 180)
+const autoLift = 35 * Math.PI / 180
+const maxCueSlope = Math.tan(autoLift)
+const maxCueRise = Math.sin(autoLift)
+const shaftClearance = 0.009
 
 export const maxSpin = 0.54
 export const maxSpeed = 9.5
@@ -20,17 +23,50 @@ export function validSpinStrength(value: number) {
 
 // All jaw segments lie outside the cushion rectangle. If even the most
 // offset shaft can clear its nearest edge, the entire tip circle is usable.
-export function clearOfCushions(cue: Point, table: Table) {
+function clearOfCushions(cue: Point, table: Table) {
   const edge = Math.min(table.halfWidth - Math.abs(cue.x), table.halfLength - Math.abs(cue.z))
   return (edge - table.radius * maxSpin) * maxCueSlope >= table.cueClearance - table.radius * (1 - maxSpin)
 }
 
-// Invert the rendered butt lift at 35 degrees for this particular shaft line.
-export function minimumTop(cue: Point, angle: number, side = 0, table = poolTable) {
-  if (clearOfCushions(cue, table)) return -maxSpin
-  const { distance } = cueLine(cue, angle, side, table)
-  const height = table.cueClearance - distance * maxCueSlope
-  return clamp(height / table.radius - 1, maxSpin)
+export function clearOfObstacles(cue: Point, table: Table, balls: readonly Ball[]) {
+  if (!clearOfCushions(cue, table)) return false
+
+  // Even a tip offset towards the obstacle cannot reach it beyond this distance.
+  const reach = (table.radius * (1 + maxSpin) + shaftClearance) / maxCueRise
+  return balls.every(b => !b.id || b.pocket !== null || (b.x - cue.x) ** 2 + (b.z - cue.z) ** 2 >= reach ** 2)
+}
+
+// Slice each rear ball, expanded by the shaft clearance, in the vertical
+// plane through the tip. Side spin shifts the plane, not the shot direction.
+export function* rearObstacles(cue: Point, angle: number, side: number, table: Table, balls: readonly Ball[]) {
+  const sin = Math.sin(angle)
+  const cos = Math.cos(angle)
+  const clearance = table.radius + shaftClearance
+  for (const other of balls) {
+    if (!other.id || other.pocket !== null) continue
+    const dx = other.x - cue.x
+    const dz = other.z - cue.z
+    const behind = dz * cos - dx * sin
+    const lateral = dx * cos + dz * sin - side * table.radius
+    if (behind <= 0 || Math.abs(lateral) >= clearance) continue
+
+    yield { behind, rise: Math.sqrt(clearance ** 2 - lateral ** 2) }
+  }
+}
+
+export function minimumTop(cue: Point, angle: number, side = 0, table = poolTable, balls: readonly Ball[] = []) {
+  let floor = -maxSpin
+  if (!clearOfCushions(cue, table)) {
+    const { distance } = cueLine(cue, angle, side, table)
+    floor = (table.cueClearance - distance * maxCueSlope) / table.radius - 1
+  }
+
+  // Unlike a rail edge, a round ball needs clearance perpendicular to
+  // the inclined shaft: top * radius + behind * sin(lift) >= rise.
+  for (const { behind, rise } of rearObstacles(cue, angle, side, table, balls)) {
+    floor = Math.max(floor, (rise - behind * maxCueRise) / table.radius)
+  }
+  return clamp(floor, maxSpin)
 }
 
 export interface Direction {
@@ -496,7 +532,7 @@ export class Simulation {
     const cue = this.balls[0]!
 
     if (this.moving || cue.pocket !== null) throw new Error('Cue ball is not ready')
-    if (shot.top < minimumTop(cue, shot.angle, shot.side, this.table) - 1e-8) {
+    if (shot.top < minimumTop(cue, shot.angle, shot.side, this.table, this.balls) - 1e-8) {
       throw new RangeError('Invalid shot')
     }
 

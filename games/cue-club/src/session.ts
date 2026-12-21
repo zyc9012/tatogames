@@ -46,6 +46,13 @@ export class Session {
     return this.match ?? this.practice
   }
 
+  get placementPreview() {
+    if (this.selected === null || !this.candidate || this.blocked) return null
+    const balls = this.game.balls.slice()
+    balls[this.selected] = ball(this.selected, this.candidate.x, this.candidate.z)
+    return balls
+  }
+
   get overhead() {
     if (this.match?.computerTurn) return this.spectatorTop
     return this.top || this.state === 'edit' || this.gesture === 'call' || this.gesture === 'move'
@@ -153,7 +160,7 @@ export class Session {
       }
 
       case 'spin':
-        adjustSpin(camera, dx * scale, dy * scale, this.game.cue, this.game.table)
+        adjustSpin(camera, dx * scale, dy * scale, this.game.cue, this.game.table, this.game.balls)
         break
 
       case 'elevate': {
@@ -322,12 +329,7 @@ export class Session {
       pull = this.gesture === 'stroke' ? this.stroke.pull * 0.0011 : this.computer.pull
     }
 
-    let balls = game.balls
-    if (this.selected !== null && this.candidate && !this.blocked) {
-      balls = balls.slice()
-      balls[this.selected] = ball(this.selected, this.candidate.x, this.candidate.z)
-    }
-
+    const balls = this.placementPreview ?? game.balls
     this.guide = profile.aimGuide && !this.match && this.state === 'playing' && !game.rolling && pull !== null
       ? objectPath(balls, aim, game.table) : null
     view.draw(balls, focus, aim, this.overhead, pull, ease(this.rise), game.table, this.guide)

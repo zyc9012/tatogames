@@ -240,6 +240,91 @@ test('cushion clearance opens up centre and then draw, with room at pocket mouth
   }
 })
 
+test('a rear ball limits centre and draw progressively on all three practice tables', () => {
+  for (const mode of ['eight', 'nine', 'snooker'] as const) {
+    const game = new Practice(mode)
+    const diameter = 2 * game.table.radius
+    const position = { x: 0.24, z: 0 }
+    const behind = (gap: number) => game.place(1, { x: position.x, z: diameter + gap })
+    assert.ok(behind(0))
+    game.aim.top = -maxSpin
+    const preview = game.shotAim(position)
+    assert.ok(preview.top > 0)
+    assert.ok(game.place(0, position))
+    assert.deepEqual(game.shotAim(), preview)
+    assert.throws(() => game.simulation.strike({ ...centre, speed: 2 }), RangeError)
+
+    game.strike(2)
+    assert.ok(game.cue.rollZ < 0)
+    game.advance(0.08, silent)
+    assert.deepEqual(game.shotAim(), preview)
+    game.undo()
+    assert.deepEqual(game.shotAim(), preview)
+
+    for (const angle of [Math.PI / 2, Math.PI]) {
+      game.aim.angle = angle
+      assert.equal(game.shotAim().top, -maxSpin)
+    }
+    game.aim.angle = 0
+    assert.ok(behind(0.015))
+    const partial = game.shotAim()
+    assert.ok(partial.top < 0 && partial.top > -maxSpin)
+    assert.ok(behind(0.05))
+    assert.equal(game.shotAim().top, -maxSpin)
+    assert.ok(behind(0))
+    game.remove(1)
+    assert.equal(game.shotAim().top, -maxSpin)
+  }
+})
+
+test('side spin can bypass an offset rear ball, but cannot push the tip through it', () => {
+  const game = new Practice('snooker')
+  const { radius } = game.table
+  const angle = 0.83
+  const sin = Math.sin(angle)
+  const cos = Math.cos(angle)
+  assert.ok(game.place(0, { x: 0, z: 0.4 }))
+  assert.ok(game.place(1, {
+    x: radius * (0.84 * cos - 1.86 * sin),
+    z: 0.4 + radius * (0.84 * sin + 1.86 * cos),
+  }))
+
+  game.aim.angle = angle
+  const move = (dx: number, dy: number) => adjustSpin(game.aim, dx, dy, game.cue, game.table, game.balls)
+  move(-60, 64)
+  const clear = game.shotAim()
+  assert.equal(clear.top, -0.32)
+  move(120, 0)
+  const raised = game.shotAim()
+  assert.ok(raised.top > 0 && raised.side > 0)
+  assert.equal(game.aim.top, raised.top)
+  assert.throws(() => game.simulation.strike({ ...clear, side: raised.side, speed: 2 }), RangeError)
+
+  move(500, 500)
+  const tip = game.shotAim()
+  assert.ok(tip.top > 0 && tip.side > 0)
+  assert.ok(Math.abs(Math.hypot(tip.side, tip.top) - maxSpin) < 1e-9)
+  assert.ok(tip.elevation <= 35 * Math.PI / 180 + 1e-9)
+})
+
+test('the tighter of a cushion and a rear ball wins for each shaft offset', () => {
+  const game = new Practice()
+  const edge = halfWidth - radius
+  const angle = -0.5
+  assert.ok(game.place(0, { x: edge, z: 0.2 }))
+  assert.ok(game.place(1, { x: edge, z: 0.2 + 2 * radius }))
+  game.aim.angle = angle
+  game.aim.top = -0.45
+
+  game.aim.side = -0.2
+  assert.ok(game.shotAim().top > 0)
+  assert.equal(minimumTop(game.cue, angle, -0.2), -maxSpin)
+  game.aim.side = 0.2
+  const floor = minimumTop(game.cue, angle, 0.2)
+  assert.ok(floor > game.aim.top && floor < 0)
+  assert.equal(game.shotAim().top, floor)
+})
+
 test('turning along a frozen rail toward the same-side corner restores the selected draw', () => {
   for (const sign of [-1, 1]) {
     const game = new Practice()

@@ -79,15 +79,18 @@ export abstract class Game {
     return pocket === null ? null : { ball: target.id, pocket }
   }
 
-  // The eye, follow-through and tip indicator stay at the stroke origin during play.
+  // Freeze the cue and its obstructions during follow-through.
+  get shotBalls() {
+    return this.rolling ? this.previous!.balls : this.balls
+  }
+
   get shotOrigin() {
-    return this.rolling ? this.previous!.balls[0]! : this.cue
+    return this.shotBalls[0]!
   }
 
   // Turning or moving the ball can free the selected tip without another adjustment.
   shotAim(cue: Point = this.shotOrigin) {
-    const balls = this.rolling ? this.previous!.balls : this.balls
-    return { ...resolveAim(balls, cue, this.aim, this.table), spinStrength: this.spinStrength }
+    return { ...resolveAim(this.shotBalls, cue, this.aim, this.table), spinStrength: this.spinStrength }
   }
 
   strike(speed: number, spinStrength = this.spinStrength) {

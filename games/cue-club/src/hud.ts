@@ -6,12 +6,12 @@ import { words } from './locale.ts'
 import type { Match } from './match.ts'
 import { paints, snookerPaints } from './materials.ts'
 import { lowestBall } from './nine-ball.ts'
-import { clearOfCushions, maxSpin, minimumTop } from './physics.ts'
+import { clearOfObstacles, maxSpin, minimumTop, type Ball } from './physics.ts'
 import { layoutKey, profile } from './profile.ts'
 import type { Session } from './session.ts'
 import { redsLeft, valueOf, type Colour } from './snooker-table.ts'
-import { circleTop } from './stroke.ts'
-import type { Point, Table } from './table.ts'
+import { circleTop, resolveAim } from './stroke.ts'
+import type { Table } from './table.ts'
 import type { View } from './view.ts'
 
 export const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!
@@ -74,15 +74,16 @@ function mark(id: string, point: { x: number; y: number } | null) {
 
 // At an angle, opposite sides of the tip circle have different clearance.
 // Sample only for the overlay; the shot uses the exact intersection.
-function spinMask(cue: Point, angle: number, table: Table) {
-  if (clearOfCushions(cue, table)) return ''
+function spinMask(balls: Ball[], angle: number, table: Table) {
+  const cue = balls[0]!
+  if (clearOfObstacles(cue, table, balls)) return ''
 
   const steps = 64
   const heights: number[] = []
   let blocked = false
   for (let i = 0; i <= steps; i++) {
     const side = maxSpin * (2 * i / steps - 1)
-    const top = minimumTop(cue, angle, side, table)
+    const top = minimumTop(cue, angle, side, table, balls)
     if (top > -circleTop(side)) blocked = true
     heights.push(top)
   }
@@ -376,9 +377,9 @@ export function display(session: Session, view: View, language: Language) {
     node.classList.toggle('selected', red ? !!redOn : (editing ? selected : targetId) === i + 1)
   })
 
-  const origin = selected === 0 && session.candidate && !session.blocked ? session.candidate : game.shotOrigin
-  const tip = game.shotAim(origin)
-  const mask = spinMask(origin, tip.angle, game.table)
+  const layout = session.placementPreview ?? game.shotBalls
+  const tip = resolveAim(layout, layout[0]!, game.aim, game.table)
+  const mask = spinMask(layout, tip.angle, game.table)
   element('spin').hidden = gesture !== 'spin'
   document.body.style.setProperty('--tip-x', `${50 + tip.side * 50}%`)
   document.body.style.setProperty('--tip-y', `${50 - tip.top * 50}%`)
@@ -412,7 +413,7 @@ export function display(session: Session, view: View, language: Language) {
     feedback = snooker ? t.raiseHint : t.raisePoolHint
   } else if (gesture === 'spin') {
     status = t.spin
-    if (mask) feedback = t.railLimit
+    if (mask) feedback = t.tipLimit
   } else if (gesture === 'zoom') status = t.zoom
   else if (session.free) {
     status = t.look

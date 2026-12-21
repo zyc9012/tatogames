@@ -1,4 +1,4 @@
-import { maxElevation, maxSpeed, maxSpin, minimumTop, type Ball } from './physics.ts'
+import { maxElevation, maxSpeed, maxSpin, minimumTop, rearObstacles, type Ball } from './physics.ts'
 import { clamp, cueLine, poolTable, type Point, type Table } from './table.ts'
 
 export function aim() {
@@ -10,20 +10,13 @@ export const restingTilt = 0.047
 
 export function cueElevation(balls: Ball[], cue: Point, aim: Aim, table: Table) {
   const { radius, cueClearance } = table
-  const { x, z, sin, cos, distance } = cueLine(cue, aim.angle, aim.side, table)
+  const { distance } = cueLine(cue, aim.angle, aim.side, table)
   const tipHeight = radius * (1 + aim.top)
   let clearance = Math.atan2(cueClearance - tipHeight, distance)
 
-  for (const other of balls) {
-    if (!other.id || other.pocket !== null) continue
-    const dx = other.x - x
-    const dz = other.z - z
-    const behind = dz * cos - dx * sin
-    const lateral = dx * cos + dz * sin
-    const span = (radius + 0.009) ** 2 - lateral ** 2
-    if (behind > 0 && span > 0) {
-      clearance = Math.max(clearance, Math.atan2(radius + Math.sqrt(span) - tipHeight, behind))
-    }
+  for (const { behind, rise } of rearObstacles(cue, aim.angle, aim.side, table, balls)) {
+    const sine = (rise - radius * aim.top) / behind
+    if (sine > 0) clearance = Math.max(clearance, Math.asin(Math.min(1, sine)))
   }
 
   // The small resting rake of the cue is the neutral stroke.
@@ -55,38 +48,39 @@ export function circleTop(side: number) {
   return Math.sqrt(maxSpin ** 2 - side ** 2)
 }
 
-export function limitSpin(cue: Point, angle: number, side: number, top: number, table = poolTable) {
+export function limitSpin(cue: Point, angle: number, side: number, top: number, table = poolTable, balls: readonly Ball[] = []) {
+  const floorAt = (offset: number) => minimumTop(cue, angle, offset, table, balls)
   const scale = Math.max(1, Math.hypot(side, top) / maxSpin)
-  const floor = minimumTop(cue, angle, side / scale, table)
+  const floor = floorAt(side / scale)
   if (top / scale >= floor) return { side: side / scale, top: top / scale, minTop: floor }
 
   // Keep the requested side when lifting the tip. If the whole column is
-  // blocked, find where the sloping rail limit meets the upper tip circle.
+  // blocked, find where the obstacle limit meets the upper tip circle.
   let x = clamp(side, maxSpin)
-  if (minimumTop(cue, angle, x, table) > circleTop(x)) {
+  if (floorAt(x) > circleTop(x)) {
     let inside = 0
     let outside = x
     while (Math.abs(outside - inside) > 1e-10) {
       const mid = (inside + outside) / 2
-      if (minimumTop(cue, angle, mid, table) > circleTop(mid)) outside = mid
+      if (floorAt(mid) > circleTop(mid)) outside = mid
       else inside = mid
     }
     x = inside
   }
 
-  const minTop = minimumTop(cue, angle, x, table)
+  const minTop = floorAt(x)
   return { side: x, top: Math.max(minTop, clamp(top, circleTop(x))), minTop }
 }
 
 // Trial shots and the live cue must clear the same cushions and intervening balls.
 export function resolveAim(balls: Ball[], cue: Point, aim: Aim, table: Table) {
-  const tip = { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top, table) }
+  const tip = { ...aim, ...limitSpin(cue, aim.angle, aim.side, aim.top, table, balls) }
   return { ...tip, elevation: cueElevation(balls, cue, tip, table) }
 }
 
-export function adjustSpin(aim: Aim, dx: number, dy: number, cue: Point, table = poolTable) {
-  const start = limitSpin(cue, aim.angle, aim.side, aim.top, table)
-  const tip = limitSpin(cue, aim.angle, start.side + dx * 0.005, start.top - dy * 0.005, table)
+export function adjustSpin(aim: Aim, dx: number, dy: number, cue: Point, table = poolTable, balls: readonly Ball[] = []) {
+  const start = limitSpin(cue, aim.angle, aim.side, aim.top, table, balls)
+  const tip = limitSpin(cue, aim.angle, start.side + dx * 0.005, start.top - dy * 0.005, table, balls)
   aim.side = tip.side
   aim.top = tip.top
 }
