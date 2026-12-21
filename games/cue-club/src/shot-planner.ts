@@ -1,6 +1,7 @@
 import type { Difficulty, Match, MatchChoice } from './match.ts'
 import { aimedContact, ball, canPlace, maxSpeed, objectPath, Simulation, type Ball } from './physics.ts'
 import { ShotLog } from './rules.ts'
+import { dPositions, type Colour } from './snooker-table.ts'
 import { aim, resolveAim, type Aim } from './stroke.ts'
 import { headSpot, poolTable, type Point, type Table } from './table.ts'
 
@@ -13,6 +14,7 @@ export interface ComputerShot {
   speed: number
   push?: boolean
   call?: { ball: number; pocket: number } | 'safety'
+  colour?: Colour
 }
 
 export type ComputerAction = ComputerShot | { type: MatchChoice }
@@ -108,6 +110,7 @@ export function potLines(position: Position, targets: Ball[], table: Table, comb
   const diameter = 2 * table.radius
   const lines = []
   const starts: (Point | null)[] = [null]
+  if (hand === 'd') starts.push(...dPositions(balls, 2))
   if (hand === 'head') {
     for (const x of [0, -0.2, 0.2, -0.45, 0.45]) {
       const place = { x, z: headSpot + 0.08 }

@@ -226,7 +226,7 @@ export class Session {
   }
 
   selectColour(id: number | null) {
-    if (!this.match?.frame || this.free || this.game.rolling ||
+    if (!this.match?.frame || this.match.computerTurn || this.free || this.game.rolling ||
       (this.gesture !== 'aim' && this.gesture !== 'call')) return
 
     if (!this.match.nominateColour(id)) {

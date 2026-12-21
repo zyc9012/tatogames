@@ -58,7 +58,7 @@ export class Match extends Game {
     if (![1, 3, 5].includes(options.raceTo) || ![0, 30, 60].includes(options.seconds)) {
       throw new RangeError('Invalid match format')
     }
-    if (options.computer && (discipline === 'snooker' || !difficulties.includes(options.computer.difficulty))) {
+    if (options.computer && !difficulties.includes(options.computer.difficulty)) {
       throw new RangeError('Invalid computer opponent')
     }
 

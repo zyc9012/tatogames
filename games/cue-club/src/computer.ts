@@ -2,11 +2,13 @@ import type { EightPosition } from './eight-ai.ts'
 import type { Difficulty, Match } from './match.ts'
 import type { NinePosition } from './nine-ai.ts'
 import type { ComputerAction, ComputerShot } from './shot-planner.ts'
+import type { SnookerPosition } from './snooker-ai.ts'
 import { ease } from './stroke.ts'
 
 export type ComputerRequest = { difficulty: Difficulty } & (
   | { discipline: 'eight'; position: EightPosition }
   | { discipline: 'nine'; position: NinePosition }
+  | { discipline: 'snooker'; position: SnookerPosition }
 )
 
 function requestFor(match: Match): ComputerRequest {
@@ -15,7 +17,10 @@ function requestFor(match: Match): ComputerRequest {
   const { difficulty } = match.options.computer!
   if (discipline === 'eight') return { discipline, difficulty, position: { ...position, group, result } }
   if (discipline === 'nine') return { discipline, difficulty, position: { ...position, pushOut, tableOffered } }
-  throw new Error('Unsupported computer discipline')
+  if (!match.frame) throw new Error('Missing snooker frame')
+  const { points, on, freeBall, decision, replay, misses } = match.frame
+  const frame = { points, on, freeBall, decision, replay, misses }
+  return { discipline, difficulty, position: { ...position, turn: match.turn, frame } }
 }
 
 // Set the declaration before the wind-up, so the HUD and referee see
@@ -28,6 +33,10 @@ export function prepareShot(match: Match, plan: ComputerShot) {
     const safe = call === 'safety'
     if (safe !== match.safety) match.toggleSafety()
     if (!safe) match.call = call
+  }
+  if (match.frame?.canNominate) {
+    if (match.frame.on === 'colour' && !plan.colour) return false
+    if (!match.nominateColour(plan.colour ?? null)) return false
   }
   return match.canStrike
 }
@@ -50,6 +59,10 @@ export class Computer {
 
   get pushing() {
     return this.action?.type === 'shot' && this.action.push
+  }
+
+  get choice() {
+    return this.action && this.action.type !== 'shot' ? this.action.type : null
   }
 
   stopThinking() {
@@ -112,6 +125,8 @@ export class Computer {
     this.elapsed += seconds * (match.options.computer!.fast ? 3 : 1)
     if (this.thinking) return null
     if (action.type !== 'shot') {
+      // Give the player time to read a foul ruling before moving the balls.
+      if (match.discipline !== 'nine' && this.elapsed < 1.5) return null
       match.choose(action.type)
       this.reset()
       return null

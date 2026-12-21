@@ -9,7 +9,7 @@ export type SnookerResult = 'pot' | 'noPot' | 'noContact' | 'wrongFirst' | 'wron
 
 const diameter = 2 * snookerTable.radius
 
-function onBall(id: number, on: BallOn) {
+export function onBall(id: number, on: BallOn) {
   if (on === 'red') return id > 0 && id <= 15
   if (on === 'colour') return isColour(id)
   return id === on

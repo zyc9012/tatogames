@@ -35,16 +35,16 @@ export function snookerRack() {
   return [ball(0, -0.135, baulk + 0.11), ...triangle, ...placed]
 }
 
-export function* dPositions(balls: Ball[]) {
+export function* dPositions(balls: Ball[], rings = 32) {
   // Check the boundary as well as the interior when testing an in-hand snooker.
   const points = [{ x: -0.135, z: baulk + 0.11 }, { x: 0.135, z: baulk + 0.11 }]
   for (const p of points) if (canPlace(balls, 0, p, snookerTable)) yield p
 
-  for (let ring = 32; ring >= 0; ring--) {
+  for (let ring = rings; ring >= 0; ring--) {
     const steps = Math.max(1, 4 * ring)
     for (let i = 0; i <= steps; i++) {
       const a = Math.PI * i / steps
-      const r = ring * dRadius / 32
+      const r = ring * dRadius / rings
       const p = { x: r * Math.cos(a), z: baulk + r * Math.sin(a) }
       if (inD(p) && canPlace(balls, 0, p, snookerTable)) yield p
     }
