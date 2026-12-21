@@ -58,7 +58,7 @@ export class Match extends Game {
     if (![1, 3, 5].includes(options.raceTo) || ![0, 30, 60].includes(options.seconds)) {
       throw new RangeError('Invalid match format')
     }
-    if (options.computer && (discipline !== 'nine' || !difficulties.includes(options.computer.difficulty))) {
+    if (options.computer && (discipline === 'snooker' || !difficulties.includes(options.computer.difficulty))) {
       throw new RangeError('Invalid computer opponent')
     }
 
@@ -91,7 +91,7 @@ export class Match extends Game {
     return this.winner === null && !this.decision
   }
 
-  // The second seat also owns the play-or-pass decision after a push-out.
+  // The second seat owns both strokes and any pending referee choices.
   get computerTurn() {
     return !!this.options.computer && this.turn === 1 && this.winner === null
   }

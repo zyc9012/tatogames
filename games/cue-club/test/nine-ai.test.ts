@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { Match, type Difficulty, type MatchOptions } from '../src/match.ts'
-import { planNine, type ComputerShot } from '../src/nine-ai.ts'
+import { planNine } from '../src/nine-ai.ts'
 import { ball, rack, type Hit } from '../src/physics.ts'
+import type { ComputerShot } from '../src/shot-planner.ts'
 import { headSpot } from '../src/table.ts'
 
 const options: MatchOptions = {
@@ -130,7 +131,6 @@ test('a push-out is declared before the shot and the human can return the table'
 })
 
 test('a human concession during computer aim never awards the human a win', () => {
-  assert.throws(() => new Match({ ...options, discipline: 'eight' }), RangeError)
   const match = new Match(options)
   match.concede()
   assert.deepEqual(match.score, [0, 1])

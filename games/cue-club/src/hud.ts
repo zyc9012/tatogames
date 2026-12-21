@@ -207,7 +207,7 @@ function menu(session: Session, language: Language) {
   element('prompt').hidden = state === 'playing' || state === 'edit'
   element('turnInfo').hidden = element('matchMenu').hidden = element('scoreboard').hidden = !match
   element('disciplines').hidden = element('firstShot').hidden = button('versus').hidden = !!match
-  button('computer').hidden = !!match || !nine
+  button('computer').hidden = !!match || snooker
   element('spectateHelp').hidden = !match?.options.computer
   button('eight').setAttribute('aria-pressed', String(!nine && !snooker))
   button('nine').setAttribute('aria-pressed', String(nine))
@@ -215,7 +215,8 @@ function menu(session: Session, language: Language) {
   button('enter').hidden = !!match && !match.active && !match.computerTurn
   const practice = snooker ? t.snookerPractice : nine ? t.ninePractice : t.practice
   const versus = snooker ? t.snookerMatch : nine ? t.nineMatch : t.match
-  write(element('subtitle'), match?.options.computer ? `${t.nineBall} · ${t.computer}` : match ? versus : practice)
+  const mode = snooker ? t.snooker : nine ? t.nineBall : t.eightBall
+  write(element('subtitle'), match?.options.computer ? `${mode} · ${t.computer}` : match ? versus : practice)
   document.querySelector('canvas')!.setAttribute('aria-label', snooker ? t.snookerTable : t.table)
   write(element('single'), snooker ? t.singleFrame : t.single)
   write(element('resetLabel'), match ? t.restartMatch : t.reset)
@@ -225,16 +226,17 @@ function menu(session: Session, language: Language) {
   write(element('callLabel'), snooker ? t.nominate : t.callKey)
   button('pushOut').hidden = !match?.pushOut || match.computerTurn
 
-  const short = match?.result === 'shortBreak'
-  const offered = match?.tableOffered && !match.computerTurn
+  const choosing = !!match?.decision && !match.computerTurn
+  const short = choosing && match.result === 'shortBreak'
+  const offered = choosing && match.tableOffered
   button('accept').hidden = !short && !offered
   button('passBack').hidden = !offered
-  button('replace').hidden = !match?.frame?.replay
+  button('replace').hidden = !offered || !match.frame?.replay
   write(button('accept'), snooker ? t.acceptFrame : t.accept)
   write(button('passBack'), match?.frame?.decision === 'foul' ? t.askAgain : t.passBack)
   button('giveBreak').hidden = !short
-  button('spot').hidden = match?.discipline !== 'eight' || !match.decision || short
-  button('takeBreak').hidden = match?.discipline !== 'eight' || !match.decision
+  button('spot').hidden = !choosing || match.discipline !== 'eight' || short
+  button('takeBreak').hidden = !choosing || match.discipline !== 'eight'
   element('breakdown').hidden = !match || match.winner === null
   button('nextRack').hidden = !match || match.winner === null || match.finished
   button('rematch').hidden = !match?.finished
@@ -248,7 +250,8 @@ function menu(session: Session, language: Language) {
   write(button('concede'), snooker ? t.concedeFrame : t.concede)
   write(button('nextRack'), snooker ? t.nextFrame : t.nextRack)
   button('concede').hidden = !match.active || match.rolling
-  button('safety').disabled = state !== 'playing' || match.breaking || match.rolling
+  button('safety').hidden = match.computerTurn
+  button('safety').disabled = state !== 'playing' || match.computerTurn || match.breaking || match.rolling
   button('safety').setAttribute('aria-pressed', String(match.safety))
   button('pushOut').disabled = state !== 'playing' || match.computerTurn || match.rolling || !!session.free
   button('pushOut').setAttribute('aria-pressed', String(match.pushOut === 'declared'))
@@ -263,7 +266,7 @@ function menu(session: Session, language: Language) {
   if (snooker && match.result === 'conceded') ruling = t.gaveFrame
   else if (match.options.computer && match.result === 'conceded') ruling = t.gaveRack
   else if (match.options.computer && match.result === 'threeFouls' && match.winner === 1) ruling = t.yourFouls
-  else if (match.computerTurn && match.tableOffered) ruling = t.aiChoosing
+  else if (match.computerTurn && match.decision) ruling = t.aiChoosing
   else if (match.frame?.penalty && match.result) ruling += ` ${t.penalty.replace('{n}', String(match.frame.penalty))}`
   write(element('ruling'), ruling)
   let hint = ''
@@ -282,7 +285,8 @@ export function display(session: Session, view: View, language: Language) {
   const { game, match, gesture, state, selected } = session
   const t = words[language]
   const editing = state === 'edit'
-  const aiming = state === 'playing' && !game.rolling && !session.free && (gesture === 'aim' || gesture === 'stroke')
+  const aiming = state === 'playing' && !game.rolling && !session.free && !match?.computerTurn &&
+    (gesture === 'aim' || gesture === 'stroke')
   const automatic = aiming && (match || !game.result) ? game.automaticCall : null
   const { ball, pocket } = gesture === 'call' ? session.draft : automatic ?? game.call
   const { radius, pockets, snooker } = game.table
@@ -339,7 +343,7 @@ export function display(session: Session, view: View, language: Language) {
   document.body.style.setProperty('--tip-y', `${50 - tip.top * 50}%`)
   document.body.style.setProperty('--spin-mask', mask)
 
-  let status = session.fine ? t.fine : t.aim
+  let status = session.fine ? t.fine : match?.options.computer ? t.yourShot : t.aim
   let feedback = ''
 
   if (state === 'handoff' && match) {
@@ -348,8 +352,9 @@ export function display(session: Session, view: View, language: Language) {
       match.tableOffered ? t.tableChoice : match.decision ? t.choose : t.turn
   } else if (state === 'paused') status = t.pause
   else if (match?.computerTurn) {
-    status = game.rolling ? t.rolling : match.tableOffered ? t.aiChoosing : session.computer.thinking ? t.thinking : t.liningUp
-    const rule = session.computer.pushing || match.pushOut === 'declared' ? t.aiPush :
+    status = game.rolling ? t.rolling : match.decision ? t.aiChoosing : session.computer.thinking ? t.thinking : t.liningUp
+    const rule = match.safety ? t.aiSafety : ball !== null && pocket !== null ? `${t.aiCall} ${ball} → ${t.pocket} ${pocket + 1}` :
+      session.computer.pushing || match.pushOut === 'declared' ? t.aiPush :
       match.hand && match.result ? t[match.result] : ''
     feedback = [rule, t.watching].filter(Boolean).join(' · ')
   } else if (game.rolling) status = t.rolling
@@ -375,7 +380,6 @@ export function display(session: Session, view: View, language: Language) {
     feedback = t.observe
   } else if (frame && match) feedback = snookerHint(match, language)
   else if (nine && match) {
-    if (match.options.computer && !session.fine) status = t.yourShot
     feedback = nineHint(match, language)
     if (match.options.computer && match.hand && match.result) feedback = `${t[match.result]} · ${feedback}`
   } else if (nine && lowest !== null && !game.result && state === 'playing') {

@@ -1,6 +1,36 @@
-import type { Match } from './match.ts'
-import type { ComputerAction, NineRequest } from './nine-ai.ts'
+import type { EightPosition } from './eight-ai.ts'
+import type { Difficulty, Match } from './match.ts'
+import type { NinePosition } from './nine-ai.ts'
+import type { ComputerAction, ComputerShot } from './shot-planner.ts'
 import { ease } from './stroke.ts'
+
+export type ComputerRequest = { difficulty: Difficulty } & (
+  | { discipline: 'eight'; position: EightPosition }
+  | { discipline: 'nine'; position: NinePosition }
+)
+
+function requestFor(match: Match): ComputerRequest {
+  const { balls, breaking, hand, spinStrength, discipline, group, result, pushOut, tableOffered } = match
+  const position = { balls, breaking, hand, spinStrength }
+  const { difficulty } = match.options.computer!
+  if (discipline === 'eight') return { discipline, difficulty, position: { ...position, group, result } }
+  if (discipline === 'nine') return { discipline, difficulty, position: { ...position, pushOut, tableOffered } }
+  throw new Error('Unsupported computer discipline')
+}
+
+// Set the declaration before the wind-up, so the HUD and referee see
+// the same call even on a bank, a safety or an inaccurate stroke.
+export function prepareShot(match: Match, plan: ComputerShot) {
+  if (plan.place && !match.place(0, plan.place)) return false
+  if (match.discipline === 'eight' && !match.breaking) {
+    const { call } = plan
+    if (!call) return false
+    const safe = call === 'safety'
+    if (safe !== match.safety) match.toggleSafety()
+    if (!safe) match.call = call
+  }
+  return match.canStrike
+}
 
 export class Computer {
   private worker: Worker | null = null
@@ -40,17 +70,13 @@ export class Computer {
       failed('Web Workers are unavailable')
       return
     }
-    const { balls, breaking, hand, pushOut, tableOffered, spinStrength } = match
-    const request: NineRequest = {
-      position: { balls, breaking, hand, pushOut, tableOffered, spinStrength },
-      difficulty: match.options.computer!.difficulty,
-    }
+    const request = requestFor(match)
 
     // One worker owns one decision. A queued response from a paused,
     // timed-out or replaced rack must never affect a later turn.
     let worker: Worker
     try {
-      worker = new Worker(new URL('./nine-worker.ts', import.meta.url), { type: 'module' })
+      worker = new Worker(new URL('./ai-worker.ts', import.meta.url), { type: 'module' })
     } catch (error) {
       if (!(error instanceof DOMException || error instanceof TypeError)) throw error
       failed(error)
@@ -68,8 +94,8 @@ export class Computer {
     this.timeout = window.setTimeout(() => fail('Computer planning timed out'), 8000)
     worker.onmessage = ({ data }: MessageEvent<ComputerAction>) => {
       if (worker !== this.worker) return
-      if (data.type === 'shot' && data.place && !match.place(0, data.place)) {
-        fail('Invalid computer cue placement')
+      if (data.type === 'shot' && !prepareShot(match, data)) {
+        fail('Invalid computer placement or shot declaration')
         return
       }
       this.stopThinking()

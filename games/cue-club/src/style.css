@@ -353,7 +353,7 @@ h1:lang(zh) { font-size: 1.3rem; letter-spacing: .13em; }
 
 .secondary { border: 1px solid #f6cf8685; color: var(--gold); background: #fff3d309; }
 #computer { justify-content: center; gap: .46rem; }
-[data-nine]:not([data-match]) #prompt { width: min(94vw, 34rem); }
+body:not([data-snooker], [data-match]) #prompt { width: min(94vw, 34rem); }
 [data-watching] .keys { display: none; }
 .primary:hover, .secondary:hover { filter: brightness(1.12); }
 #prompt p { margin-top: .73rem; color: #f1eadf; font-size: .89rem; }
@@ -576,7 +576,7 @@ input[type="range"] { width: 11rem; }
     bottom: calc(var(--bar) + .65rem);
   }
 
-  [data-nine]:not([data-match]) #prompt { width: min(94vw, 55rem); }
+  body:not([data-snooker], [data-match]) #prompt { width: min(94vw, 55rem); }
   #disciplines { margin: 0; }
   #disciplines button { padding-inline: .7rem; }
   #prompt #firstShot { grid-column: 1 / -1; margin: 0; }

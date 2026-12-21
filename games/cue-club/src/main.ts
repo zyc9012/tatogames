@@ -231,7 +231,7 @@ function newMatch(match: Match) {
 }
 
 function safety() {
-  if (session.match?.discipline !== 'eight' || session.free || session.gesture !== 'aim') return
+  if (session.match?.discipline !== 'eight' || session.match.computerTurn || session.free || session.gesture !== 'aim') return
   session.note = null
   session.match.toggleSafety()
   invalidate()
@@ -531,7 +531,8 @@ setup.querySelector('form')!.addEventListener('submit', event => {
 
 for (const choice of ['accept', 'spot', 'takeBreak', 'giveBreak', 'passBack', 'replace'] satisfies MatchChoice[]) {
   button(choice).addEventListener('click', () => {
-    session.match!.choose(choice)
+    if (!session.match || session.match.computerTurn) return
+    session.match.choose(choice)
     if (choice === 'giveBreak' || choice === 'passBack' || choice === 'replace') return handoff()
     session.resetView()
     play()
