@@ -3,11 +3,9 @@ import { ball, canPlace, defaultSpinStrength, validSpinStrength, type Ball } fro
 import { poolTable, snookerTable, type Point, type Table } from './table.ts'
 
 type Layout = (Point | null)[] | null
-export type Quality = 'performance' | 'balanced' | 'high'
 
 interface Profile {
   discipline: Discipline
-  quality: Quality
   sound: boolean
   sensitivity: number
   power: number
@@ -23,12 +21,6 @@ interface Profile {
 
 const key = 'cue-club.v1'
 export let storageError = false
-
-export function readQuality(value: unknown): Quality {
-  if (value === 'performance' || value === 'balanced' || value === 'high') return value
-  if (value !== undefined) console.warn('Invalid Cue Club graphics quality; using balanced.')
-  return 'balanced'
-}
 
 function readSpinStrength(value: unknown) {
   if (value === undefined) return defaultSpinStrength
@@ -79,7 +71,6 @@ function load(): Profile {
 
         return {
           discipline: known ? discipline : 'eight',
-          quality: readQuality(data.quality),
           sound, sensitivity, power, spinStrength, cueDots: cueDots === true, aimGuide: aimGuide === true, invert, follow,
           layout: readLayout(data.layout, 16), nineLayout: readLayout(data.nineLayout, 10),
           snookerLayout: readLayout(data.snookerLayout, 22, snookerTable),
@@ -95,7 +86,7 @@ function load(): Profile {
   }
 
   return {
-    discipline: 'eight', quality: 'balanced', sound: true, sensitivity: 1, power: 1, spinStrength: defaultSpinStrength,
+    discipline: 'eight', sound: true, sensitivity: 1, power: 1, spinStrength: defaultSpinStrength,
     cueDots: false, aimGuide: false, invert: false, follow: true, layout: null, nineLayout: null, snookerLayout: null,
   }
 }

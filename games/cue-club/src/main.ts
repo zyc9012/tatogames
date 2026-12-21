@@ -4,7 +4,7 @@ import { id } from '../game.json'
 import { button, display, displayClock, languages, localize, numbers } from './hud.ts'
 import { words } from './locale.ts'
 import { Match, type MatchChoice } from './match.ts'
-import { layoutKey, profile, readQuality, save, storageError } from './profile.ts'
+import { layoutKey, profile, save, storageError } from './profile.ts'
 import { Session, type Gesture, type State } from './session.ts'
 import { enableSound } from './sound.ts'
 import { View } from './view.ts'
@@ -15,7 +15,7 @@ const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const confirmation = document.querySelector<HTMLDialogElement>('#confirmation')!
 const desktop = !matchMedia('(pointer: coarse) and (hover: none)').matches
 const context = desktop ? canvas.getContext('webgl2', { antialias: true }) : null
-const view = context ? new View(canvas, context, profile.quality) : null
+const view = context ? new View(canvas, context) : null
 const session = new Session()
 
 let language = preferredLanguage()
@@ -489,16 +489,6 @@ button('sound').addEventListener('click', () => {
   invalidate()
 })
 
-const quality = document.querySelector<HTMLSelectElement>('#quality')!
-quality.value = profile.quality
-quality.addEventListener('change', () => {
-  profile.quality = readQuality(quality.value)
-  view?.resize(profile.quality)
-  save()
-  notice()
-  invalidate()
-})
-
 for (const key of ['sensitivity', 'power', 'spinStrength', 'cueDots', 'aimGuide', 'invert', 'follow'] as const) {
   const field = document.querySelector<HTMLInputElement>(`#${key}`)!
   const checkbox = key === 'cueDots' || key === 'aimGuide' || key === 'invert' || key === 'follow'
@@ -568,7 +558,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 })
 
 new ResizeObserver(() => {
-  view?.resize(profile.quality)
+  view?.resize()
   invalidate()
 }).observe(canvas)
 

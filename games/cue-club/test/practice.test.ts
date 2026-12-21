@@ -322,11 +322,11 @@ test('spin input slides along the rail limit and stays inside the tip circle', (
   assert.ok(game.cue.rollZ < 0 && game.cue.side > 0)
 })
 
-test('older profiles can enable the practice guide and cue ball dots without changing saved layouts', async t => {
+test('older profiles drop the graphics preset but keep layouts and practice preferences on save', async t => {
   const key = 'cue-club.v1'
   const layout = [{ x: 0, z: 0.4 }, { x: -0.1, z: 0 }, ...Array(14).fill(null)]
   const settings = { sound: false, sensitivity: 1, power: 1, spinStrength: 0.75, invert: true, follow: false, layout }
-  const store = new Map([[key, JSON.stringify(settings)]])
+  const store = new Map([[key, JSON.stringify({ ...settings, quality: 'performance' })]])
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 
   Object.defineProperty(globalThis, 'localStorage', {
@@ -342,7 +342,6 @@ test('older profiles can enable the practice guide and cue ball dots without cha
   })
 
   const { profile, save, layoutKey } = await import('../src/profile.ts')
-  assert.equal(profile.quality, 'balanced')
   assert.equal(profile.spinStrength, settings.spinStrength)
   assert.equal(profile.cueDots, false)
   assert.equal(profile.aimGuide, false)
@@ -354,13 +353,11 @@ test('older profiles can enable the practice guide and cue ball dots without cha
   profile[layoutKey()] = nineLayout
   profile.cueDots = true
   profile.aimGuide = true
-  profile.quality = 'performance'
   for (const spinStrength of [0, 1, 1.25, 2]) {
     profile.spinStrength = spinStrength
     save()
     assert.deepEqual(JSON.parse(store.get(key)!), {
-      ...settings, quality: 'performance', spinStrength, cueDots: true, aimGuide: true, discipline: 'nine',
-      nineLayout, snookerLayout: null,
+      ...settings, spinStrength, cueDots: true, aimGuide: true, discipline: 'nine', nineLayout, snookerLayout: null,
     })
   }
   profile.discipline = 'snooker'

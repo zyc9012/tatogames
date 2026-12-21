@@ -7,22 +7,14 @@ import {
 import { buildCue, buildTable } from './bed.ts'
 import { ballPaint, feltColor, shaftShadow, snookerPaints, softShadow, texture } from './materials.ts'
 import type { Ball, ObjectPath } from './physics.ts'
-import type { Quality } from './profile.ts'
 import { room } from './room.ts'
 import { valueOf } from './snooker-table.ts'
 import { restingTilt, type Aim } from './stroke.ts'
 import { cueLine, poolTable, radius, type Point, type Table } from './table.ts'
 
 const up = new Vector3(0, 1, 0)
-const closeBall = new SphereGeometry(radius, 64, 48)
-const midBall = new SphereGeometry(radius, 32, 24)
-const farBall = new SphereGeometry(radius, 20, 14)
+const ballGeometry = new SphereGeometry(radius, 64, 48)
 const shadowGeometry = new PlaneGeometry(0.167, 0.167)
-const qualityLimits = {
-  performance: { ratio: 1, pixels: 1_050_000 },
-  balanced: { ratio: 1.5, pixels: 2_400_000 },
-  high: { ratio: 2, pixels: 4_800_000 },
-}
 
 // A static room reflection plus analytic overhead strip lights. The highlights
 // move across the resin with the camera, independently of the rolling decals.
@@ -116,7 +108,7 @@ export class View {
   private width = 1
   private height = 1
 
-  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, quality: Quality) {
+  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     this.renderer = new WebGLRenderer({ canvas, context, antialias: true })
     this.scene.add(new HemisphereLight(0xfff7e9, 0x9888ad, 1.14))
 
@@ -141,7 +133,7 @@ export class View {
         const paint = id === 0 ? this.cuePaint : { value: ballPaint(id) }
         this.poolResin.push(resin(paint, this.environment, this.felt))
       }
-      const sphere = new Mesh(midBall, this.poolResin[id] ?? this.poolResin[0]!)
+      const sphere = new Mesh(ballGeometry, this.poolResin[id] ?? this.poolResin[0]!)
       this.table.add(sphere)
       this.balls.push(sphere)
       this.markings.push(new Quaternion().setFromEuler(new Euler(
@@ -151,7 +143,7 @@ export class View {
 
     this.table.add(this.cue, this.cueShade, this.cueShadow, this.shadows)
     this.scene.add(this.table)
-    this.resize(quality)
+    this.resize()
   }
 
   private switchTable(layout: Table) {
@@ -195,14 +187,14 @@ export class View {
     this.cuePaint.value = enabled ? this.dottedCue : this.plainCue
   }
 
-  resize(quality: Quality) {
+  resize() {
     const { clientWidth: width, clientHeight: height } = this.renderer.domElement
     if (!width || !height) return
 
     this.width = width
     this.height = height
-    const { ratio, pixels } = qualityLimits[quality]
-    this.renderer.setDrawingBufferSize(width, height, Math.min(devicePixelRatio, ratio, Math.sqrt(pixels / (width * height))))
+    const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(3_000_000 / (width * height)))
+    this.renderer.setDrawingBufferSize(width, height, ratio)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
   }
@@ -316,7 +308,6 @@ export class View {
     }
 
     this.camera.updateProjectionMatrix()
-    const projected = radius * this.height * this.renderer.getPixelRatio() * this.camera.projectionMatrix.elements[5] / 2
     this.shadows.count = 0
     this.cueShadow.visible = balls[0]!.pocket === null
     for (const [id, mesh] of this.balls.entries()) {
@@ -326,9 +317,6 @@ export class View {
 
       mesh.position.set(b.x, radius + b.height, b.z)
       mesh.quaternion.fromArray(b.rotation).multiply(this.markings[id]!)
-      // Select tessellation by rendered radius in pixels, not table dimensions.
-      const pixels = projected / this.camera.position.distanceTo(mesh.position)
-      mesh.geometry = pixels > 52 ? closeBall : pixels > 19 ? midBall : farBall
 
       if (b.pocket !== null) {
         const p = pockets[b.pocket]!

@@ -196,8 +196,7 @@ export function buildTable(layout: Table, guide: Vector4) {
   felt.rotation.x = -Math.PI / 2
   table.add(felt, slab(surround(layout), railHeight, 0.003, leather))
 
-  const rail = new RoundedBoxGeometry(1, 1, 1, 2, 0.035)
-  const strip = new BoxGeometry()
+  const rail = new RoundedBoxGeometry(1, 1, 1, 3, 0.035)
   const diamond = new BoxGeometry(0.011, 0.001, 0.011)
 
   for (const points of cushions) {
@@ -242,7 +241,7 @@ export function buildTable(layout: Table, guide: Vector4) {
     group.add(cap)
 
     for (const sign of [-1, 1]) {
-      const trim = new Mesh(strip, brass)
+      const trim = new Mesh(rail, brass)
       trim.scale.set(0.0021, 0.002, span - 0.028)
       trim.position.set(sign * 0.044, railHeight + 0.002, 0)
       group.add(trim)
