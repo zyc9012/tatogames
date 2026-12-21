@@ -38,8 +38,14 @@
             <path class="off" d="m16 10 5 5m0-5-5 5"/>
           </svg>
         </button>
-        <button id="help" class="tool" data-label="help" aria-keyshortcuts="H" aria-haspopup="dialog">
+        <button id="help" class="tool" data-label="help" aria-keyshortcuts="H" aria-haspopup="dialog" aria-controls="guide">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.2.7-1.5 1.2-1.5 2.4m0 3h.01"/></svg>
+        </button>
+        <button id="settings" class="tool" data-label="settings" aria-keyshortcuts="O" aria-haspopup="dialog" aria-controls="settingsDialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 2h4l.6 2.6 2.5 1.5 2.6-.7 2 3.4-2 1.8v2.8l2 1.8-2 3.4-2.6-.7-2.5 1.5L14 22h-4l-.6-2.6-2.5-1.5-2.6.7-2-3.4 2-1.8v-2.8l-2-1.8 2-3.4 2.6.7 2.5-1.5Z"/>
+            <circle cx="12" cy="12" r="3.2"/>
+          </svg>
         </button>
       </div>
     </header>
@@ -261,8 +267,17 @@
         <dt class="match-only eight-only">F</dt><dd class="match-only eight-only" data-text="safetyHelp"></dd>
         <dt class="match-only nine-only">P</dt><dd class="match-only nine-only" data-text="pushHelp"></dd>
         <dt class="match-only">T / R</dt><dd class="match-only" data-text="matchKeys"></dd>
-        <dt>Esc / H</dt><dd data-text="pauseHelp"></dd>
+        <dt>Esc / H / O</dt><dd data-text="pauseHelp"></dd>
       </dl>
+    </dialog>
+
+    <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+      <form method="dialog">
+        <h2 id="settingsTitle" data-text="settings"></h2>
+        <button class="tool" data-label="close" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </form>
 
       <section>
         <label><span data-text="sensitivity"></span><input id="sensitivity" type="range" min="0.25" max="2" step="0.05"></label>
@@ -273,8 +288,8 @@
           <input id="spinStrength" type="range" min="0" max="2" step="0.05">
         </label>
         <label><span data-text="cueDots"></span><input id="cueDots" type="checkbox"></label>
-        <label class="practice-only"><span data-text="aimGuide"></span><input id="aimGuide" type="checkbox"></label>
-        <small class="practice-only" data-text="guideHelp"></small>
+        <label class="practice-only"><span data-text="aimGuide"></span><input id="aimGuide" type="checkbox" aria-describedby="guideHelp"></label>
+        <small class="practice-only" id="guideHelp" data-text="guideHelp"></small>
         <label><span data-text="invert"></span><input id="invert" type="checkbox"></label>
         <label><span data-text="follow"></span><input id="follow" type="checkbox"></label>
       </section>

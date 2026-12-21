@@ -10,7 +10,8 @@ import { enableSound } from './sound.ts'
 import { View } from './view.ts'
 
 const canvas = document.querySelector('canvas')!
-const dialog = document.querySelector<HTMLDialogElement>('#guide')!
+const guide = document.querySelector<HTMLDialogElement>('#guide')!
+const settings = document.querySelector<HTMLDialogElement>('#settingsDialog')!
 const setup = document.querySelector<HTMLDialogElement>('#setup')!
 const confirmation = document.querySelector<HTMLDialogElement>('#confirmation')!
 const desktop = !matchMedia('(pointer: coarse) and (hover: none)').matches
@@ -31,7 +32,7 @@ let clockUpdate = 0
 let focusTurn = false
 
 function modalOpen() {
-  return dialog.open || setup.open || confirmation.open
+  return guide.open || settings.open || setup.open || confirmation.open
 }
 
 function notice() {
@@ -169,7 +170,7 @@ function edit() {
   else state('edit')
 }
 
-function guide() {
+function openPanel(dialog: HTMLDialogElement) {
   pause()
   dialog.showModal()
 }
@@ -341,7 +342,8 @@ window.addEventListener('keydown', event => {
   if (event.repeat) return
   const code = event.code
 
-  if (code === 'KeyH') guide()
+  if (code === 'KeyH') openPanel(guide)
+  else if (code === 'KeyO') openPanel(settings)
   else if (code === 'Escape') {
     if (session.state === 'edit') state('ready')
     else pause()
@@ -432,7 +434,8 @@ for (const discipline of ['eight', 'nine', 'snooker'] as const) {
 }
 
 button('enter').addEventListener('click', play)
-button('help').addEventListener('click', guide)
+button('help').addEventListener('click', () => openPanel(guide))
+button('settings').addEventListener('click', () => openPanel(settings))
 button('top').addEventListener('click', overhead)
 button('edit').addEventListener('click', edit)
 button('done').addEventListener('click', edit)

@@ -70,7 +70,7 @@ svg {
 }
 
 header, footer, .brand, .tools, .languages, #rack, .readout, .actions, .editor, .keys, .keys > span,
-footer button, .tool, .primary, .choices, #guide form, dialog label {
+footer button, .tool, .primary, .choices, form[method="dialog"], dialog label {
   display: flex;
   align-items: center;
 }
@@ -481,17 +481,18 @@ dialog {
   border: 1px solid #d6af76aa;
   color: inherit;
   border-radius: 1.1rem;
-  width: min(94vw, 40rem);
+  width: min(94vw, 44rem);
   max-height: 92dvh;
 }
 
 dialog::backdrop { background: #08070f94; backdrop-filter: blur(4px); }
-#guide form, dialog label { justify-content: space-between; }
+form[method="dialog"], dialog label { justify-content: space-between; }
 dialog h2 { margin: 0; font-size: 1.57rem; }
 dialog p { margin-block: .9rem; color: #efddbd; line-height: 1.55; }
 dialog details { margin-bottom: 1rem; font-size: .9rem; }
 dialog summary { color: var(--gold); cursor: pointer; font-weight: 650; }
 #setup, #confirmation { width: min(92vw, 28rem); }
+#settingsDialog { width: min(94vw, 30rem); }
 #setup h2, #confirmation h2 { color: var(--gold); }
 dialog .choices { margin-top: 1.3rem; }
 #setup label { padding-block: .4rem; gap: 1rem; }
@@ -520,7 +521,7 @@ dt { font-weight: 750; color: var(--gold); }
 dd { color: #e6e2da; }
 dialog section { margin-top: 1rem; padding-top: .7rem; border-top: 1px solid var(--line); }
 dialog section small { display: block; line-height: 1.45; color: var(--muted); margin-bottom: .35rem; }
-dialog label { cursor: pointer; padding-block: .24rem; font-size: .9rem; }
+dialog label { cursor: pointer; padding-block: .42rem; font-size: .9rem; }
 #spinValue { margin: 0 .65rem 0 auto; color: var(--gold); font-variant-numeric: tabular-nums; }
 input { accent-color: var(--gold); cursor: pointer; }
 input[type="range"] { width: 11rem; }
@@ -584,5 +585,5 @@ input[type="range"] { width: 11rem; }
 }
 
 [data-state="unsupported"] { background: radial-gradient(ellipse at center, #243b57, #0b1020); }
-[data-state="unsupported"] :is(canvas, footer, #rack, #prompt, #sound, #help) { display: none; }
+[data-state="unsupported"] :is(canvas, footer, #rack, #prompt, #sound, #help, #settings) { display: none; }
 [data-state="unsupported"] #notice { top: 45%; background: transparent; font-size: 1.12rem; }
