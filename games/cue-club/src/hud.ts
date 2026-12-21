@@ -39,6 +39,13 @@ function write(item: Element, text: string) {
   if (item.textContent !== text) item.textContent = text
 }
 
+function toggleTool(id: string, active: boolean, label: string) {
+  const tool = button(id)
+  tool.setAttribute('aria-pressed', String(active))
+  tool.setAttribute('aria-label', label)
+  tool.title = label
+}
+
 export function localize(language: Language) {
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
   document.title = title[language]
@@ -283,9 +290,9 @@ export function display(session: Session, view: View, language: Language) {
   button('edit').disabled = game.rolling
   button('load').disabled = !profile[layoutKey()]
   button('top').setAttribute('aria-pressed', String(session.top))
-  button('sound').setAttribute('aria-pressed', String(profile.sound))
-  button('sound').title = profile.sound ? t.mute : t.unmute
-  button('sound').setAttribute('aria-label', button('sound').title)
+  toggleTool('sound', profile.sound, profile.sound ? t.mute : t.unmute)
+  const full = !!document.fullscreenElement
+  toggleTool('fullscreen', full, full ? t.exitFullscreen : t.fullscreen)
 
   let count = 0
   const reds = snooker ? redsLeft(game.balls) : 0

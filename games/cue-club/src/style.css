@@ -8,7 +8,7 @@
   --panel: #16161cf2;
   --line: #f4d59b40;
   --gutter: clamp(1rem, 1.95vw, 2.6rem);
-  --size: clamp(2.05rem, 4.4dvh, 2.8rem);
+  --size: clamp(2.05rem, min(3.9vw, 4.4dvh), 2.8rem);
   --bar: max(3.7rem, 7.8dvh);
   font-size: clamp(14px, min(1.24vw, 2.03dvh), 20px);
 }
@@ -110,7 +110,7 @@ h1:lang(zh) { font-size: 1.3rem; letter-spacing: .13em; }
 }
 
 .tool:hover, .languages button:hover, footer button:enabled:hover { background: #fff2c217; color: var(--gold); }
-#sound[aria-pressed=true] .off, #sound[aria-pressed=false] .on { display: none; }
+.tool[aria-pressed=true] .off, .tool[aria-pressed=false] .on { display: none; }
 
 #rack {
   position: absolute;
@@ -588,5 +588,5 @@ input[type="range"] { width: 11rem; }
 }
 
 [data-state="unsupported"] { background: radial-gradient(ellipse at center, #243b57, #0b1020); }
-[data-state="unsupported"] :is(canvas, footer, #rack, #prompt, #sound, #help, #settings) { display: none; }
+[data-state="unsupported"] :is(canvas, footer, #rack, #prompt, .tools .tool) { display: none; }
 [data-state="unsupported"] #notice { top: 45%; background: transparent; font-size: 1.12rem; }

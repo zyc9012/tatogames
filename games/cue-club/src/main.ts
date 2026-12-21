@@ -35,10 +35,11 @@ function modalOpen() {
   return guide.open || settings.open || setup.open || confirmation.open
 }
 
-function notice() {
+function notice(message?: string) {
   const t = words[language]
   let text = storageError || languageError ? t.storage : ''
   if (fallback && session.state === 'playing') text = t.fallback
+  if (message) text = message
   if (!desktop) text = t.unavailable
   else if (!context) text = t.webgl
   else if (context.isContextLost()) text = t.lost
@@ -173,6 +174,17 @@ function edit() {
 function openPanel(dialog: HTMLDialogElement) {
   pause()
   dialog.showModal()
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch (error) {
+    if (!(error instanceof DOMException || error instanceof TypeError)) throw error
+    console.warn('Could not change Cue Club full screen mode', error)
+    notice(words[language].screenError)
+  }
 }
 
 function reset(undo = false) {
@@ -346,7 +358,8 @@ window.addEventListener('keydown', event => {
   else if (code === 'KeyO') openPanel(settings)
   else if (code === 'Escape') {
     if (session.state === 'edit') state('ready')
-    else pause()
+    else if (session.state === 'playing') pause()
+    else if (document.fullscreenElement) void toggleFullscreen()
   } else if (code === 'KeyB') edit()
   else if (code === 'KeyR') reset()
   else if (code === 'KeyZ') reset(true)
@@ -488,6 +501,15 @@ button('sound').addEventListener('click', () => {
   profile.sound = !profile.sound
   enableSound(profile.sound)
   save()
+  notice()
+  invalidate()
+})
+
+const fullscreen = button('fullscreen')
+fullscreen.hidden = !document.fullscreenEnabled
+fullscreen.addEventListener('click', toggleFullscreen)
+
+document.addEventListener('fullscreenchange', () => {
   notice()
   invalidate()
 })
