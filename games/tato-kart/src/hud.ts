@@ -1,4 +1,5 @@
 import { asphalt, beside, circuit, frameAt } from './course.ts'
+import { launchWindow } from './jets.ts'
 import type { words } from './locale.ts'
 import { laps, replayAt, type Race, type Sample } from './race.ts'
 
@@ -8,6 +9,7 @@ const clock = document.getElementById('clock')!
 const gap = document.getElementById('gap')!
 const speed = document.getElementById('speed')!
 const tank = document.getElementById('fuel')!
+const tanks = document.getElementById('tanks')!
 const percent = document.getElementById('percent')!
 const action = document.getElementById('action')!
 const prompt = document.getElementById('prompt')!
@@ -36,22 +38,32 @@ function label(element: HTMLElement, value: string) {
 export function instruments(race: Race, trace: Sample[] | null, t: typeof words.en) {
   const ms = race.ms
   const completed = race.splits.length
-  const ready = race.charge === 1
-  const fuel = `${Math.floor(race.charge * 100)}%`
+  const ready = race.tanks > 0 && !race.nitro
+  const full = race.tanks === 2
+  const fuel = `${full ? 100 : Math.floor((race.charge - race.tanks) * 100)}%`
+  const { jets } = race
 
   label(lap, `${Math.min(laps, completed + 1)} / ${laps}`)
   label(clock, format(ms))
   label(speed, String(Math.round(race.speed * 3.6)))
   hud.classList.toggle('ready', ready)
+  hud.classList.toggle('full', full)
+  hud.classList.toggle('jet-ready', !!jets.window || (launchWindow(race.time) && !jets.kind))
+  const stock = String(race.tanks)
+  const description = t.tanks.replace('{n}', stock)
+  if (tanks.dataset.count !== stock) tanks.dataset.count = stock
+  if (tanks.getAttribute('aria-label') !== description) tanks.setAttribute('aria-label', description)
   tank.style.width = fuel
-  label(percent, fuel)
+  label(percent, full ? t.full : fuel)
 
   const touch = document.body.classList.contains('touch')
   const frame = frameAt(race.distance)
   let cue = ''
-  if (race.impact) cue = t.hit
+  if (race.time < 0) cue = touch ? t.launchTouch : t.launchKey
+  else if (race.impact) cue = t.hit
   else if (Math.cos(race.heading - frame.angle) < -0.2) cue = t.wrongWay
   else if (Math.abs(race.offset) > asphalt) cue = t.slow
+  else if (jets.kind) cue = jets.queued ? t.double : t[jets.kind]
   else if (race.drift.cue) cue = t[race.drift.cue]
   else if (race.boost) cue = t.boosting
   else if (ready) cue = touch ? t.tap : t.ready
@@ -75,11 +87,15 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
 
   let message = ''
   const last = race.splits.at(-1)
-  if (race.time < 0) message = String(Math.ceil(-race.time - 1e-9))
+  if (jets.window) {
+    message = (touch ? t.touch : t.keys)[jets.window]
+    prompt.style.setProperty('--window', String(jets.windowLeft(race.time)))
+  } else if (race.time < 0) message = String(Math.ceil(-race.time - 1e-9))
   else if (race.time < 0.85) message = t.go
   else if (last && ms - last < 1800) message = `${t.lapName(completed)} · ${format(race.lapTimes[completed - 1]!)}`
 
-  prompt.classList.toggle('count', race.time < 0.85)
+  prompt.classList.toggle('count', !jets.window && race.time < 0.85)
+  prompt.classList.toggle('jet', !!jets.window)
   label(prompt, message)
 
   return ghost

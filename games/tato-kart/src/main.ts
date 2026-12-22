@@ -131,7 +131,8 @@ function show(next: Mode) {
 
 function tick(now: number) {
   if (mode === 'race') {
-    const { time, boost, impact, charge } = race
+    const { time, boost, impact, tanks, nitro } = race
+    const jet = race.jets.kind
     const completed = race.splits.length
 
     advance(race, last, now)
@@ -148,8 +149,9 @@ function tick(now: number) {
     else if (time < 0 && Math.floor(time + 1e-9) !== Math.floor(race.time + 1e-9)) play('ready')
     else if (race.splits.length > completed) play('lap')
     else if (race.impact > impact) play('hit')
-    else if (race.boost > boost) play('boost')
-    else if (charge < 1 && race.charge === 1) play('full')
+    else if (race.jets.kind && race.jets.kind !== jet && race.time >= 0) play('jet')
+    else if (race.boost > boost || race.nitro > nitro) play('boost')
+    else if (race.tanks > tanks) play('full')
 
     driveSound(race)
     draw(now)

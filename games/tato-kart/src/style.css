@@ -327,7 +327,7 @@ body.touch .keys, body:not(.touch) :is(.touch-tip, #touch) { display: none; }
 }
 
 #fuel { height: 100%; background: linear-gradient(90deg, #21adff, var(--mint)); }
-.ready #fuel { background: var(--gold); }
+.full #fuel { background: var(--gold); }
 
 .nitro {
   padding: .19em .71em;
@@ -338,6 +338,30 @@ body.touch .keys, body:not(.touch) :is(.touch-tip, #touch) { display: none; }
   letter-spacing: .04em;
   text-transform: uppercase;
   border-radius: 0 0 .4em .4em;
+}
+
+#tanks { display: flex; gap: .46em; padding-right: .14em; }
+#tanks i {
+  position: relative;
+  width: 1.75em;
+  height: .88em;
+  border-radius: .24em;
+  border: .12em solid #8bafd2;
+}
+
+#tanks i::before {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 25%;
+  height: 50%;
+  width: .24em;
+  background: #8bafd2;
+}
+
+.full #tanks i, #tanks[data-count="1"] i:first-child {
+  border-color: var(--gold);
+  background: linear-gradient(110deg, var(--gold) 41%, var(--navy) 42% 54%, var(--gold) 55%);
 }
 
 #action { font-weight: 900; text-align: right; color: var(--gold); text-shadow: 0 2px 1px var(--navy); }
@@ -356,6 +380,17 @@ body.touch .keys, body:not(.touch) :is(.touch-tip, #touch) { display: none; }
 }
 
 #prompt:empty { display: none; }
+
+#prompt.jet { color: var(--mint); overflow: hidden; }
+#prompt.jet::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: .15em;
+  background: currentColor;
+  transform-origin: left;
+  transform: scaleX(var(--window));
+}
 
 #prompt.count {
   top: 23%;
@@ -400,12 +435,14 @@ body.touch .keys, body:not(.touch) :is(.touch-tip, #touch) { display: none; }
 [data-hold] svg { width: 54%; height: 54%; stroke-width: 4; }
 [data-hold="drift"] { color: var(--navy); background: var(--gold); }
 [data-hold="brake"] { width: calc(var(--size) * .88); height: calc(var(--size) * .82); }
+[data-hold="gas"] { width: calc(var(--size) * .9); height: calc(var(--size) * .88); }
+.jet-ready [data-hold="gas"] { color: var(--navy); background: var(--mint); border-color: white; }
 
 [data-hold="nitro"] {
   position: absolute;
   right: 0;
   bottom: calc(var(--size) + .7rem);
-  height: calc(var(--size) * .74);
+  height: max(40px, var(--size) * .74);
   font-size: calc(var(--size) * .206);
 }
 
@@ -417,6 +454,15 @@ body.touch .keys, body:not(.touch) :is(.touch-tip, #touch) { display: none; }
 .touch .speed, .touch #action { text-align: center; }
 
 @media (orientation: landscape) {
+  #touch { --size: min(11.5vw, 18dvh, 5.1rem); }
+  [data-hold="gas"] {
+    position: absolute;
+    bottom: calc(var(--size) + .7rem);
+    right: calc(var(--size) + .65rem);
+    height: max(40px, var(--size) * .74);
+    font-size: calc(var(--size) * .206);
+  }
+
   .touch .dashboard {
     display: grid;
     grid-template-columns: 42% 1fr;
@@ -524,6 +570,7 @@ dialog .shortcuts { margin-top: 1rem; color: var(--gold); font-weight: 800; }
   #map { width: 29vw; }
   .touch .dashboard { bottom: calc(var(--bottom) + min(20vw, 6rem)); font-size: .87em; }
   .touch #map { top: calc(var(--top) + 3.6rem); }
+  .touch #prompt.jet { top: calc(var(--top) + 4.1rem + min(29vw, 24dvh)); }
   #prompt.count { font-size: 5.2em; }
 }
 

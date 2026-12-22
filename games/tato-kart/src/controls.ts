@@ -23,9 +23,10 @@ function sync(at?: number) {
 
   const left = active.has('left')
   const right = active.has('right')
-  // Auto throttle lets a touch driver steer and drift with just two thumbs.
+  // Auto-throttle moves the kart but must not count as a timed pedal tap.
   const next = {
-    gas: document.body.classList.contains('touch') || active.has('gas'),
+    gas: active.has('gas'),
+    autoThrottle: document.body.classList.contains('touch'),
     brake: active.has('brake'),
     steer: Number(right) - Number(left),
     both: left && right,

@@ -1,9 +1,9 @@
 import type { Race } from './race.ts'
 
-type Cue = 'ready' | 'go' | 'hit' | 'boost' | 'full' | 'lap' | 'finish'
+type Cue = 'ready' | 'go' | 'hit' | 'boost' | 'jet' | 'full' | 'lap' | 'finish'
 
 const notes: Record<Cue, number[]> = {
-  ready: [440], go: [880], hit: [92], boost: [240, 470, 660],
+  ready: [440], go: [880], hit: [92], boost: [240, 470, 660], jet: [330, 495],
   full: [880, 1320], lap: [587, 784, 988], finish: [523, 659, 784, 1047, 1319],
 }
 
@@ -74,13 +74,14 @@ export function play(cue: Cue) {
   notes[cue].forEach((pitch, i) => {
     const voice = ctx.createOscillator()
     const gain = ctx.createGain()
-    const start = ctx.currentTime + i * (cue === 'boost' ? 0.05 : 0.105)
-    const end = start + (cue === 'ready' ? 0.19 : 0.4)
+    const accelerating = cue === 'boost' || cue === 'jet'
+    const start = ctx.currentTime + i * (accelerating ? 0.05 : 0.105)
+    const end = start + (cue === 'ready' || cue === 'jet' ? 0.19 : 0.4)
 
     voice.type = cue === 'hit' ? 'sawtooth' : 'triangle'
     voice.frequency.setValueAtTime(pitch, start)
     if (cue === 'hit') voice.frequency.exponentialRampToValueAtTime(28, end)
-    if (cue === 'boost') voice.frequency.exponentialRampToValueAtTime(pitch * 2, end)
+    if (accelerating) voice.frequency.exponentialRampToValueAtTime(pitch * 2, end)
 
     gain.gain.setValueAtTime(0, start)
     gain.gain.linearRampToValueAtTime(0.46, start + 0.012)

@@ -1,5 +1,6 @@
 import { asphalt, barrier, beside, frameAt, lapLength, locate, pads, padWidth, wrapAngle } from './course.ts'
 import { Drift } from './drift.ts'
+import { Jets } from './jets.ts'
 
 export const laps = 3
 const halfWidth = 1.32
@@ -13,6 +14,7 @@ const driftSpeed = 55 / 3.6
 
 export interface Input {
   gas: boolean
+  autoThrottle?: boolean
   brake: boolean
   steer: number
   both?: boolean
@@ -59,8 +61,12 @@ export class Race {
   readonly drift = new Drift()
   slide = 0
   driftEffect = 0
+  readonly jets = new Jets()
+  // Whole units are stored tanks, the fractional part fills the next tank.
   charge = 0
-  boost = 0
+  nitro = 0
+  private pad = 0
+  private space = false
   boostEffect = 0
   impact = 0
 
@@ -75,6 +81,15 @@ export class Race {
 
   get finished() {
     return this.splits.length === laps
+  }
+
+  get tanks() {
+    return Math.floor(this.charge)
+  }
+
+  get boost() {
+    if (this.time < 0) return 0
+    return Math.max(this.nitro, this.pad, this.jets.until - this.time, 0)
   }
 
   get lapDistance() {
@@ -98,6 +113,16 @@ export class Race {
   }
 
   advance(seconds: number, input: Input) {
+    if (this.finished) return
+
+    // Check button edges at the event timestamp, even for taps shorter than a tick.
+    const now = this.time + this.pending
+    this.jets.input(now, input)
+    if (input.nitro && !this.space && this.tanks && !this.nitro && !input.brake && !this.impact && now >= 0) {
+      this.charge--
+      this.nitro = 2.4
+    }
+    this.space = input.nitro
     this.pending += seconds
 
     while (this.pending >= step - 1e-10 && !this.finished) {
@@ -113,7 +138,7 @@ export class Race {
   }
 
   private drive(input: Input) {
-    this.boost = Math.max(0, this.boost - step)
+    this.pad = Math.max(0, this.pad - step)
     this.impact = Math.max(0, this.impact - step)
 
     const change = input.steer - this.steer
@@ -121,19 +146,18 @@ export class Race {
     this.steer += Math.sign(change) * Math.min(Math.abs(change), rate * step)
 
     const rough = Math.abs(this.offset) > asphalt
+    const throttle = input.gas || !!input.autoThrottle
+    if (rough || input.brake || this.impact) this.jets.cancel()
 
-    if (input.nitro && this.charge === 1 && !this.boost && !input.brake) {
-      this.charge = 0
-      this.boost = 1.8
-    }
-
-    const boosted = this.boost > 0
-    const limit = rough ? 21 : boosted ? boostSpeed : topSpeed - Math.abs(this.steer) * 3
-    const thrust = boosted ? 35 : 19 - this.speed * 0.27
+    // Pads, nitro and jets run independently, but only the strongest thrust applies.
+    const boosted = this.nitro > 0 || this.pad > 0
+    const jet = this.jets.kind
+    const limit = rough ? 21 : boosted ? boostSpeed : jet ? 215 / 3.6 : topSpeed - Math.abs(this.steer) * 3
+    const thrust = boosted ? 35 : jet === 'launch' ? 34 : jet ? 28 : 19 - this.speed * 0.27
 
     if (input.brake) this.speed = Math.max(0, this.speed - 31 * step)
     else if (this.speed > limit) this.speed = Math.max(limit, this.speed - (rough ? 23 : 11) * step)
-    else if (input.gas || boosted) this.speed = Math.min(limit, this.speed + thrust * step)
+    else if (throttle || boosted || jet) this.speed = Math.min(limit, this.speed + thrust * step)
     else this.speed = Math.max(0, this.speed - 8 * step)
 
     this.turn(input, rough)
@@ -151,9 +175,10 @@ export class Race {
     this.checkRail(next.frame.angle)
     this.applySlip()
 
+    this.nitro = this.nitro <= step + 1e-9 ? 0 : this.nitro - step
     for (const pad of pads) {
       if (position < pad.at && position + travel >= pad.at && Math.abs(this.offset - pad.offset) <= padWidth / 2) {
-        this.boost = Math.max(this.boost, 0.76)
+        this.pad = 0.76
       }
     }
 
@@ -164,16 +189,18 @@ export class Race {
     this.boostEffect += (Math.min(1, this.boost * 3) - this.boostEffect) * step * 12
 
     this.time += step
+    this.jets.update(this.time, !!this.drift.side)
     this.recordProgress(from)
   }
 
   private turn(input: Input, rough: boolean) {
     // Let the driven wheels pull the nose away even when pinned against a rail.
-    const turningSpeed = rough && input.gas && !input.brake ? Math.max(12, this.speed) : this.speed
+    const turningSpeed = rough && (input.gas || input.autoThrottle) && !input.brake ? Math.max(12, this.speed) : this.speed
     const turnRate = Math.min(turningSpeed * 0.12, 1.84 - this.speed * 0.014)
     const eligible = this.speed >= driftSpeed && !rough && !input.brake && !this.impact
     const slip = this.facing - this.heading
-    this.drift.update(step, input, eligible, slip, this.steer, turnRate)
+    const jets = this.drift.update(step, input, eligible, slip, this.steer, turnRate)
+    if (jets) this.jets.offer(this.time + step, jets)
 
     const rate = this.drift.side ? this.drift.rate : this.steer * turnRate
     const gripTime = this.drift.side ? this.drift.gripTime : 0.045 + this.impact * 0.4
@@ -182,7 +209,10 @@ export class Race {
   }
 
   private applySlip() {
-    if (Math.abs(this.offset) > asphalt) this.drift.cancel()
+    if (Math.abs(this.offset) > asphalt) {
+      this.drift.cancel()
+      this.jets.cancel()
+    }
     const { side } = this.drift
     const angle = Math.max(0, (this.facing - this.heading) * side)
     this.slide = side * Math.min(1, angle / 0.8)
@@ -197,7 +227,7 @@ export class Race {
 
     // The tyres are still sliding and charging after the player lets go.
     const gain = Math.sqrt(Math.min(1, angle / 0.4)) * this.speed * step * 0.017
-    this.charge = Math.min(1, this.charge + gain)
+    this.charge = Math.min(2, this.charge + gain)
   }
 
   private checkRail(angle: number) {
@@ -224,7 +254,7 @@ export class Race {
     const bounce = -0.38 * normal
     this.heading = this.facing + wrapAngle(angle + Math.atan2(bounce, tangent) - this.facing)
     this.speed *= Math.hypot(tangent, bounce) * (1 - 0.22 * Math.abs(normal))
-    this.boost = 0
+    this.nitro = this.pad = 0
     this.impact = 0.42
   }
 

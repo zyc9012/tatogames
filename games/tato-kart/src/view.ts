@@ -121,11 +121,12 @@ export class View {
     const rough = Math.abs(race.offset) > asphalt
     const skid = Math.abs(race.slide) > 0.31
     this.jets.visible = race.boost > 0
-    this.jets.scale.z = 0.94 + Math.sin(race.time * 36) * 0.13
+    const pulse = race.jets.kind && !race.nitro ? Math.min(1, (race.jets.until - race.time) * 6) : 1
+    this.jets.scale.z = pulse * (0.94 + Math.sin(race.time * 36) * 0.13)
     this.sparks.visible = !reduceMotion.matches && race.speed > 7 && (rough || skid)
     if (!this.sparks.visible) return
 
-    this.sparks.material.color.setHex(rough ? 0xffca78 : race.charge === 1 ? 0xffe229 : 0x64ffff)
+    this.sparks.material.color.setHex(rough ? 0xffca78 : race.tanks ? 0xffe229 : 0x64ffff)
 
     for (let i = 0; i < this.sparks.count; i++) {
       const t = (i * 0.618 + race.time * (3 + i % 3)) % 1
