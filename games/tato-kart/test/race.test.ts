@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { asphalt, barrier, beside, frameAt, lapLength, pads, padWidth } from '../src/course.ts'
+import { barrier, beside, frameAt, lapLength, pads, padWidth } from '../src/course.ts'
 import { laps, Race, replayAt, replayLength, wall, type Input } from '../src/race.ts'
 
 const gas: Input = { gas: true, brake: false, steer: 0, drift: false, nitro: false }
@@ -71,13 +71,13 @@ test('the first bend turns the road, not the unsteered kart or its camera', () =
     assert.ok(Math.abs(race.cameraAngle) < 1e-8)
   }
 
-  assert.ok(race.impact > 0 && race.offset < -asphalt)
+  assert.ok(race.impact > 0 && race.offset < -8)
   assert.ok(frameAt(race.distance).angle > 0.4)
 
   race.advance(5, gas)
   assert.ok(Math.abs(race.facing) < 1e-8)
   race.advance(1.4, { ...gas, steer: 1 })
-  assert.ok(Math.abs(race.offset) < asphalt)
+  assert.ok(Math.abs(race.offset) < 8)
 })
 
 test('a 150 ms steering pulse sets a seven-degree heading that holds on release', () => {
@@ -179,7 +179,7 @@ function enterBend(flick = 0, delay = 0.15, throttle = gas) {
 function driftExit(flick = 0, delay = 0.15, throttle = gas) {
   const race = enterBend(flick, delay, throttle)
   for (let i = 0; i < 120 && race.drift.side; i++) race.advance(1 / 120, { ...throttle, steer: -1 })
-  assert.ok(!race.drift.side && !race.impact && Math.abs(race.offset) < asphalt)
+  assert.ok(!race.drift.side && !race.impact && Math.abs(race.offset) < wall)
   return race
 }
 
@@ -219,7 +219,7 @@ test('a tap just before grip waits for the exit, and overcorrecting forfeits the
   overshoot.advance(31 / 120, leftDrift)
   assert.ok(overshoot.facing < overshoot.heading)
   overshoot.advance(0.1, gas)
-  assert.ok(!overshoot.drift.side && Math.abs(overshoot.offset) < asphalt)
+  assert.ok(!overshoot.drift.side && !overshoot.impact && Math.abs(overshoot.offset) < wall)
   assert.equal(overshoot.jets.available, 0)
 })
 
@@ -295,7 +295,7 @@ test('a controlled slide earns more nitro per speed lost than jitter or a deep s
     const race = flyingStart()
     race.advance(ticks / 120, rightDrift)
     race.advance((48 - ticks) / 120, gas)
-    assert.ok(race.speed < straight.speed && Math.abs(race.offset) < asphalt)
+    assert.ok(race.speed < straight.speed && !race.impact && Math.abs(race.offset) < wall)
     return race.charge / (straight.speed - race.speed)
   }
 
@@ -380,7 +380,7 @@ test('rear grip returns progressively instead of unlocking a cut at 600 ms', () 
     const race = sweepingTurn()
     race.advance(ticks / 120, gas)
     race.advance(0.2, leftDrift)
-    assert.ok(!race.impact && Math.abs(race.offset) < asphalt)
+    assert.ok(!race.impact && Math.abs(race.offset) < wall)
     return race.facing - race.heading
   }
 
@@ -408,12 +408,12 @@ test('unloading in either key order can straighten the kart for a jet and immedi
   }
 })
 
-test('braking or leaving the road interrupts a slide and blocks further charge', () => {
+test('braking or contacting the rail interrupts a slide and blocks further charge', () => {
   for (const brake of [false, true]) {
     const race = flyingStart()
     race.advance(0.25, rightDrift)
     const charge = race.charge
-    if (!brake) race.offset = asphalt + 0.1
+    if (!brake) race.offset = wall
     race.advance(0.16, { ...rightDrift, brake })
     assert.ok(charge > 0)
     assert.equal(race.charge, charge)
@@ -421,15 +421,19 @@ test('braking or leaving the road interrupts a slide and blocks further charge',
   }
 })
 
-test('the tick that crosses onto the shoulder ends the drift without credit for sliding off track', () => {
-  const race = flyingStart()
-  race.advance(0.3, rightDrift)
-  const charge = race.charge
-  race.offset = asphalt - 0.01
-  race.advance(1 / 120, rightDrift)
-  assert.ok(race.offset > asphalt)
-  assert.equal(race.slide, 0)
-  assert.equal(race.charge, charge)
+test('driving and sliding near either rail cost no more speed or charge than at the center', () => {
+  function drive(offset: number) {
+    const race = flyingStart()
+    race.offset = offset
+    race.advance(0.23, gas)
+    race.advance(0.18, offset < 0 ? rightDrift : leftDrift)
+    assert.ok(!race.impact && race.charge > 0)
+    return [race.speed, race.charge, Math.abs(race.slide)]
+  }
+
+  const center = drive(0)
+  assert.deepEqual(drive(8), center)
+  assert.deepEqual(drive(-8), center)
 })
 
 test('crossing a pad on the racing line gives a free boost but missing it does not', () => {
@@ -462,7 +466,7 @@ test('a guardrail hit costs speed and directs the kart back in bounds', () => {
   }
 
   assert.ok(race.impact > 0 && race.speed < approachSpeed * 0.9)
-  assert.ok(race.offset < -asphalt && race.offset >= -wall)
+  assert.ok(race.offset < -8 && race.offset >= -wall)
   assert.ok(race.heading > 0)
   assert.equal(race.boost, 0)
 })
@@ -473,7 +477,7 @@ test('a glancing scrape carries more speed than a steep hit and neither turns th
     race.time = 0
     race.speed = 40
     race.heading = race.facing = race.cameraAngle = angle
-    race.offset = asphalt
+    race.offset = 7.5
 
     for (let i = 0; i < 120 && !race.impact; i++) race.advance(1 / 120, gas)
     assert.ok(race.impact > 0 && race.heading < 0)

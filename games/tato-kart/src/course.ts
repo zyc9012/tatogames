@@ -1,4 +1,3 @@
-export const asphalt = 7.5
 export const barrier = 10.5
 export const padWidth = 4.2
 export const padLength = 6

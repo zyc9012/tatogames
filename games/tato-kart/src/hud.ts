@@ -1,4 +1,4 @@
-import { asphalt, beside, circuit, frameAt } from './course.ts'
+import { beside, circuit, frameAt } from './course.ts'
 import { launchWindow } from './jets.ts'
 import type { words } from './locale.ts'
 import { laps, replayAt, type Race, type Sample } from './race.ts'
@@ -62,7 +62,6 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   if (race.time < 0) cue = touch ? t.launchTouch : t.launchKey
   else if (race.impact) cue = t.hit
   else if (Math.cos(race.heading - frame.angle) < -0.2) cue = t.wrongWay
-  else if (Math.abs(race.offset) > asphalt) cue = t.slow
   else if (jets.kind) cue = jets.pulses > 1 ? t.double : t[jets.kind]
   else if (race.drift.cue) cue = t[race.drift.cue]
   else if (race.boost) cue = t.boosting

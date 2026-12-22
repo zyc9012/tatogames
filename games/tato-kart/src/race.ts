@@ -1,4 +1,4 @@
-import { asphalt, barrier, beside, frameAt, lapLength, locate, pads, padWidth, wrapAngle } from './course.ts'
+import { barrier, beside, frameAt, lapLength, locate, pads, padWidth, wrapAngle } from './course.ts'
 import { Drift } from './drift.ts'
 import { Jets } from './jets.ts'
 
@@ -76,6 +76,7 @@ export class Race {
   readonly trace: Sample[] = [[0, 0, 0]]
   private pending = 0
   private touching = false
+  private pinned = false
 
   get ms() {
     return Math.max(0, Math.round(this.time * 1000))
@@ -148,22 +149,21 @@ export class Race {
     const rate = change * this.steer < 0 ? 18 : 10
     this.steer += Math.sign(change) * Math.min(Math.abs(change), rate * step)
 
-    const rough = Math.abs(this.offset) > asphalt
     const throttle = input.gas || !!input.autoThrottle
-    if (rough || input.brake || this.impact) this.jets.cancel()
+    if (input.brake || this.impact) this.jets.cancel()
 
     // Pads, nitro and jets run independently, but only the strongest thrust applies.
     const boosted = this.nitro > 0 || this.pad > 0
     const jet = this.jets.kind
-    const limit = rough ? 21 : boosted ? boostSpeed : jet ? 215 / 3.6 : topSpeed - Math.abs(this.steer) * 3
+    const limit = boosted ? boostSpeed : jet ? 215 / 3.6 : topSpeed - Math.abs(this.steer) * 3
     const thrust = boosted ? 35 : jet === 'launch' ? 34 : jet ? 28 : 19 - this.speed * 0.27
 
     if (input.brake) this.speed = Math.max(0, this.speed - 31 * step)
-    else if (this.speed > limit) this.speed = Math.max(limit, this.speed - (rough ? 23 : 11) * step)
+    else if (this.speed > limit) this.speed = Math.max(limit, this.speed - 11 * step)
     else if (throttle || boosted || jet) this.speed = Math.min(limit, this.speed + thrust * step)
     else this.speed = Math.max(0, this.speed - 8 * step)
 
-    this.turn(input, rough)
+    this.turn(input)
 
     const from = this.distance
     const road = frameAt(from)
@@ -203,10 +203,13 @@ export class Race {
     this.recordProgress(from)
   }
 
-  private turn(input: Input, rough: boolean) {
-    // Let the driven wheels pull the nose away even when pinned against a rail.
-    const turningSpeed = rough && (input.gas || input.autoThrottle) && !input.brake ? Math.max(12, this.speed) : this.speed
-    const eligible = this.speed >= driftSpeed && !rough && !input.brake && !this.impact
+  private turn(input: Input) {
+    // Rotating the kart can break contact for a tick. Keep steering authority
+    // until the driven wheels have pulled clear at normal rolling speed.
+    this.pinned = (this.pinned || this.touching) && this.speed < 12
+    const pullingAway = this.pinned && (input.gas || input.autoThrottle) && !input.brake
+    const turningSpeed = pullingAway ? 12 : this.speed
+    const eligible = this.speed >= driftSpeed && !this.touching && !input.brake && !this.impact
     const slip = this.facing - this.heading
     this.drift.update(step, input, eligible, slip, this.steer, turningSpeed)
 
@@ -215,10 +218,11 @@ export class Race {
   }
 
   private applySlip() {
-    if (Math.abs(this.offset) > asphalt) {
+    if (this.touching) {
       this.drift.cancel()
       this.jets.cancel()
     }
+
     const slip = this.drift.side ? this.facing - this.heading : 0
     const angle = Math.abs(slip)
     this.slide = Math.sign(slip) * Math.min(1, angle / 0.8)

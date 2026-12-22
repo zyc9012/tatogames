@@ -1,6 +1,6 @@
 import { DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicMaterial, BufferGeometry } from 'three'
 
-import { asphalt, beside, frameAt, locate } from './course.ts'
+import { barrier, beside, frameAt, locate } from './course.ts'
 import { rearWheel } from './kart.ts'
 import { step, type Race } from './race.ts'
 
@@ -53,7 +53,7 @@ export class SkidMarks {
       const x = origin.x + edges[i]! * cos - rearWheel.z * sin
       const z = origin.z + edges[i]! * sin + rearWheel.z * cos
       const road = locate(x, z, distance)
-      const p = beside(road.frame, Math.max(-asphalt, Math.min(asphalt, road.offset)))
+      const p = beside(road.frame, Math.max(-barrier, Math.min(barrier, road.offset)))
       const end = start + 4 + i
       this.positions.setXYZ(end, p.x, p.y + 0.035, p.z)
       this.positions.copyAt(start + i, this.positions, connected ? last * 8 + 4 + i : end)

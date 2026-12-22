@@ -4,7 +4,7 @@ import {
 } from 'three'
 
 import { buildCoast, skyDome } from './coast.ts'
-import { asphalt, barrier, beside, frameAt, locate } from './course.ts'
+import { barrier, beside, frameAt, locate } from './course.ts'
 import { buildKart, exhaust } from './kart.ts'
 import type { Race } from './race.ts'
 import { buildRoad, inTunnel } from './road.ts'
@@ -122,22 +122,21 @@ export class View {
   }
 
   private effects(race: Race) {
-    const rough = Math.abs(race.offset) > asphalt
     const skid = Math.abs(race.slide) > 0.31
     this.jets.visible = race.boost > 0
     const pulse = race.jets.kind && !race.nitro ? Math.min(1, (race.jets.until - race.time) * 6) : 1
     this.jets.scale.z = pulse * (0.94 + Math.sin(race.time * 36) * 0.13)
-    this.sparks.visible = !reduceMotion.matches && race.speed > 7 && (rough || skid)
+    this.sparks.visible = !reduceMotion.matches && race.speed > 7 && skid
     if (!this.sparks.visible) return
 
-    this.sparks.material.color.setHex(rough ? 0xffca78 : race.tanks ? 0xffe229 : 0x64ffff)
+    this.sparks.material.color.setHex(race.tanks ? 0xffe229 : 0x64ffff)
 
     for (let i = 0; i < this.sparks.count; i++) {
       const t = (i * 0.618 + race.time * (3 + i % 3)) % 1
       const side = i % 2 ? 1 : -1
-      const size = (1 - t) * (rough ? 0.23 : 0.084)
+      const size = (1 - t) * 0.084
 
-      this.particle.scale.set(size, size, size * (rough ? 1 : 4))
+      this.particle.scale.set(size, size, size * 4)
       this.particle.position.set(side * (1 + t * (0.2 + i % 5 * 0.16)) + race.slide * t,
         0.12 + Math.sin(t * Math.PI) * (0.18 + i % 5 * 0.14), 1.26 + t * 2.5)
       this.particle.rotation.set(-0.12, -side * 0.27, t * 3)

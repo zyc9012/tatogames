@@ -3,7 +3,7 @@ import {
   ShadowMaterial, Shape, ShapeGeometry,
 } from 'three'
 
-import { asphalt, barrier, beside, frameAt, lapLength, padLength, pads, padWidth, type Frame } from './course.ts'
+import { barrier, beside, frameAt, lapLength, padLength, pads, padWidth, type Frame } from './course.ts'
 import { box, drum, Shapes } from './shapes.ts'
 
 const navy = 0x112343
@@ -11,6 +11,7 @@ const red = 0xef3432
 const gold = 0xffca26
 const white = 0xfffbee
 const aqua = 0x17f8f5
+const asphalt = barrier - 0.92
 
 export function onBridge(s: number) {
   return s >= 510 && s < 630
@@ -60,8 +61,7 @@ function surface() {
       const edge = side * barrier
 
       strip(white, x - side * 0.24, x, 0.012)
-      strip(s % 8 < 4 ? 0xef4743 : white, x, x + side * 0.92, 0, 0.09)
-      strip(tunnel ? 0x246989 : 0x21b9bd, x + side * 0.92, edge, 0.09, 0)
+      strip(s % 8 < 4 ? 0xef4743 : white, x, edge)
       strip(navy, edge, edge, 0, 0.23)
       strip(s % 16 < 8 ? 0x167cb9 : 0xf8faf5, edge, edge, 0.23, 0.85)
       strip(white, edge, edge + side * 0.45, 0.85)
@@ -102,10 +102,11 @@ export function place(p: Shapes, distance: number, offset: number, yaw = 0, scal
 function startGrid(p: Shapes) {
   place(p, 0, 0)
 
-  for (let i = 0; i < 24; i++) {
+  const cell = asphalt / 15
+  for (let i = 0; i < 30; i++) {
     for (let j = 0; j < 3; j++) {
       const color = (i + j) % 2 ? navy : white
-      p.draw(box, color, (i - 11.5) * 0.625, 0.012, (j - 1) * 0.625, 0.625, 0.022, 0.625)
+      p.draw(box, color, (i - 14.5) * cell, 0.012, (j - 1) * cell, cell, 0.022, cell)
     }
   }
 
