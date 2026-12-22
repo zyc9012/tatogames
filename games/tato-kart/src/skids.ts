@@ -12,7 +12,7 @@ const halfTread = rearWheel.width * 0.4
 const edges = [-rearWheel.x, rearWheel.x].flatMap(x => [x - halfTread, x + halfTread])
 const sparkLife = 0.125
 const sparkTicks = Math.ceil(sparkLife / step)
-const sparkVertices = sparkTicks * 2 * 6
+const sparkVertices = sparkTicks * 3
 const white = new Color(0xffffff)
 
 export class SkidMarks {
@@ -105,37 +105,27 @@ export class SkidMarks {
       const t = (now - birth) / sparkLife
       if (t >= 1) break
 
+      // Alternate wheels by contact, not render frame, so each spark stays
+      // attached to the same tread edge as it fades.
+      const side = index % 2 ? 1 : -1
       const base = index * 8
+      const edge = side < 0 ? base : base + 3
       across.fromBufferAttribute(this.positions, base + 7)
       across.sub(start.fromBufferAttribute(this.positions, base + 4)).normalize()
-      for (const side of [-1, 1]) {
-        const edge = side < 0 ? base : base + 3
-        start.fromBufferAttribute(this.positions, edge)
-        end.fromBufferAttribute(this.positions, edge + 4)
-        const power = this.strength[index]! * Math.min(1, start.distanceTo(end) * 4.5) * 1.35
-        if (power < 0.05) continue
+      start.fromBufferAttribute(this.positions, edge)
+      end.fromBufferAttribute(this.positions, edge + 4)
+      const power = this.strength[index]! * Math.min(1, start.distanceTo(end) * 4.5) * 1.35
+      if (power < 0.05) continue
 
-        const phase = birth * 123 + side * 2.3 + 1.7 * Math.sin(birth * 22 + side)
-        const flicker = 0.5 + 0.5 * Math.sin(phase)
-        const spread = power * (0.12 + 0.56 * flicker ** 3) * (0.5 + 3 * t) * (1 - t)
-        const alpha = power * (1 - t ** 3)
-        tip.copy(start).lerp(end, 0.35).addScaledVector(across, side * spread)
-        tip.y += 0.65 * spread
-        draw(start, white, alpha)
-        draw(end, white, alpha)
-        draw(tip, tint, alpha * 0.8)
-
-        if (flicker > 0.82) {
-          tip.addScaledVector(across, side * (0.07 + 0.4 * t))
-          tip.y += 0.08 + 0.3 * t
-          draw(tip, white, alpha)
-          tip.y += 0.06 * power
-          draw(tip, tint, alpha)
-          tip.addScaledVector(across, side * 0.24 * power)
-          tip.y += 0.14 * power
-          draw(tip, tint, 0)
-        }
-      }
+      const phase = birth * 123 + side * 2.3 + 1.7 * Math.sin(birth * 22 + side)
+      const flicker = 0.5 + 0.5 * Math.sin(phase)
+      const spread = power * (0.08 + 0.35 * flicker ** 3) * (0.5 + 3 * t) * (1 - t)
+      const alpha = power * (1 - t ** 3)
+      tip.copy(start).lerp(end, 0.35).addScaledVector(across, side * spread)
+      tip.y += 0.5 * spread
+      draw(start, white, alpha)
+      draw(end, white, alpha)
+      draw(tip, tint, alpha * 0.8)
     }
 
     this.sparks.visible = vertex > 0

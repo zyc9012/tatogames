@@ -110,6 +110,12 @@ test('tire spray animates away from the contact after release and fades before t
   assert.ok(marks.sparks.visible)
 
   const points = marks.sparks.geometry.getAttribute('position')
+  for (let i = 0; i < marks.sparks.geometry.drawRange.count; i += 3) {
+    const ground = locate(points.getX(i), points.getZ(i), race.distance).frame.y
+    assert.ok(Math.abs(points.getY(i) - ground) < 0.05)
+    assert.ok(points.getY(i + 2) - points.getY(i) < 0.25)
+  }
+
   const before = points.array.slice()
   const version = points.version
   marks.update(race.time, tint)
