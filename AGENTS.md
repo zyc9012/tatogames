@@ -6,6 +6,10 @@ These rules apply to the entire repository, including new games.
 
 - Use npm workspaces and the root lockfile. Keep each game under `games/<id>/` with its own
   `package.json`, `game.json`, `index.html`, TypeScript source, assets and tests.
+- Organize each game's `src/` by responsibility rather than putting every module at the
+  top level. Keep the entry point and game-wide modules at the root. Use folders such as
+  `simulation/`, `render/`, `ui/`, `rules/` and `ai/` where needed. For multi-file features
+  such as tracks, group each one under `maps/<id>/` and keep shared map code in `maps/`.
 - The root page is the game library, not a game runtime. Render one equal entry per published
   game, with no featured section, dummy cards or hardcoded game list.
 - Navigate through real links: `./games/<id>/` from the lobby and `../../` from the game's
