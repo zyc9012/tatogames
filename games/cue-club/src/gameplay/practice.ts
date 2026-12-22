@@ -1,7 +1,7 @@
 import { Game, type Discipline, type Setup } from './game.ts'
 import { nineOrder } from '../rules/nine-ball.ts'
 import { ball, rack, respot, Simulation, type Ball } from '../simulation/physics.ts'
-import { cueInD, snookerRack } from '../rules/snooker-table.ts'
+import { cueInD, snookerRack } from '../rules/snooker-balls.ts'
 import { aim } from '../simulation/stroke.ts'
 import type { Point } from '../simulation/table.ts'
 

@@ -6,7 +6,7 @@ import { ball, canPlace, minimumTop, Simulation } from '../src/simulation/physic
 import { Practice } from '../src/gameplay/practice.ts'
 import { ShotLog } from '../src/rules/shared.ts'
 import { snookered, SnookerFrame } from '../src/rules/snooker.ts'
-import { colours, redsLeft, snookerRack, spotColours, spots } from '../src/rules/snooker-table.ts'
+import { colours, redsLeft, snookerRack, spotColours, spots } from '../src/rules/snooker-balls.ts'
 import { baulk, dRadius, inD, snookerTable as table } from '../src/simulation/table.ts'
 
 const options: MatchOptions = { discipline: 'snooker', names: ['A', 'B'], opener: 0, raceTo: 3, seconds: 30 }

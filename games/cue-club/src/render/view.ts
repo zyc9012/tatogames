@@ -8,7 +8,7 @@ import { buildCue, buildTable } from './bed.ts'
 import { ballPaint, feltColor, shaftShadow, snookerPaints, softShadow, texture } from './materials.ts'
 import type { Ball, ObjectPath } from '../simulation/physics.ts'
 import { room } from './room.ts'
-import { valueOf } from '../rules/snooker-table.ts'
+import { valueOf } from '../rules/snooker-balls.ts'
 import { restingTilt, type Aim } from '../simulation/stroke.ts'
 import { cueLine, poolTable, radius, type Point, type Table } from '../simulation/table.ts'
 

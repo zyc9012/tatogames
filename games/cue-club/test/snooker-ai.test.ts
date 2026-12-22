@@ -5,7 +5,7 @@ import { prepareShot } from '../src/ai/computer.ts'
 import { Match, type MatchOptions } from '../src/gameplay/match.ts'
 import { ball } from '../src/simulation/physics.ts'
 import { planSnooker } from '../src/ai/snooker-ai.ts'
-import { colours, isColour, valueOf } from '../src/rules/snooker-table.ts'
+import { colours, isColour, valueOf } from '../src/rules/snooker-balls.ts'
 import { snookered } from '../src/rules/snooker.ts'
 import { inD } from '../src/simulation/table.ts'
 

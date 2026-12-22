@@ -4,7 +4,7 @@ import { judgeNine, nineOrder, type PushOut } from '../rules/nine-ball.ts'
 import { rack, respot, Simulation, type Hit } from '../simulation/physics.ts'
 import { opponent, ShotLog, spotBall, type Hand, type Player } from '../rules/shared.ts'
 import { SnookerFrame, type SnookerResult } from '../rules/snooker.ts'
-import { isColour, snookerRack } from '../rules/snooker-table.ts'
+import { isColour, snookerRack } from '../rules/snooker-balls.ts'
 import { aim } from '../simulation/stroke.ts'
 import { headSpot, inD, pockets, type Point } from '../simulation/table.ts'
 

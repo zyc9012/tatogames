@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 import { feltColor, grain, texture, timber } from './materials.ts'
 import { batchProps, freezeProps } from './props.ts'
-import { colours, spots } from '../rules/snooker-table.ts'
+import { colours, spots } from '../rules/snooker-balls.ts'
 import { baulk, dRadius, headSpot, radius, railBack, type Table } from '../simulation/table.ts'
 
 function cloth(table: Table, guide: Vector4) {

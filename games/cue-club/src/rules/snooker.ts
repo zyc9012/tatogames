@@ -1,6 +1,6 @@
 import { aimedContact, ball, type Ball, type Direction } from '../simulation/physics.ts'
 import { opponent, type Player, type ShotLog } from './shared.ts'
-import { colours, cueInD, dPositions, isColour, redsLeft, spotColours, spots, valueOf, type Colour } from './snooker-table.ts'
+import { colours, cueInD, dPositions, isColour, redsLeft, spotColours, spots, valueOf, type Colour } from './snooker-balls.ts'
 import { snookerTable, type Point } from '../simulation/table.ts'
 
 export type BallOn = 'red' | 'colour' | Colour

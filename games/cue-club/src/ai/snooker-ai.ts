@@ -6,7 +6,7 @@ import {
   type ComputerAction, type ComputerShot, type Position,
 } from './shot-planner.ts'
 import { onBall, snookered, SnookerFrame } from '../rules/snooker.ts'
-import { dPositions, isColour, valueOf } from '../rules/snooker-table.ts'
+import { dPositions, isColour, valueOf } from '../rules/snooker-balls.ts'
 import { baulk, snookerTable as table } from '../simulation/table.ts'
 
 export interface SnookerPosition extends Position {
