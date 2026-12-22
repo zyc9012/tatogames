@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#102c2a">
+
+    <title>Gomoku</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./src/ui/style.css">
+  </head>
+
+  <body>
+    <header>
+      <div class="brand">
+        <a class="tool" href="../../" data-label="lobby">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </a>
+        <img src="./icon.svg" alt="" width="38" height="38">
+        <h1>Gomoku</h1>
+      </div>
+
+      <div class="tools">
+        <div class="languages segmented" role="group" aria-label="Language / 语言">
+          <button lang="zh-CN" aria-label="简体中文">中文</button>
+          <button lang="en" aria-label="English">EN</button>
+        </div>
+        <button class="tool" id="sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 4 5 9H2v6h3l6 5z"/>
+            <path class="volume" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>
+            <path class="silent" d="m16 9 6 6m-6 0 6-6"/>
+          </svg>
+        </button>
+        <button class="tool" id="help" data-label="how" aria-haspopup="dialog" aria-controls="guide">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M9 9a3.1 3.1 0 1 1 4.7 2.7Q12 12.5 12 14m0 3h.01"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <div class="board-frame">
+        <div class="wood">
+          <svg id="lines" viewBox="0 0 1600 1600" aria-hidden="true"></svg>
+          <div id="grid" role="grid" data-label="board" aria-describedby="controls"></div>
+          <output id="preview" aria-hidden="true" hidden></output>
+        </div>
+      </div>
+
+      <aside>
+        <div id="modes" class="segmented" role="group" data-label="mode">
+          <button data-mode="computer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 7V3m-2 0h4M8.5 12v3m7-3v3M3 12H1v3h2m18-3h2v3h-2"/>
+            </svg>
+            <span data-text="computer"></span>
+          </button>
+          <button data-mode="local">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5m2 3Q22 15 22 20"/>
+            </svg>
+            <span data-text="local"></span>
+          </button>
+        </div>
+
+        <section class="progress" aria-label="Game" data-label="game">
+          <div id="turn" role="status" aria-atomic="true">
+            <span id="stone" aria-hidden="true"></span>
+            <div>
+              <h2 id="status"></h2>
+              <p id="detail"></p>
+              <button id="retry" data-text="retry" hidden></button>
+            </div>
+          </div>
+          <dl>
+            <div><dt data-text="moves"></dt><dd id="count">0</dd></div>
+            <div><dt data-text="last"></dt><dd id="last">—</dd></div>
+          </dl>
+        </section>
+
+        <section class="options" data-label="settings">
+          <div id="computer-options">
+            <div class="field">
+              <span id="side-label" data-text="side"></span>
+              <div class="segmented" role="group" aria-labelledby="side-label">
+                <button data-human="1"><i data-stone="1"></i><span data-text="black"></span></button>
+                <button data-human="2"><i data-stone="2"></i><span data-text="white"></span></button>
+              </div>
+            </div>
+            <div class="field">
+              <span id="level-label" data-text="level"></span>
+              <div class="segmented" role="group" aria-labelledby="level-label">
+                <button data-level="easy" data-text="easy"></button>
+                <button data-level="normal" data-text="normal"></button>
+                <button data-level="hard" data-text="hard"></button>
+              </div>
+            </div>
+          </div>
+          <div id="players" hidden>
+            <div><i data-stone="1"></i><span data-text="first"></span></div>
+            <div><i data-stone="2"></i><span data-text="second"></span></div>
+          </div>
+          <div class="field">
+            <span id="rule-label" data-text="rule"></span>
+            <div class="segmented" role="group" aria-labelledby="rule-label" aria-describedby="goal">
+              <button data-rule="freestyle" data-text="freestyle"></button>
+              <button data-rule="exact" data-text="exact"></button>
+            </div>
+          </div>
+          <p id="goal"></p>
+        </section>
+
+        <div class="actions">
+          <button id="undo" aria-keyshortcuts="Z">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a6 6 0 1 1 0 12h-4M9 3 3 9l6 6"/></svg>
+            <span data-text="undo"></span>
+          </button>
+          <button id="numbers">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-3 18m10-18-3 18M4 9h17M3 15h17"/></svg>
+            <span data-text="numbers"></span>
+          </button>
+          <button class="primary" id="restart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 .6 6"/></svg>
+            <span></span>
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <footer id="controls">
+      <span class="pointer" data-text="click"></span>
+      <span class="keyboard"><kbd>← ↑ ↓ →</kbd><span data-text="navigate"></span></span>
+      <span class="keyboard"><kbd>Enter</kbd><span data-text="place"></span></span>
+      <span class="keyboard"><kbd>Z</kbd><span data-text="undo"></span></span>
+      <span class="touch" data-text="touch"></span>
+    </footer>
+    <p id="notice" role="alert"></p>
+
+    <dialog id="guide" aria-labelledby="help-title">
+      <form method="dialog">
+        <h2 id="help-title" data-text="how"></h2>
+        <button class="tool" data-label="close" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </form>
+      <p data-text="intro"></p>
+      <h3 data-text="freestyle"></h3>
+      <p data-text="freeGoal"></p>
+      <h3 data-text="exact"></h3>
+      <p data-text="exactGoal"></p>
+      <h3 data-text="input"></h3>
+      <p data-text="playHelp"></p>
+      <p data-text="undoHelp"></p>
+    </dialog>
+
+    <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-message" data-text="discard"></p>
+      <form method="dialog">
+        <button value="cancel" data-text="cancel" autofocus></button>
+        <button value="start" class="primary" data-text="restart"></button>
+      </form>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

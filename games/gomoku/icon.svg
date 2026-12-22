@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <linearGradient id="wood" x2=".35" y2="1">
+    <stop stop-color="#ffe2a1"/><stop offset="1" stop-color="#e4a65c"/>
+  </linearGradient>
+  <radialGradient id="ink" cx=".3" cy=".22" r=".76">
+    <stop stop-color="#596568"/><stop offset="1" stop-color="#101718"/>
+  </radialGradient>
+  <rect x="1" y="3" width="62" height="61" rx="13" fill="#8c552e"/>
+  <rect x="1" width="62" height="61" rx="13" fill="url(#wood)"/>
+  <path fill="none" stroke="#8c552e" stroke-width="1.8" d="M13 4v53M32 4v53M51 4v53M5 12h54M5 31h54M5 50h54"/>
+  <g fill="url(#ink)">
+    <circle cx="13" cy="50" r="8.6"/><circle cx="32" cy="31" r="8.6"/><circle cx="51" cy="12" r="8.6"/>
+  </g>
+  <g fill="#fffdf2" stroke="#ceaa7d">
+    <circle cx="13" cy="31" r="8.6"/><circle cx="32" cy="12" r="8.6"/><circle cx="51" cy="50" r="8.6"/>
+  </g>
+  <circle cx="32" cy="31" r="3" fill="#ff7559"/>
+</svg>

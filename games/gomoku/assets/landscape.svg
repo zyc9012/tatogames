@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0c2526"/><stop offset=".47" stop-color="#32615b"/>
+      <stop offset=".71" stop-color="#789483"/><stop offset="1" stop-color="#163834"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#1c4b48"/><stop offset="1" stop-color="#719081"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#123a38"/><stop offset="1" stop-color="#45746a"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fbe3a8" stop-opacity=".28"/><stop offset="1" stop-color="#d6c98f" stop-opacity="0"/>
+    </radialGradient>
+    <g id="pine">
+      <path d="M-2 0 0-95 2 0M0-90l-7 21 5-2-10 14 8-3-15 21 12-6-19 24 13-4-18 15 27-7 4 7 6-8 23 6-17-16 10 4-15-21 9 5-13-21 8 3-9-13 4 1z"/>
+    </g>
+    <g id="grove">
+      <use href="#pine" transform="translate(2 6) scale(.51 .86)"/>
+      <use href="#pine" transform="translate(25 2) scale(.67 1.2)"/>
+      <use href="#pine" transform="translate(43 9) scale(.5 .7)"/>
+      <use href="#pine" transform="translate(59 14) scale(.42 .9)"/>
+      <use href="#pine" transform="translate(78 20) scale(.7 1.42)"/>
+      <use href="#pine" transform="translate(98 25) scale(.65 1)"/>
+      <use href="#pine" transform="translate(120 24) scale(.47 .75)"/>
+      <use href="#pine" transform="translate(134 29) scale(.45 .67)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1600v960H0z"/>
+  <circle cx="134" cy="284" r="252" fill="url(#glow)"/>
+  <circle cx="134" cy="284" r="54" fill="#f2d79e" opacity=".84"/>
+  <g fill="#729283" opacity=".6">
+    <path d="M0 291q65-6 104 5l47 4-62 3-89-4zM46 313l154-4 57 4-113 5z"/>
+    <path d="M1306 341q170-9 294-4v11zM1233 377l198-11 102 9-175 2z"/>
+  </g>
+  <path stroke="#112e30" stroke-linecap="round" stroke-width="3" d="M49 206q13-3 21 9 1-13 15-18m-5-21q9-2 15 6 3-9 13-12m90 46q6-5 12 3 2-9 12-9"/>
+  <path fill="url(#mist)" d="M0 346l25 10 37 39 26 7 23 17 49-61 25-3 40-35 17 4 38-33 242 204 430-19 301-172 61 38 73 72 42-13 47-47 42-8 12-22 48-23 47 13 25-26v427H0z"/>
+  <path fill="url(#ridge)" d="M0 380l49 32 8 25 19 7 32 44 35 23 11 14 42 14 63-29 43 12 95 57 515-16 362 12 38-23 57 5 22-13 42-61 41-17 38-36 14-30 13-5 31-53 30 2v450H0z"/>
+  <path fill="#315d56" d="M0 627l46 14 82-28 87-3 107-49 549 51 466-82 79 19 34 29 106 43 58-43 86-50v255H0z"/>
+  <path fill="#739385" opacity=".56" d="M0 652l362 27 239-9 438-29 420 15 141-9v105H0z"/>
+  <path stroke="#b3c5a0" opacity=".4" stroke-width="2" d="M63 679h222m-132-21h273m784 28h167m-35-16h198"/>
+  <g fill="#173f3d">
+    <path d="M0 499q38 77 118 95l102 76 111 35 561 91 410-90 143-29 75-46 80-19v348H0z"/>
+    <use href="#grove" transform="translate(-25 518) rotate(19) scale(.63)"/>
+    <use href="#grove" transform="translate(44 572) rotate(11) scale(.49)"/>
+    <use href="#grove" transform="translate(111 601) rotate(16) scale(.7)"/>
+    <use href="#grove" transform="translate(1582 622) scale(-.75 .75)"/>
+    <use href="#grove" transform="translate(1480 661) scale(-.53 .65)"/>
+  </g>
+  <g fill="#0e2d2e">
+    <path d="M0 648l74 56 108 23 106 44 149 18 312-46 358 111 264-102 125-67 91-30 68-113 45-54v472H0z"/>
+    <use href="#grove" transform="translate(-21 659) rotate(11) scale(1.25)"/>
+    <use href="#grove" transform="translate(122 723) rotate(5) scale(.87)"/>
+    <use href="#grove" transform="translate(1617 512) scale(-1.13 1.34) rotate(42)"/>
+    <use href="#grove" transform="translate(1495 646) scale(-1.05 1.08) rotate(13)"/>
+    <use href="#grove" transform="translate(1365 709) scale(-.9 .88) rotate(8)"/>
+  </g>
+  <g fill="#081f21">
+    <path d="M0 761l238 52 218 35 394 42 418-48 197-59 135-103v280H0z"/>
+    <use href="#grove" transform="translate(-24 773) scale(1.63 1.66)"/>
+    <use href="#grove" transform="translate(187 818) scale(1.24)"/>
+    <use href="#grove" transform="translate(1603 700) scale(-1.7 1.8) rotate(19)"/>
+  </g>
+</svg>

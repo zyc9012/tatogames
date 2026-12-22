@@ -1,0 +1,19 @@
+{
+  "id": "gomoku",
+  "title": {
+    "zh": "五子棋",
+    "en": "Gomoku"
+  },
+  "description": {
+    "zh": "与电脑或身边的朋友对弈，抢先连成五子。支持自由与标准规则。",
+    "en": "Connect five against the computer or a friend on the same device. Play freestyle or exact five."
+  },
+  "category": "strategy",
+  "controls": [
+    "keyboard",
+    "mouse",
+    "touch"
+  ],
+  "icon": "icon.svg",
+  "published": true
+}
