@@ -1,5 +1,5 @@
 const en = {
-  first: 'Drift', second: 'Coast', mode: 'Time trial', track: 'Coral Bay', start: 'Start race',
+  first: 'Tato', second: 'Kart', mode: 'Time trial', track: 'Coral Bay', start: 'Start race',
   lobby: 'Back to games', help: 'How to race', close: 'Close', ghost: 'Best ghost',
   mute: 'Mute sound', unmute: 'Enable sound', pause: 'Pause race',
 
@@ -26,7 +26,7 @@ const en = {
 }
 
 const zh: typeof en = {
-  first: '漂移', second: '海岸', mode: '单人计时赛', track: '珊瑚湾', start: '开始比赛',
+  first: '土豆', second: '飞车', mode: '单人计时赛', track: '珊瑚湾', start: '开始比赛',
   lobby: '返回大厅', help: '玩法说明', close: '关闭', ghost: '纪录幽灵车',
   mute: '关闭音效', unmute: '开启音效', pause: '暂停比赛',
 

@@ -1,0 +1,18 @@
+{
+  "id": "tato-kart",
+  "title": {
+    "zh": "土豆飞车",
+    "en": "Tato Kart"
+  },
+  "description": {
+    "zh": "漂移集气，氮气冲刺，挑战自己的三圈最快纪录。",
+    "en": "Drift to charge nitro and beat your best three-lap time."
+  },
+  "category": "arcade",
+  "controls": [
+    "keyboard",
+    "touch"
+  ],
+  "icon": "icon.svg",
+  "published": true
+}

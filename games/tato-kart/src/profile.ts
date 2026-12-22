@@ -7,7 +7,7 @@ interface Profile {
   trace: Sample[] | null
 }
 
-const key = 'drift-coast.v1'
+const key = 'tato-kart.v1'
 export let storageError = false
 
 function validTrace(value: unknown): value is Sample[] {
@@ -42,12 +42,12 @@ function load(): Profile {
         }
       }
 
-      console.warn('Invalid Drift Coast save; using a fresh profile.')
+      console.warn('Invalid Tato Kart save; using a fresh profile.')
     }
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error
     storageError = error instanceof DOMException
-    console.warn('Could not read Drift Coast progress', error)
+    console.warn('Could not read Tato Kart progress', error)
   }
 
   return { sound: true, ghost: true, bestLap: null, trace: null }
@@ -65,7 +65,7 @@ export function save() {
     storageError = false
   } catch (error) {
     if (!(error instanceof DOMException)) throw error
-    console.warn('Could not save Drift Coast progress', error)
+    console.warn('Could not save Tato Kart progress', error)
     storageError = true
   }
 }
