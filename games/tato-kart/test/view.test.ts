@@ -78,3 +78,32 @@ test('tread follows slip over a slope and never connects two separate drifts', (
   marks.update(race.time + 7)
   assert.equal(marks.mesh.visible, false)
 })
+
+test('tire spray animates away from the contact after release and fades before the tread', () => {
+  const race = new Race()
+  const marks = new SkidMarks()
+  marks.follow(race)
+  race.advance(4.6, gas)
+  race.advance(0.25, { ...gas, drift: true, steer: 1 })
+  const tint = 0x58eaff
+  marks.update(race.time, tint)
+  assert.ok(marks.sparks.visible)
+
+  const points = marks.sparks.geometry.getAttribute('position')
+  const before = points.array.slice()
+  const version = points.version
+  marks.update(race.time, tint)
+  assert.deepEqual(points.array, before)
+
+  race.advance(0.04, { ...gas, brake: true })
+  assert.equal(race.slide, 0)
+  marks.update(race.time, tint)
+  assert.ok(marks.sparks.visible && points.version > version)
+  assert.notDeepEqual(points.array, before)
+  marks.update(race.time)
+  assert.ok(!marks.sparks.visible && marks.mesh.visible)
+
+  race.advance(0.15, gas)
+  marks.update(race.time, tint)
+  assert.ok(!marks.sparks.visible && marks.mesh.visible)
+})

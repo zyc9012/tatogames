@@ -1,4 +1,6 @@
-import { DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicMaterial, BufferGeometry } from 'three'
+import {
+  BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicMaterial, Vector3,
+} from 'three'
 
 import { barrier, beside, frameAt, locate } from './course.ts'
 import { rearWheel } from './kart.ts'
@@ -8,11 +10,20 @@ const lifetime = 6
 const capacity = Math.ceil(lifetime / step)
 const halfTread = rearWheel.width * 0.4
 const edges = [-rearWheel.x, rearWheel.x].flatMap(x => [x - halfTread, x + halfTread])
+const sparkLife = 0.125
+const sparkTicks = Math.ceil(sparkLife / step)
+const sparkVertices = sparkTicks * 2 * 6
+const white = new Color(0xffffff)
 
 export class SkidMarks {
   readonly mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({
     color: 0x0d1020, vertexColors: true, transparent: true, depthWrite: false,
   }))
+  readonly sparks = new Mesh(new BufferGeometry(), new MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide,
+  }))
+  private points = new Float32BufferAttribute(sparkVertices * 3, 3).setUsage(DynamicDrawUsage)
+  private tints = new Float32BufferAttribute(sparkVertices * 4, 4).setUsage(DynamicDrawUsage)
   private positions = new Float32BufferAttribute(capacity * 8 * 3, 3).setUsage(DynamicDrawUsage)
   private colors = new Float32BufferAttribute(new Float32Array(capacity * 8 * 4).fill(1), 4).setUsage(DynamicDrawUsage)
   private times = new Float64Array(capacity)
@@ -32,11 +43,17 @@ export class SkidMarks {
     this.mesh.geometry.setAttribute('color', this.colors)
     this.mesh.frustumCulled = false
     this.mesh.visible = false
+
+    this.sparks.geometry.setAttribute('position', this.points)
+    this.sparks.geometry.setAttribute('color', this.tints)
+    this.sparks.material.forceSinglePass = true
+    this.sparks.frustumCulled = false
+    this.sparks.visible = false
   }
 
   follow(race: Race) {
     this.count = this.cursor = 0
-    this.mesh.visible = false
+    this.mesh.visible = this.sparks.visible = false
     race.onSkid = state => this.stamp(state)
   }
 
@@ -66,7 +83,67 @@ export class SkidMarks {
     this.count = Math.min(capacity, this.count + 1)
   }
 
-  update(now: number) {
+  private spray(now: number, color: number) {
+    const tint = new Color(color)
+    const across = new Vector3()
+    const start = new Vector3()
+    const end = new Vector3()
+    const tip = new Vector3()
+    let vertex = 0
+
+    const draw = (p: Vector3, c: Color, alpha: number) => {
+      this.points.setXYZ(vertex, p.x, p.y, p.z)
+      this.tints.setXYZW(vertex, c.r, c.g, c.b, alpha)
+      vertex++
+    }
+
+    // Emit from past contact points in world space, not from the moving kart.
+    // Use the birth tick for variation so pausing and resizing freeze the spray.
+    for (let age = 0; age < Math.min(this.count, sparkTicks); age++) {
+      const index = (this.cursor + capacity - age - 1) % capacity
+      const birth = this.times[index]!
+      const t = (now - birth) / sparkLife
+      if (t >= 1) break
+
+      const base = index * 8
+      across.fromBufferAttribute(this.positions, base + 7)
+      across.sub(start.fromBufferAttribute(this.positions, base + 4)).normalize()
+      for (const side of [-1, 1]) {
+        const edge = side < 0 ? base : base + 3
+        start.fromBufferAttribute(this.positions, edge)
+        end.fromBufferAttribute(this.positions, edge + 4)
+        const power = this.strength[index]! * Math.min(1, start.distanceTo(end) * 4.5) * 1.35
+        if (power < 0.05) continue
+
+        const phase = birth * 123 + side * 2.3 + 1.7 * Math.sin(birth * 22 + side)
+        const flicker = 0.5 + 0.5 * Math.sin(phase)
+        const spread = power * (0.12 + 0.56 * flicker ** 3) * (0.5 + 3 * t) * (1 - t)
+        const alpha = power * (1 - t ** 3)
+        tip.copy(start).lerp(end, 0.35).addScaledVector(across, side * spread)
+        tip.y += 0.65 * spread
+        draw(start, white, alpha)
+        draw(end, white, alpha)
+        draw(tip, tint, alpha * 0.8)
+
+        if (flicker > 0.82) {
+          tip.addScaledVector(across, side * (0.07 + 0.4 * t))
+          tip.y += 0.08 + 0.3 * t
+          draw(tip, white, alpha)
+          tip.y += 0.06 * power
+          draw(tip, tint, alpha)
+          tip.addScaledVector(across, side * 0.24 * power)
+          tip.y += 0.14 * power
+          draw(tip, tint, 0)
+        }
+      }
+    }
+
+    this.sparks.visible = vertex > 0
+    this.sparks.geometry.setDrawRange(0, vertex)
+    if (vertex) this.points.needsUpdate = this.tints.needsUpdate = true
+  }
+
+  update(now: number, sparkColor?: number) {
     let visible = false
     for (let i = 0; i < this.count; i++) {
       const fade = Math.max(0, Math.min(1, (this.times[i]! + lifetime - now) / 2))
@@ -76,9 +153,11 @@ export class SkidMarks {
     }
 
     this.mesh.visible = visible
+    this.sparks.visible = false
     if (visible) {
       this.colors.needsUpdate = true
       this.mesh.geometry.setDrawRange(0, this.count * 12)
+      if (sparkColor !== undefined) this.spray(now, sparkColor)
     } else this.count = this.cursor = 0
   }
 }

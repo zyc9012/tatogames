@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CircleGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh,
+  CircleGeometry, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh,
   MathUtils, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 
@@ -36,8 +36,6 @@ export class View {
   private ghost = this.kart.body.clone()
   private ghostPaint = new MeshBasicMaterial({ color: 0x49fffd, transparent: true })
   private sun = new DirectionalLight(0xfff2d6, 1.95)
-  private sparks = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 24)
-  private particle = new Object3D()
 
   constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     this.renderer = new WebGLRenderer({ canvas, context, antialias: true })
@@ -72,9 +70,8 @@ export class View {
       if (part instanceof InstancedMesh) part.instanceColor = null
     })
 
-    this.sparks.frustumCulled = false
-    this.player.add(this.kart.body, this.jets, shadow, this.sparks)
-    this.scene.add(this.player, this.ghost, this.skids.mesh)
+    this.player.add(this.kart.body, this.jets, shadow)
+    this.scene.add(this.player, this.ghost, this.skids.mesh, this.skids.sparks)
     this.resize()
   }
 
@@ -104,8 +101,8 @@ export class View {
     position(this.player, { distance: 36, offset: 1.6, yaw: 1.06 })
     this.kart.body.rotation.z = 0
     poseDriver(this.kart.head)
-    this.skids.mesh.visible = false
-    this.ghost.visible = this.jets.visible = this.sparks.visible = false
+    this.skids.mesh.visible = this.skids.sparks.visible = false
+    this.ghost.visible = this.jets.visible = false
     this.sun.intensity = 1.95
 
     const { x, y, z } = this.player.position
@@ -120,34 +117,18 @@ export class View {
   }
 
   private effects(race: Race) {
-    const skid = Math.abs(race.slide) > 0.31
     this.jets.visible = race.boost > 0
     const pulse = race.jets.kind && !race.nitro ? Math.min(1, race.boost * 6) : 1
     this.jets.scale.z = pulse * (0.94 + Math.sin(race.time * 36) * 0.13)
-    this.sparks.visible = !reduceMotion.matches && race.speed > 7 && skid
-    if (!this.sparks.visible) return
 
-    this.sparks.material.color.setHex(race.tanks ? 0xffe229 : 0x64ffff)
-
-    for (let i = 0; i < this.sparks.count; i++) {
-      const t = (i * 0.618 + race.time * (3 + i % 3)) % 1
-      const side = i % 2 ? 1 : -1
-      const size = (1 - t) * 0.084
-
-      this.particle.scale.set(size, size, size * 4)
-      this.particle.position.set(side * (1 + t * (0.2 + i % 5 * 0.16)) + race.slide * t,
-        0.12 + Math.sin(t * Math.PI) * (0.18 + i % 5 * 0.14), 1.26 + t * 2.5)
-      this.particle.rotation.set(-0.12, -side * 0.27, t * 3)
-      this.particle.updateMatrix()
-      this.sparks.setMatrixAt(i, this.particle.matrix)
-    }
+    const sparkColor = race.tanks ? 0xffd138 : 0x58eaff
+    this.skids.update(race.time, reduceMotion.matches ? undefined : sparkColor)
   }
 
   drive(race: Race, ghost?: Pose) {
     position(this.player, race)
     this.kart.body.rotation.z = race.steer * 0.047
     poseDriver(this.kart.head, reduceMotion.matches ? undefined : race)
-    this.skids.update(race.time)
     this.sun.intensity = inTunnel(race.lapDistance) ? 0.35 : 1.95
     this.effects(race)
 
