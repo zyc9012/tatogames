@@ -1,9 +1,13 @@
-import { asphalt, barrier, frameAt, lapLength, pads, padWidth } from './course.ts'
+import { asphalt, barrier, beside, frameAt, lapLength, locate, pads, padWidth, wrapAngle } from './course.ts'
 
 export const laps = 3
-export const wall = barrier - 1.2
+const halfWidth = 1.32
+const halfLength = 1.8
+export const wall = barrier - halfWidth
 const step = 1 / 120
 const interval = 3
+const topSpeed = 180 / 3.6
+const boostSpeed = 245 / 3.6
 
 export interface Input {
   gas: boolean
@@ -34,7 +38,7 @@ export function replayAt(trace: Sample[], ms: number) {
   return {
     distance: (low + t) * interval,
     offset: (a[1] + (b[1] - a[1]) * t) / 100,
-    yaw: (a[2] + (b[2] - a[2]) * t) / 1000,
+    yaw: a[2] / 1000 + wrapAngle((b[2] - a[2]) / 1000) * t,
   }
 }
 
@@ -43,8 +47,11 @@ export class Race {
   distance = 0
   offset = 0
   speed = 0
+
+  // Travel, chassis and camera angles are clockwise from world north, in radians.
   heading = 0
   facing = 0
+  cameraAngle = 0
   steer = 0
   slide = 0
   charge = 0
@@ -55,6 +62,7 @@ export class Race {
   readonly splits: number[] = []
   readonly trace: Sample[] = [[0, 0, 0]]
   private pending = 0
+  private touching = false
 
   get ms() {
     return Math.max(0, Math.round(this.time * 1000))
@@ -64,8 +72,13 @@ export class Race {
     return this.splits.length === laps
   }
 
+  get lapDistance() {
+    return (this.distance % lapLength + lapLength) % lapLength
+  }
+
+  // Only the renderer and the compact ghost poses use road-relative yaw.
   get yaw() {
-    return this.facing + this.steer * 0.055 + this.slide * 0.42
+    return wrapAngle(this.facing - frameAt(this.distance).angle)
   }
 
   get lapTimes() {
@@ -97,10 +110,13 @@ export class Race {
   private drive(input: Input) {
     this.boost = Math.max(0, this.boost - step)
     this.impact = Math.max(0, this.impact - step)
-    this.steer += (input.steer - this.steer) * step * (input.steer ? 9 : 14)
+
+    const change = input.steer - this.steer
+    const rate = change * this.steer < 0 ? 18 : 10
+    this.steer += Math.sign(change) * Math.min(Math.abs(change), rate * step)
 
     const rough = Math.abs(this.offset) > asphalt
-    const drifting = input.drift && input.steer && this.speed > 13 && !rough && !input.brake
+    const drifting = input.drift && input.steer && this.speed > 55 / 3.6 && !rough && !input.brake
     this.slide += ((drifting ? this.steer : 0) - this.slide) * step * 8
 
     if (input.nitro && this.charge === 1 && !this.boost && !input.brake) {
@@ -109,7 +125,7 @@ export class Race {
     }
 
     const boosted = this.boost > 0
-    const limit = rough ? 21 : boosted ? 56 : 40 - Math.abs(this.steer) * 3
+    const limit = rough ? 21 : boosted ? boostSpeed : topSpeed - Math.abs(this.steer) * 3
     const thrust = boosted ? 35 : 19 - this.speed * 0.27
 
     if (input.brake) this.speed = Math.max(0, this.speed - 31 * step)
@@ -117,35 +133,32 @@ export class Race {
     else if (input.gas || boosted) this.speed = Math.min(limit, this.speed + thrust * step)
     else this.speed = Math.max(0, this.speed - 8 * step)
 
-    // Heading is relative to the road, not the world. The inner line covers
-    // more centreline metres per wheel rotation than the outside of a bend.
-    const { bend } = frameAt(this.distance)
-    const forward = this.speed * Math.cos(this.heading) / (1 - bend * this.offset)
-    const steering = (this.steer * 0.88 + this.slide * 0.65) * Math.min(1, this.speed / 18)
-    const grip = 2.3 - Math.abs(this.slide) * 0.55
-    this.heading += (steering - forward * bend * 0.9 - this.heading * grip) * step
-    this.heading = Math.max(-0.85, Math.min(0.85, this.heading))
-    this.offset += this.speed * Math.sin(this.heading) * step
+    // Let the driven wheels pull the nose away even when pinned against a rail.
+    const turningSpeed = rough && input.gas && !input.brake ? Math.max(12, this.speed) : this.speed
+    const turnRate = Math.min(turningSpeed * 0.12, 1.84 - this.speed * 0.014)
+    const slide = Math.abs(this.slide)
+    this.facing += this.steer * turnRate * (1 + slide * 0.65) * step
+
+    // Grip pulls travel toward the nose, never toward the road.
+    const gripTime = 0.045 + slide * 0.18 + this.impact * 0.4
+    this.heading += (this.facing - this.heading) * step / gripTime
 
     if (drifting) {
-      const gain = bend * this.slide > 0.004 ? 0.55 : 0.18
-      this.charge = Math.min(1, this.charge + gain * Math.abs(this.slide) * step)
+      const gain = Math.abs(this.facing - this.heading) > 0.14 ? 0.55 : 0.18
+      this.charge = Math.min(1, this.charge + gain * slide * step)
     }
 
-    if (Math.abs(this.offset) > wall) {
-      const side = Math.sign(this.offset)
-      this.offset = side * wall
-      this.heading = -side * 0.22
-
-      if (!this.impact) {
-        this.speed *= 0.57
-        this.boost = 0
-        this.impact = 0.42
-      }
-    }
-
-    const position = this.distance % lapLength
-    const travel = forward * step
+    const from = this.distance
+    const road = frameAt(from)
+    const { x, z } = beside(road, this.offset)
+    const pitch = road.pitch * Math.cos(this.heading - road.angle)
+    const move = this.speed * step * Math.cos(pitch)
+    const next = locate(x + Math.sin(this.heading) * move, z - Math.cos(this.heading) * move, from)
+    const travel = next.distance - from
+    const position = this.lapDistance
+    this.distance = next.distance
+    this.offset = next.offset
+    this.checkRail(next.frame.angle)
 
     for (const pad of pads) {
       if (position < pad.at && position + travel >= pad.at && Math.abs(this.offset - pad.offset) <= padWidth / 2) {
@@ -153,18 +166,49 @@ export class Race {
       }
     }
 
-    // Impacts deflect travel immediately, but the chassis and chase camera settle gradually.
-    this.facing += (this.heading - this.facing) * step * 11
+    // A momentary bounce must not whip the camera around on a head-on impact.
+    const follow = this.impact ? this.facing : this.heading
+    this.cameraAngle += (follow - this.cameraAngle) * step * 14
     this.boostEffect += (Math.min(1, this.boost * 3) - this.boostEffect) * step * 12
 
     this.time += step
-    this.distance += travel
+    this.recordProgress(from)
+  }
 
-    // Interpolate the crossing, rather than rounding each split to a physics tick.
+  private checkRail(angle: number) {
+    // Project the rotated kart's footprint onto the rail normal, including the bumpers.
+    const yaw = this.facing - angle
+    const limit = barrier - halfWidth * Math.abs(Math.cos(yaw)) - halfLength * Math.abs(Math.sin(yaw))
+    const scraping = this.touching
+    this.touching = Math.abs(this.offset) > limit
+    if (!this.touching) return
+
+    const side = Math.sign(this.offset)
+    this.offset = side * limit
+    const normal = Math.sin(this.heading - angle)
+    if (normal * side <= 0) return
+
+    // A rail can deflect velocity, not steer the nose. Sustained contact
+    // scrubs speed instead of repeatedly bouncing or driving along the wall.
+    const tangent = Math.cos(this.heading - angle)
+    if (scraping || this.impact || Math.abs(normal) * this.speed < 1) {
+      this.speed *= Math.abs(tangent)
+      return
+    }
+
+    const bounce = -0.38 * normal
+    this.heading = this.facing + wrapAngle(angle + Math.atan2(bounce, tangent) - this.facing)
+    this.speed *= Math.hypot(tangent, bounce) * (1 - 0.22 * Math.abs(normal))
+    this.boost = this.slide = 0
+    this.impact = 0.42
+  }
+
+  private recordProgress(from: number) {
+    // Only the first forward crossing of each marker counts, even after a U-turn.
     const next = this.trace.length * interval
-    if (this.distance < next) return
+    if (from >= next || this.distance < next) return
 
-    const crossing = Math.round((this.time - (this.distance - next) / forward) * 1000)
+    const crossing = Math.round((this.time - step * (this.distance - next) / (this.distance - from)) * 1000)
     this.trace.push([crossing, Math.round(this.offset * 100), Math.round(this.yaw * 1000)])
 
     if (next % lapLength === 0) this.splits.push(crossing)

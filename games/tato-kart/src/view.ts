@@ -4,7 +4,7 @@ import {
 } from 'three'
 
 import { buildCoast, skyDome } from './coast.ts'
-import { asphalt, beside, frameAt, lapLength } from './course.ts'
+import { asphalt, barrier, beside, frameAt, locate } from './course.ts'
 import { buildKart, exhaust } from './kart.ts'
 import type { Race } from './race.ts'
 import { buildRoad, inTunnel } from './road.ts'
@@ -16,7 +16,8 @@ function position(object: Object3D, pose: Pose) {
   const frame = frameAt(pose.distance)
   object.position.copy(beside(frame, pose.offset))
   object.rotation.set(frame.pitch, -frame.angle, 0, 'YXZ')
-  object.rotateY(-pose.yaw)
+  // Tilting the road shortens its horizontal projection, not the kart's world yaw.
+  object.rotateY(-Math.atan2(Math.sin(pose.yaw) * Math.cos(frame.pitch), Math.cos(pose.yaw)))
 }
 
 export class View {
@@ -143,7 +144,7 @@ export class View {
   drive(race: Race, ghost?: Pose) {
     position(this.player, race)
     this.kart.rotation.z = race.steer * 0.047
-    this.sun.intensity = inTunnel(race.distance % lapLength) ? 0.35 : 1.95
+    this.sun.intensity = inTunnel(race.lapDistance) ? 0.35 : 1.95
     this.effects(race)
 
     const lead = ghost ? ghost.distance - race.distance : 0
@@ -154,26 +155,30 @@ export class View {
       this.ghostPaint.opacity = Math.min(0.37, (lead - 3) * 0.09)
     }
 
-    const frame = frameAt(race.distance)
     const portrait = Math.max(0, 1 - this.width / this.height)
     const intro = reduceMotion.matches ? 0 : Math.max(0, -race.time / 3) ** 2
     const back = 8.42 + portrait * 2.25 + intro * 7
     const high = 4.16 + portrait * 1.11 + intro * 1.9
 
-    // Follow the travel direction, not the exaggerated slip of the kart body.
-    // Bound the camera's sideways travel to keep roadside signs behind it.
-    const follow = MathUtils.clamp(race.facing * 0.53, (race.offset - 7.6) / back, (race.offset + 7.6) / back)
-    const angle = frame.angle + follow
+    // Slide the camera along an obstruction rather than zooming into the driver.
+    // With a clear view, the eye and its look-ahead point lie on the same world heading.
+    const { x, y, z } = this.player.position
+    const sin = Math.sin(race.cameraAngle)
+    const cos = Math.cos(race.cameraAngle)
+    const behind = locate(x - sin * back, z + cos * back, race.distance)
+    const limit = barrier - 1
+    const eye = beside(behind.frame, MathUtils.clamp(behind.offset, -limit, limit))
+    const angle = Math.atan2(x - eye.x + sin * 3, eye.z - z + cos * 3)
+    const arm = Math.hypot(x - eye.x, z - eye.z)
+    const pitch = Math.atan2(y - eye.y, arm)
+    const tilt = Math.atan2(high - 1, arm) - Math.atan2(high - 1, back)
     const shake = reduceMotion.matches ? 0 : race.impact * Math.sin(race.time * 65) * 0.15
     const boost = reduceMotion.matches ? 0 : race.boostEffect
 
     this.camera.clearViewOffset()
     this.camera.fov = 55 + portrait * 44 + boost * 6
-    this.camera.position.copy(this.player.position)
-    this.camera.position.x -= Math.sin(angle) * back
-    this.camera.position.z += Math.cos(angle) * back
-    this.camera.position.y += high - frame.pitch * back + shake
-    this.camera.rotation.set(frame.pitch - 0.175 - portrait * 0.088, -angle,
+    this.camera.position.set(eye.x, eye.y + high + shake, eye.z)
+    this.camera.rotation.set(pitch - tilt - 0.175 - portrait * 0.088, -angle,
       reduceMotion.matches ? 0 : -race.slide * 0.038, 'YXZ')
 
     this.draw()

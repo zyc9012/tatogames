@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { asphalt, frameAt, lapLength, pads, padWidth } from '../src/course.ts'
+import { asphalt, barrier, beside, frameAt, lapLength, pads, padWidth } from '../src/course.ts'
 import { laps, Race, replayAt, replayLength, wall, type Input } from '../src/race.ts'
 
 const gas: Input = { gas: true, brake: false, steer: 0, drift: false, nitro: false }
@@ -27,13 +27,54 @@ test('the countdown holds the kart and identical driving is independent of displ
   assert.deepEqual(run(144), slow)
 })
 
+test('the first bend turns the road, not the unsteered kart or its camera', () => {
+  const race = new Race()
+  race.advance(3, gas)
+
+  for (let i = 0; i < 600 && !race.impact; i++) {
+    race.advance(1 / 120, gas)
+    if (race.impact) break
+
+    const road = frameAt(race.distance)
+    const position = beside(road, race.offset)
+    assert.ok(Math.abs(position.x) < 0.001)
+    assert.ok(Math.abs(road.angle + race.yaw) < 1e-8)
+    assert.ok(Math.abs(race.cameraAngle) < 1e-8)
+  }
+
+  assert.ok(race.impact > 0 && race.offset < -asphalt)
+  assert.ok(frameAt(race.distance).angle > 0.4)
+
+  race.advance(5, gas)
+  assert.ok(Math.abs(race.facing) < 1e-8)
+  race.advance(1.4, { ...gas, steer: 1 })
+  assert.ok(Math.abs(race.offset) < asphalt)
+})
+
+test('releasing the wheel keeps the chosen line instead of aligning with the road', () => {
+  const race = new Race()
+  race.advance(4, gas)
+  race.advance(0.15, { ...gas, steer: 1 })
+  race.advance(0.4, gas)
+  const direction = frameAt(race.distance).angle + race.yaw
+  const start = beside(frameAt(race.distance), race.offset)
+  assert.ok(direction > 0.1)
+
+  race.advance(0.45, gas)
+  const end = beside(frameAt(race.distance), race.offset)
+  const travel = Math.atan2(end.x - start.x, start.z - end.z)
+  assert.ok(Math.abs(travel - direction) < 0.001)
+  assert.ok(Math.abs(race.cameraAngle - direction) < 0.001)
+})
+
 test('steering through a drift charges nitro, which spends one full tank', () => {
   const race = new Race()
   race.advance(4.5, { ...gas, drift: true })
   assert.equal(race.charge, 0)
 
-  race.advance(0.45, { ...gas, steer: 1, drift: true })
+  race.advance(0.35, { ...gas, steer: 1, drift: true })
   assert.ok(race.offset > 0 && race.charge > 0)
+  assert.ok(race.facing > race.heading && race.heading > 0)
 
   const boost = { ...gas, nitro: true }
   race.advance(0.1, boost)
@@ -42,6 +83,7 @@ test('steering through a drift charges nitro, which spends one full tank', () =>
   race.charge = 1
   const speed = race.speed
   race.advance(0.2, boost)
+  assert.equal(race.impact, 0)
   assert.equal(race.charge, 0)
   assert.ok(race.speed > speed && race.boost > 0)
 
@@ -81,6 +123,43 @@ test('a guardrail hit costs speed and directs the kart back in bounds', () => {
   assert.equal(race.boost, 0)
 })
 
+test('a glancing scrape carries more speed than a steep hit and neither turns the nose', () => {
+  function hit(angle: number) {
+    const race = new Race()
+    race.time = 0
+    race.speed = 40
+    race.heading = race.facing = race.cameraAngle = angle
+    race.offset = asphalt
+
+    for (let i = 0; i < 120 && !race.impact; i++) race.advance(1 / 120, gas)
+    assert.ok(race.impact > 0 && race.heading < 0)
+    assert.equal(race.facing, angle)
+    assert.equal(race.cameraAngle, angle)
+    const bumper = race.offset + 1.15 * Math.cos(angle) + 1.7 * Math.sin(angle)
+    assert.ok(bumper <= barrier)
+    return race.speed
+  }
+
+  assert.ok(hit(0.15) > hit(1.1))
+})
+
+test('driving back across the start line and retracing the straight does not add ghost samples or laps', () => {
+  const race = new Race()
+  race.advance(4.5, gas)
+  const before = race.trace.slice()
+  race.facing = race.heading = Math.PI
+  race.advance(1.2, gas)
+  assert.ok(race.distance < 0 && race.lapDistance > lapLength - 30)
+
+  race.facing = race.heading = 0
+  race.advance(0.75, gas)
+  assert.ok(race.distance > 0)
+  assert.deepEqual(race.trace, before)
+  assert.equal(race.splits.length, 0)
+  race.advance(0.3, gas)
+  assert.ok(race.trace.length > before.length)
+})
+
 test('the ghost comparison stays level through acceleration and reports a delayed start', () => {
   const best = new Race()
   best.advance(6, gas)
@@ -104,7 +183,16 @@ test('three full circuits yield consistent splits and a bounded ghost that stops
   race.advance(12, { ...gas, gas: false })
   assert.equal(race.trace.length, 1)
 
-  race.advance(240, gas)
+  // Drive a conservative line with the same digital inputs as a player.
+  for (let i = 0; i < 240 * 30 && !race.finished; i++) {
+    const road = frameAt(race.distance)
+    const here = beside(road, race.offset)
+    const target = frameAt(race.distance + 12)
+    const angle = Math.atan2(target.x - here.x, here.z - target.z)
+    const error = Math.sin(angle - (road.angle + race.yaw))
+    race.advance(1 / 30, { ...gas, steer: Math.abs(error) < 0.02 ? 0 : Math.sign(error), brake: race.speed > 26 })
+  }
+
   assert.ok(race.finished)
   assert.equal(race.splits.length, 3)
   assert.equal(race.distance, laps * lapLength)

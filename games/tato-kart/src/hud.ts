@@ -47,17 +47,18 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   label(percent, fuel)
 
   const touch = document.body.classList.contains('touch')
+  const frame = frameAt(race.distance)
   let cue = ''
   if (race.impact) cue = t.hit
+  else if (Math.cos(race.heading - frame.angle) < -0.2) cue = t.wrongWay
   else if (Math.abs(race.offset) > asphalt) cue = t.slow
   else if (race.boost) cue = t.boosting
   else if (ready) cue = touch ? t.tap : t.ready
   else if (Math.abs(race.slide) > 0.33) cue = t.drift
   label(action, cue)
 
-  const frame = frameAt(race.distance)
   const { x, z } = beside(frame, race.offset)
-  marker.setAttribute('transform', `translate(${x} ${z}) rotate(${frame.angle * 180 / Math.PI})`)
+  marker.setAttribute('transform', `translate(${x} ${z}) rotate(${race.facing * 180 / Math.PI})`)
 
   const ghost = trace ? replayAt(trace, ms) : undefined
   rival.style.display = ghost ? '' : 'none'

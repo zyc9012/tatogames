@@ -19,7 +19,7 @@ function validTrace(value: unknown): value is Sample[] {
     if (!Array.isArray(sample) || sample.length !== 3 || !sample.every(Number.isSafeInteger)) return false
 
     const [time, offset, yaw] = sample
-    if (time <= last || Math.abs(offset) > wall * 100 || Math.abs(yaw) > 1400) return false
+    if (time <= last || Math.abs(offset) > wall * 100 || Math.abs(yaw) > Math.round(Math.PI * 1000)) return false
     last = time
   }
 

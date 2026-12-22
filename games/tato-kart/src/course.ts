@@ -79,6 +79,10 @@ export const circuit = sampleCircuit()
 export const lapLength = circuit.length
 export type Frame = typeof circuit[number]
 
+export function wrapAngle(angle: number) {
+  return Math.atan2(Math.sin(angle), Math.cos(angle))
+}
+
 export function frameAt(distance: number): Frame {
   const i = Math.floor(distance)
   const index = (i % lapLength + lapLength) % lapLength
@@ -93,7 +97,7 @@ export function frameAt(distance: number): Frame {
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
     z: a.z + (b.z - a.z) * t,
-    angle: a.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * t,
+    angle: a.angle + wrapAngle(turn) * t,
     pitch: a.pitch + (b.pitch - a.pitch) * t,
     bend: a.bend + (b.bend - a.bend) * t,
   }
@@ -104,5 +108,22 @@ export function beside(frame: Frame, offset: number) {
     x: frame.x + Math.cos(frame.angle) * offset,
     y: frame.y,
     z: frame.z + Math.sin(frame.angle) * offset,
+  }
+}
+
+// Project a nearby world point onto the road without wrapping the lap counter.
+// At an inside offset the road normal sweeps fewer metres per centreline metre.
+export function locate(x: number, z: number, distance: number) {
+  for (let i = 0; ; i++) {
+    const frame = frameAt(distance)
+    const dx = x - frame.x
+    const dz = z - frame.z
+    const sin = Math.sin(frame.angle)
+    const cos = Math.cos(frame.angle)
+    const offset = dx * cos + dz * sin
+    const ahead = dx * sin - dz * cos
+
+    if (Math.abs(ahead) < 1e-8 || i === 4) return { frame, distance, offset }
+    distance += ahead / (Math.cos(frame.pitch) - frame.bend * offset)
   }
 }
