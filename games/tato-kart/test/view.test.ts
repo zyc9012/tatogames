@@ -8,6 +8,28 @@ import { SkidMarks } from '../src/skids.ts'
 
 const gas = { gas: true, steer: 0, drift: false, brake: false, nitro: false }
 
+test('the driver leans into steering and responds to acceleration rather than a held pedal', () => {
+  const normal = new Race()
+  const launch = new Race()
+  normal.advance(3.3, gas)
+  launch.advance(3, { ...gas, gas: false })
+  launch.advance(0.3, gas)
+  assert.ok(launch.accelerationEffect > normal.accelerationEffect && normal.accelerationEffect > 0)
+
+  for (const steer of [-1, 1]) {
+    const race = new Race()
+    race.advance(3.2, { ...gas, gas: false, steer })
+    assert.equal(race.turnEffect, 0)
+
+    race.speed = 47
+    race.advance(0.2, { ...gas, steer })
+    assert.ok(race.turnEffect * steer > 0.9)
+    assert.equal(race.accelerationEffect, 0)
+    race.advance(0.3, { ...gas, gas: false })
+    assert.ok(Math.abs(race.turnEffect) < 0.01)
+  }
+})
+
 test('tread follows slip over a slope and never connects two separate drifts', () => {
   const race = new Race()
   race.time = 0

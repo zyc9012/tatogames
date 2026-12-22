@@ -1,4 +1,4 @@
-import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three'
+import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry, Vector3 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 import { box, cone, drum, Shapes } from './shapes.ts'
@@ -26,6 +26,15 @@ function driver(p: Shapes) {
   p.draw(ring, rubber, 0, 1.11, -0.55, 0.33, 0.33, 0.33, 0.52)
   p.draw(drum, yellow, 0, 1.11, -0.55, 0.105, 0.12, 0.105, -1.05)
 
+  for (const side of [-1, 1]) {
+    p.draw(round, blue, side * 0.4, 1.025, -0.203, 0.24, 0.25, 0.55, 0.16, -side * 0.16)
+    p.draw(sphere, white, side * 0.327, 1.105, -0.55, 0.155, 0.16, 0.17)
+  }
+}
+
+function helmet() {
+  const p = new Shapes()
+
   // Helmet shell, centre stripe and padded visor surround.
   p.draw(sphere, 0x074597, 0, 1.82, 0.1, 0.666, 0.686, 0.69)
   p.draw(sphere, blue, 0, 1.88, 0.1, 0.67, 0.67, 0.688)
@@ -44,8 +53,6 @@ function driver(p: Shapes) {
     p.draw(drum, frame, side * 0.63, 1.79, 0.09, 0.28, 0.148, 0.28, 0, 0, halfTurn)
     p.draw(drum, yellow, side * 0.716, 1.79, 0.09, 0.218, 0.056, 0.218, 0, 0, halfTurn)
     p.draw(drum, white, side * 0.75, 1.79, 0.09, 0.104, 0.052, 0.104, 0, 0, halfTurn)
-    p.draw(round, blue, side * 0.4, 1.025, -0.203, 0.24, 0.25, 0.55, 0.16, -side * 0.16)
-    p.draw(sphere, white, side * 0.327, 1.105, -0.55, 0.155, 0.16, 0.17)
   }
 
   // Winged badge on the back of the helmet, visible from the chase camera.
@@ -57,6 +64,10 @@ function driver(p: Shapes) {
     p.draw(round, white, side * 0.25, 1.748, 0.738, 0.225, 0.057, 0.05, 0, side * 0.42, side * 0.22)
     p.draw(box, red, side * 0.047, 1.862, 0.853, 0.07, 0.158, 0.026, 0, 0, side * 0.63)
   }
+
+  const head = p.build()
+  head.pivot = new Vector3(0, 1.32, 0.18)
+  return head
 }
 
 function wheels(p: Shapes) {
@@ -119,7 +130,10 @@ export function buildKart() {
   driver(p)
   wheels(p)
 
-  return p.build()
+  const body = p.build()
+  const head = helmet()
+  body.add(head)
+  return { body, head }
 }
 
 export function exhaust() {

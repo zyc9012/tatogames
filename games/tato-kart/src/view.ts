@@ -33,7 +33,7 @@ export class View {
   private player = new Group()
   private kart = buildKart()
   private jets = exhaust()
-  private ghost = this.kart.clone()
+  private ghost = this.kart.body.clone()
   private ghostPaint = new MeshBasicMaterial({ color: 0x49fffd, transparent: true })
   private sun = new DirectionalLight(0xfff2d6, 1.95)
   private sparks = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 24)
@@ -75,7 +75,7 @@ export class View {
     })
 
     this.sparks.frustumCulled = false
-    this.player.add(this.kart, this.jets, shadow, this.sparks)
+    this.player.add(this.kart.body, this.jets, shadow, this.sparks)
     this.scene.add(this.player, this.ghost, this.skids.mesh)
     this.resize()
   }
@@ -104,7 +104,8 @@ export class View {
     const angle = -0.43 + sway
 
     position(this.player, { distance: 36, offset: 1.6, yaw: 1.06 })
-    this.kart.rotation.z = 0
+    this.kart.body.rotation.z = 0
+    this.kart.head.rotation.set(0, 0, 0)
     this.skids.mesh.visible = false
     this.ghost.visible = this.jets.visible = this.sparks.visible = false
     this.sun.intensity = 1.95
@@ -147,7 +148,11 @@ export class View {
 
   drive(race: Race, ghost?: Pose) {
     position(this.player, race)
-    this.kart.rotation.z = race.steer * 0.047
+    this.kart.body.rotation.z = race.steer * 0.047
+    // The driver faces -Z: positive pitch leans back, negative roll leans right.
+    const pitchBack = reduceMotion.matches ? 0 : race.accelerationEffect * 0.39
+    const bank = reduceMotion.matches ? 0 : -race.turnEffect * 0.54
+    this.kart.head.rotation.set(pitchBack, 0, bank)
     this.skids.update(race.time)
     this.sun.intensity = inTunnel(race.lapDistance) ? 0.35 : 1.95
     this.effects(race)
