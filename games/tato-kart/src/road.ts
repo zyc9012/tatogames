@@ -3,23 +3,17 @@ import {
   ShadowMaterial, Shape, ShapeGeometry,
 } from 'three'
 
-import { barrier, beside, frameAt, lapLength, padLength, pads, padWidth, type Frame } from './course.ts'
+import { beside, padLength, padWidth, type Frame } from './course.ts'
+import { coralBay } from './courses.ts'
 import { box, drum, Shapes } from './shapes.ts'
 
+const { barrier, frameAt, lapLength, pads, onBridge, inTunnel } = coralBay
 const navy = 0x112343
 const red = 0xef3432
 const gold = 0xffca26
 const white = 0xfffbee
 const aqua = 0x17f8f5
 const asphalt = barrier - 0.92
-
-export function onBridge(s: number) {
-  return s >= 510 && s < 630
-}
-
-export function inTunnel(s: number) {
-  return s >= 258 && s < 342
-}
 
 // Adjacent cross sections share their exact endpoints, including on the
 // bank above the water and on the inside walls of the tunnel.
@@ -224,14 +218,14 @@ export function buildRoad() {
   suspension(p)
   signs(p)
 
-  for (let s = 510; s < 630; s += 3) {
+  for (let s = coralBay.bridge[0]; s < coralBay.bridge[1]; s += 3) {
     for (const side of [-1, 1]) {
       place(p, s, side * 10.66)
       p.draw(box, red, 0, 0.96, 0, 0.21, 0.97, 0.21)
     }
   }
 
-  for (const s of [258, 342]) {
+  for (const s of coralBay.tunnel) {
     place(p, s, 0)
     p.draw(box, navy, 0, 9.2, 0, 27, 2.4, 2)
     p.draw(box, aqua, 0, 8.56, 0, 21, 0.27, 2.05)

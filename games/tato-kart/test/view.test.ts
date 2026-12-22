@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
 
-import { frameAt, locate } from '../src/course.ts'
+import { coralBay } from '../src/courses.ts'
 import { buildKart, poseDriver } from '../src/kart.ts'
 import { Race } from '../src/race.ts'
 import { SkidMarks } from '../src/skids.ts'
 
+const { frameAt, locate } = coralBay
 const gas = { gas: true, steer: 0, drift: false, brake: false, nitro: false }
 
 test('the head eases between turn lean and a steady boost pose, even at top speed', () => {

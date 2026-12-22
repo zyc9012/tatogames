@@ -2,7 +2,7 @@ import {
   BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicMaterial, Vector3,
 } from 'three'
 
-import { barrier, beside, frameAt, locate } from './course.ts'
+import { beside } from './course.ts'
 import { rearWheel } from './kart.ts'
 import { step, type Race } from './race.ts'
 
@@ -57,7 +57,8 @@ export class SkidMarks {
     race.onSkid = state => this.stamp(state)
   }
 
-  private stamp({ distance, offset, facing, time, slide }: Race) {
+  private stamp({ course, distance, offset, facing, time, slide }: Race) {
+    const { barrier, frameAt, locate } = course
     const origin = beside(frameAt(distance), offset)
     const sin = Math.sin(facing)
     const cos = Math.cos(facing)

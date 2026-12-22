@@ -1,4 +1,5 @@
-import { replayLength, wall, type Race, type Sample } from './race.ts'
+import { coralBay } from './courses.ts'
+import { maxOffset, replayLength, type Race, type Sample } from './race.ts'
 
 interface Profile {
   sound: boolean
@@ -11,7 +12,8 @@ const key = 'tato-kart.v1'
 export let storageError = false
 
 function validTrace(value: unknown): value is Sample[] {
-  if (!Array.isArray(value) || value.length !== replayLength) return false
+  if (!Array.isArray(value) || value.length !== replayLength(coralBay)) return false
+  const wall = maxOffset(coralBay)
 
   let last = -1
 

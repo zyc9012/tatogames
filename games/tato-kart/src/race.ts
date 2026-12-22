@@ -1,11 +1,11 @@
-import { barrier, beside, frameAt, lapLength, locate, pads, padWidth, wrapAngle } from './course.ts'
+import { beside, padWidth, wrapAngle, type Course } from './course.ts'
+import { coralBay } from './courses.ts'
 import { Drift } from './drift.ts'
 import { Jets } from './jets.ts'
 
 export const laps = 3
 const halfWidth = 1.32
 const halfLength = 1.8
-export const wall = barrier - halfWidth
 export const step = 1 / 120
 const interval = 3
 const topSpeed = 180 / 3.6
@@ -23,7 +23,14 @@ export interface Input {
 
 // A spatial sample every three metres keeps a replay bounded even if the driver stops.
 export type Sample = [milliseconds: number, centimetres: number, milliradians: number]
-export const replayLength = laps * lapLength / interval + 1
+
+export function replayLength(course: Course) {
+  return laps * course.lapLength / interval + 1
+}
+
+export function maxOffset(course: Course) {
+  return course.barrier - halfWidth
+}
 
 export function replayAt(trace: Sample[], ms: number) {
   let low = 0
@@ -47,15 +54,16 @@ export function replayAt(trace: Sample[], ms: number) {
 }
 
 export class Race {
+  readonly course: Course
   time = -3
   distance = 0
   offset = 0
   speed = 0
 
   // Travel, chassis and camera angles are clockwise from world north, in radians.
-  heading = 0
-  facing = 0
-  cameraAngle = 0
+  heading: number
+  facing: number
+  cameraAngle: number
   steer = 0
   turnEffect = 0
   headLift = 0
@@ -78,6 +86,11 @@ export class Race {
   private touching = false
   private pinned = false
 
+  constructor(course: Course = coralBay) {
+    this.course = course
+    this.heading = this.facing = this.cameraAngle = course.frameAt(0).angle
+  }
+
   get ms() {
     return Math.max(0, Math.round(this.time * 1000))
   }
@@ -96,12 +109,13 @@ export class Race {
   }
 
   get lapDistance() {
+    const { lapLength } = this.course
     return (this.distance % lapLength + lapLength) % lapLength
   }
 
   // Only the renderer and the compact ghost poses use road-relative yaw.
   get yaw() {
-    return wrapAngle(this.facing - frameAt(this.distance).angle)
+    return wrapAngle(this.facing - this.course.frameAt(this.distance).angle)
   }
 
   get lapTimes() {
@@ -171,11 +185,11 @@ export class Race {
     this.turn(input)
 
     const from = this.distance
-    const road = frameAt(from)
+    const road = this.course.frameAt(from)
     const { x, z } = beside(road, this.offset)
     const pitch = road.pitch * Math.cos(this.heading - road.angle)
     const move = this.speed * step * Math.cos(pitch)
-    const next = locate(x + Math.sin(this.heading) * move, z - Math.cos(this.heading) * move, from)
+    const next = this.course.locate(x + Math.sin(this.heading) * move, z - Math.cos(this.heading) * move, from)
     const travel = next.distance - from
     const position = this.lapDistance
     this.distance = next.distance
@@ -184,7 +198,7 @@ export class Race {
     this.applySlip()
 
     this.nitro = this.nitro <= step + 1e-9 ? 0 : this.nitro - step
-    for (const pad of pads) {
+    for (const pad of this.course.pads) {
       if (position < pad.at && position + travel >= pad.at && Math.abs(this.offset - pad.offset) <= padWidth / 2) {
         this.pad = 0.76
       }
@@ -250,7 +264,7 @@ export class Race {
   private checkRail(angle: number) {
     // Project the rotated kart's footprint onto the rail normal, including the bumpers.
     const yaw = this.facing - angle
-    const limit = barrier - halfWidth * Math.abs(Math.cos(yaw)) - halfLength * Math.abs(Math.sin(yaw))
+    const limit = this.course.barrier - halfWidth * Math.abs(Math.cos(yaw)) - halfLength * Math.abs(Math.sin(yaw))
     const scraping = this.touching
     this.touching = Math.abs(this.offset) > limit
     if (!this.touching) return
@@ -282,7 +296,7 @@ export class Race {
     const crossing = Math.round((this.time - step * (this.distance - next) / (this.distance - from)) * 1000)
     this.trace.push([crossing, Math.round(this.offset * 100), Math.round(this.yaw * 1000)])
 
-    if (next % lapLength === 0) this.splits.push(crossing)
+    if (next % this.course.lapLength === 0) this.splits.push(crossing)
     if (this.finished) {
       this.distance = next
       this.time = crossing / 1000

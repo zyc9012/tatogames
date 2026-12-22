@@ -2,7 +2,6 @@ import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platfor
 
 import { id, title } from '../game.json'
 import { controls, release } from './controls.ts'
-import { lapLength } from './course.ts'
 import { delta, format, instruments } from './hud.ts'
 import { words } from './locale.ts'
 import { bestTime, profile, record, save, storageError } from './profile.ts'
@@ -79,7 +78,7 @@ function localize() {
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
   document.title = title[language]
   document.querySelector('h1')!.setAttribute('aria-label', title[language])
-  element('length').textContent = `${(lapLength / 1000).toFixed(2)} km × ${laps} ${t.laps}`
+  element('length').textContent = `${(race.course.lapLength / 1000).toFixed(2)} km × ${laps} ${t.laps}`
 
   for (const choice of languages) choice.setAttribute('aria-pressed', String(choice.lang.startsWith(language)))
 

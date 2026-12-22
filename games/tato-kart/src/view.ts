@@ -4,17 +4,18 @@ import {
 } from 'three'
 
 import { buildCoast, skyDome } from './coast.ts'
-import { barrier, beside, frameAt, locate } from './course.ts'
+import { beside, type Course } from './course.ts'
+import { coralBay } from './courses.ts'
 import { buildKart, exhaust, poseDriver } from './kart.ts'
 import type { Race } from './race.ts'
-import { buildRoad, inTunnel } from './road.ts'
+import { buildRoad } from './road.ts'
 import { SkidMarks } from './skids.ts'
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 type Pose = Pick<Race, 'distance' | 'offset' | 'yaw'>
 
-function position(object: Object3D, pose: Pose) {
-  const frame = frameAt(pose.distance)
+function position(object: Object3D, pose: Pose, course: Course) {
+  const frame = course.frameAt(pose.distance)
   object.position.copy(beside(frame, pose.offset))
   object.rotation.set(frame.pitch, -frame.angle, 0, 'YXZ')
   // Tilting the road shortens its horizontal projection, not the kart's world yaw.
@@ -98,7 +99,7 @@ export class View {
     const sway = reduceMotion.matches ? 0 : Math.sin(seconds * 0.42) * 0.042
     const angle = -0.43 + sway
 
-    position(this.player, { distance: 36, offset: 1.6, yaw: 1.06 })
+    position(this.player, { distance: 36, offset: 1.6, yaw: 1.06 }, coralBay)
     this.kart.body.rotation.z = 0
     poseDriver(this.kart.head)
     this.skids.mesh.visible = this.skids.sparks.visible = false
@@ -126,17 +127,18 @@ export class View {
   }
 
   drive(race: Race, ghost?: Pose) {
-    position(this.player, race)
+    const { course } = race
+    position(this.player, race, course)
     this.kart.body.rotation.z = race.steer * 0.047
     poseDriver(this.kart.head, reduceMotion.matches ? undefined : race)
-    this.sun.intensity = inTunnel(race.lapDistance) ? 0.35 : 1.95
+    this.sun.intensity = course.inTunnel(race.lapDistance) ? 0.35 : 1.95
     this.effects(race)
 
     const lead = ghost ? ghost.distance - race.distance : 0
     this.ghost.visible = lead > 3 && lead < 86
 
     if (ghost && this.ghost.visible) {
-      position(this.ghost, ghost)
+      position(this.ghost, ghost, course)
       this.ghostPaint.opacity = Math.min(0.37, (lead - 3) * 0.09)
     }
 
@@ -152,8 +154,8 @@ export class View {
     const { x, y, z } = this.player.position
     const sin = Math.sin(race.cameraAngle)
     const cos = Math.cos(race.cameraAngle)
-    const behind = locate(x - sin * back, z + cos * back, race.distance)
-    const limit = barrier - 1
+    const behind = course.locate(x - sin * back, z + cos * back, race.distance)
+    const limit = course.barrier - 1
     const eye = beside(behind.frame, MathUtils.clamp(behind.offset, -limit, limit))
     const angle = Math.atan2(x - eye.x + sin * 3, eye.z - z + cos * 3)
     const arm = Math.hypot(x - eye.x, z - eye.z)

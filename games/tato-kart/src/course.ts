@@ -1,26 +1,20 @@
-export const barrier = 10.5
 export const padWidth = 4.2
 export const padLength = 6
 
-export const pads = [
-  { at: 43, offset: 0 },
-  { at: 505, offset: 2.5 },
-  { at: 773, offset: -2 },
-  { at: 1255, offset: 2.5 },
-]
-
-// Coral Bay, in metres (east, elevation, south). The grid faces north.
-const knots = [
-  [0, 3, 0], [0, 3, -70], [0, 5, -142], [62, 9, -176], [137, 14, -157],
-  [154, 13, -96], [94, 6, -47], [112, 4, 8], [170, 4, 2],
-  [211, 9, -45], [232, 9, -122], [295, 5, -151], [343, 3, -107],
-  [343, 3, -41], [295, 7, 13], [291, 12, 58], [364, 14, 113],
-  [332, 9, 172], [260, 4, 178], [220, 3, 115], [177, 3, 102],
-  [100, 6, 151], [44, 5, 143], [0, 3, 96], [0, 3, 58],
-] as const
+// Metres east, elevation, metres south. The first spline sample is the grid.
+type Knot = [number, number, number]
+interface Layout<Id extends string> {
+  id: Id
+  name: { en: string; zh: string }
+  barrier: number
+  tunnel: [number, number]
+  bridge: [number, number]
+  pads: { at: number; offset: number }[]
+  knots: Knot[]
+}
 
 // A periodic cubic B-spline keeps curvature continuous, including across the line.
-function spline(t: number) {
+function spline(knots: Knot[], t: number) {
   const segment = Math.floor(t)
   const u = t - segment
   const v = 1 - u
@@ -39,13 +33,13 @@ function spline(t: number) {
   return { x, y, z }
 }
 
-function sampleCircuit() {
+function sampleCircuit(knots: Knot[]) {
   const distances = [0]
-  let last = spline(0)
+  let last = spline(knots, 0)
   let length = 0
 
   for (let i = 1; i <= knots.length * 100; i++) {
-    const p = spline(i / 100)
+    const p = spline(knots, i / 100)
     length += Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z)
     distances.push(length)
     last = p
@@ -59,7 +53,7 @@ function sampleCircuit() {
     while (distances[i + 1]! < target) i++
 
     const fraction = (target - distances[i]!) / (distances[i + 1]! - distances[i]!)
-    return spline((i + fraction) / 100)
+    return spline(knots, (i + fraction) / 100)
   })
 
   return points.map((point, index) => {
@@ -74,32 +68,11 @@ function sampleCircuit() {
   })
 }
 
-export const circuit = sampleCircuit()
-export const lapLength = circuit.length
-export type Frame = typeof circuit[number]
+export type Frame = ReturnType<typeof sampleCircuit>[number]
+export type Course = ReturnType<typeof createCourse>
 
 export function wrapAngle(angle: number) {
   return Math.atan2(Math.sin(angle), Math.cos(angle))
-}
-
-export function frameAt(distance: number): Frame {
-  const i = Math.floor(distance)
-  const index = (i % lapLength + lapLength) % lapLength
-  const a = circuit[index]!
-  const t = distance - i
-  if (t === 0) return a
-
-  const b = circuit[(index + 1) % lapLength]!
-  const turn = b.angle - a.angle
-
-  return {
-    x: a.x + (b.x - a.x) * t,
-    y: a.y + (b.y - a.y) * t,
-    z: a.z + (b.z - a.z) * t,
-    angle: a.angle + wrapAngle(turn) * t,
-    pitch: a.pitch + (b.pitch - a.pitch) * t,
-    bend: a.bend + (b.bend - a.bend) * t,
-  }
 }
 
 export function beside(frame: Frame, offset: number) {
@@ -110,19 +83,50 @@ export function beside(frame: Frame, offset: number) {
   }
 }
 
-// Project a nearby world point onto the road without wrapping the lap counter.
-// At an inside offset the road normal sweeps fewer metres per centreline metre.
-export function locate(x: number, z: number, distance: number) {
-  for (let i = 0; ; i++) {
-    const frame = frameAt(distance)
-    const dx = x - frame.x
-    const dz = z - frame.z
-    const sin = Math.sin(frame.angle)
-    const cos = Math.cos(frame.angle)
-    const offset = dx * cos + dz * sin
-    const ahead = dx * sin - dz * cos
+export function createCourse<Id extends string>({ knots, ...layout }: Layout<Id>) {
+  const circuit = sampleCircuit(knots)
+  const lapLength = circuit.length
 
-    if (Math.abs(ahead) < 1e-8 || i === 4) return { frame, distance, offset }
-    distance += ahead / (Math.cos(frame.pitch) - frame.bend * offset)
+  function frameAt(distance: number): Frame {
+    const i = Math.floor(distance)
+    const index = (i % lapLength + lapLength) % lapLength
+    const a = circuit[index]!
+    const t = distance - i
+    if (t === 0) return a
+
+    const b = circuit[(index + 1) % lapLength]!
+    const turn = b.angle - a.angle
+
+    return {
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t,
+      z: a.z + (b.z - a.z) * t,
+      angle: a.angle + wrapAngle(turn) * t,
+      pitch: a.pitch + (b.pitch - a.pitch) * t,
+      bend: a.bend + (b.bend - a.bend) * t,
+    }
+  }
+
+  // Project a nearby world point onto the road without wrapping the lap counter.
+  // At an inside offset the road normal sweeps fewer metres per centreline metre.
+  function locate(x: number, z: number, distance: number) {
+    for (let i = 0; ; i++) {
+      const frame = frameAt(distance)
+      const dx = x - frame.x
+      const dz = z - frame.z
+      const sin = Math.sin(frame.angle)
+      const cos = Math.cos(frame.angle)
+      const offset = dx * cos + dz * sin
+      const ahead = dx * sin - dz * cos
+
+      if (Math.abs(ahead) < 1e-8 || i === 4) return { frame, distance, offset }
+      distance += ahead / (Math.cos(frame.pitch) - frame.bend * offset)
+    }
+  }
+
+  return {
+    ...layout, circuit, lapLength, frameAt, locate,
+    inTunnel: (s: number) => s >= layout.tunnel[0] && s < layout.tunnel[1],
+    onBridge: (s: number) => s >= layout.bridge[0] && s < layout.bridge[1],
   }
 }

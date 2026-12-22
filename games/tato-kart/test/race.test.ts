@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { barrier, beside, frameAt, lapLength, pads, padWidth } from '../src/course.ts'
-import { laps, Race, replayAt, replayLength, wall, type Input } from '../src/race.ts'
+import { beside, padWidth } from '../src/course.ts'
+import { coralBay } from '../src/courses.ts'
+import { laps, maxOffset, Race, replayAt, replayLength, type Input } from '../src/race.ts'
 
+const { barrier, frameAt, lapLength, pads } = coralBay
+const wall = maxOffset(coralBay)
 const gas: Input = { gas: true, brake: false, steer: 0, drift: false, nitro: false }
 const idle = { ...gas, gas: false }
 const boost = { ...gas, nitro: true }
@@ -583,7 +586,7 @@ test('three full circuits yield consistent splits and a bounded ghost that stops
   assert.deepEqual(frameAt(race.distance), frameAt(0))
   assert.equal(race.lapTimes.reduce((sum, t) => sum + t, 0), race.ms)
 
-  assert.equal(race.trace.length, replayLength)
+  assert.equal(race.trace.length, replayLength(coralBay))
   assert.ok(race.trace.every(([time], i) => !i || time > race.trace[i - 1]![0]))
   assert.equal(replayAt(race.trace, race.splits[0]!).distance, lapLength)
   assert.equal(replayAt(race.trace, race.ms + 1000).distance, race.distance)

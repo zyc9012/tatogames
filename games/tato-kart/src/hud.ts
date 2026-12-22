@@ -1,4 +1,5 @@
-import { beside, circuit, frameAt } from './course.ts'
+import { beside } from './course.ts'
+import { coralBay } from './courses.ts'
 import { launchWindow } from './jets.ts'
 import type { words } from './locale.ts'
 import { laps, replayAt, type Race, type Sample } from './race.ts'
@@ -16,7 +17,7 @@ const prompt = document.getElementById('prompt')!
 const marker = document.getElementById('marker')!
 const rival = document.getElementById('rival')!
 
-const route = circuit.filter((_, i) => i % 8 === 0).map(p => `${Math.round(p.x)},${Math.round(p.z)}`)
+const route = coralBay.circuit.filter((_, i) => i % 8 === 0).map(p => `${Math.round(p.x)},${Math.round(p.z)}`)
 document.getElementById('route')!.setAttribute('d', `M${route.join(' ')}Z`)
 
 export function format(ms: number) {
@@ -57,6 +58,7 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   label(percent, full ? t.full : fuel)
 
   const touch = document.body.classList.contains('touch')
+  const { frameAt } = race.course
   const frame = frameAt(race.distance)
   let cue = ''
   if (race.time < 0) cue = touch ? t.launchTouch : t.launchKey
