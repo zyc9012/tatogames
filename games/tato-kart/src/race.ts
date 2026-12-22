@@ -206,10 +206,9 @@ export class Race {
   private turn(input: Input, rough: boolean) {
     // Let the driven wheels pull the nose away even when pinned against a rail.
     const turningSpeed = rough && (input.gas || input.autoThrottle) && !input.brake ? Math.max(12, this.speed) : this.speed
-    const turnRate = Math.min(turningSpeed * 0.12, 1.84 - this.speed * 0.014)
     const eligible = this.speed >= driftSpeed && !rough && !input.brake && !this.impact
     const slip = this.facing - this.heading
-    this.drift.update(step, input, eligible, slip, this.steer, turnRate)
+    this.drift.update(step, input, eligible, slip, this.steer, turningSpeed)
 
     this.facing += this.drift.rate * step
     this.heading += (this.facing - this.heading) * step / (this.drift.gripTime + this.impact * 0.4)

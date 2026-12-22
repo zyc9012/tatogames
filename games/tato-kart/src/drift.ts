@@ -2,7 +2,6 @@ import type { Input } from './race.ts'
 
 type Move = 'shortDrift' | 'fullDrift' | 'counter' | 'cut'
 
-const normalSteering = 0.6
 const rollingGripTime = 0.045
 
 export class Drift {
@@ -37,8 +36,8 @@ export class Drift {
     this.cue = null
   }
 
-  update(dt: number, input: Input, eligible: boolean, slip: number, steer: number, turnRate: number) {
-    const wheelRate = steer * turnRate * normalSteering
+  update(dt: number, input: Input, eligible: boolean, slip: number, steer: number, speed: number) {
+    const wheelRate = steer * Math.min(speed * 0.072, 1.104 - speed * 0.0084)
     if (!eligible) {
       this.cancel()
       this.rate = wheelRate
@@ -54,6 +53,7 @@ export class Drift {
     const response = input.drift ? 0.021 : 0.01 + 0.22 * this.load
     this.lock += (Number(input.drift) - previous) * dt / response
 
+    const driftRate = Math.min(speed * 0.12, 1.84 - speed * 0.014)
     if (!this.side) {
       if (!input.drift || !input.steer) {
         this.rate = wheelRate
@@ -62,7 +62,7 @@ export class Drift {
 
       this.cue = null
       this.side = Math.sign(input.steer)
-      this.rate = steer * turnRate
+      this.rate = steer * driftRate
     }
 
     // Strain limits how much load the tire can retain after brake release.
@@ -87,7 +87,7 @@ export class Drift {
     // deepen a turn or unwind it; only newly lost rear grip adds an impulse.
     const front = 1 / (1 + Math.max(0, Math.abs(slip) - 0.6) * 1.8)
     if (input.drift) {
-      const target = turnRate * front * (0.7 * input.steer + 1.48 * steer)
+      const target = driftRate * front * (0.7 * input.steer + 1.48 * steer)
       const impulse = (this.lock - previous) * (0.025 + 0.38 * this.load)
       this.rate += (target - this.rate) * (dt / (0.087 + 0.034 * this.load) + impulse)
     } else {

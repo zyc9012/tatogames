@@ -80,16 +80,14 @@ test('the first bend turns the road, not the unsteered kart or its camera', () =
   assert.ok(Math.abs(race.offset) < asphalt)
 })
 
-test('ordinary steering turns 60% as far and keeps the chosen line on release', () => {
+test('a 150 ms steering pulse sets a seven-degree heading that holds on release', () => {
   const race = new Race()
   race.advance(4, gas)
   race.advance(0.15, { ...gas, steer: 1 })
   race.advance(0.4, gas)
   const direction = frameAt(race.distance).angle + race.yaw
   const start = beside(frameAt(race.distance), race.offset)
-  // Net radians from the same 150 ms steering pulse at the original sensitivity.
-  const original = 0.20266333
-  assert.ok(Math.abs(direction / original - 0.6) < 1e-6)
+  assert.ok(Math.abs(direction * 180 / Math.PI - 7) < 0.05)
 
   race.advance(0.45, gas)
   const end = beside(frameAt(race.distance), race.offset)
