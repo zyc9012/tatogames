@@ -6,8 +6,7 @@ const bindings: Record<string, string> = {
   ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'nitro',
 }
 
-const keys = new Set<string>()
-const touches = new Map<number, HTMLButtonElement>()
+const held = new Map<string | number, string>()
 const buttons = document.querySelectorAll<HTMLButtonElement>('[data-hold]')
 const changes: { at: number; input: Input }[] = []
 let input: Input
@@ -18,30 +17,33 @@ function useTouch(enabled: boolean, at?: number) {
 }
 
 function sync(at?: number) {
-  const active = new Set(Array.from(keys, code => bindings[code]))
-  for (const button of touches.values()) active.add(button.dataset.hold)
+  const active = Array.from(held.values())
 
-  const left = active.has('left')
-  const right = active.has('right')
+  // Overlapping directions turn the wheel toward the newest press. Lifting
+  // that key or finger restores the previous one without a special maneuver.
+  let steer = 0
+  for (const action of active) {
+    if (action === 'left') steer = -1
+    if (action === 'right') steer = 1
+  }
+
   // Auto-throttle moves the kart but must not count as a timed pedal tap.
   const next = {
-    gas: active.has('gas'),
+    gas: active.includes('gas'),
     autoThrottle: document.body.classList.contains('touch'),
-    brake: active.has('brake'),
-    steer: Number(right) - Number(left),
-    both: left && right,
-    drift: active.has('drift'),
-    nitro: active.has('nitro'),
+    brake: active.includes('brake'),
+    steer,
+    drift: active.includes('drift'),
+    nitro: active.includes('nitro'),
   }
 
   if (at === undefined) input = next
   else changes.push({ at, input: next })
-  for (const button of buttons) button.classList.toggle('held', active.has(button.dataset.hold))
+  for (const button of buttons) button.classList.toggle('held', active.includes(button.dataset.hold!))
 }
 
 export function release() {
-  keys.clear()
-  touches.clear()
+  held.clear()
   changes.length = 0
   sync()
 }
@@ -56,21 +58,22 @@ export function controls(racing: () => boolean) {
   })
 
   window.addEventListener('keydown', event => {
-    if (!racing() || !bindings[event.code] || event.ctrlKey || event.metaKey || event.altKey) return
+    const action = bindings[event.code]
+    if (!racing() || !action || event.ctrlKey || event.metaKey || event.altKey) return
 
     event.preventDefault()
     if (event.repeat) return
 
-    keys.add(event.code)
+    held.set(event.code, action)
     useTouch(false, event.timeStamp)
   })
 
   window.addEventListener('keyup', event => {
-    if (keys.delete(event.code)) sync(event.timeStamp)
+    if (held.delete(event.code)) sync(event.timeStamp)
   })
 
   function lift(event: PointerEvent) {
-    if (touches.delete(event.pointerId)) sync(event.timeStamp)
+    if (held.delete(event.pointerId)) sync(event.timeStamp)
   }
 
   for (const button of buttons) {
@@ -79,7 +82,7 @@ export function controls(racing: () => boolean) {
 
       event.preventDefault()
       button.setPointerCapture(event.pointerId)
-      touches.set(event.pointerId, button)
+      held.set(event.pointerId, button.dataset.hold!)
       sync(event.timeStamp)
     })
 

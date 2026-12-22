@@ -11,14 +11,12 @@ const interval = 3
 const topSpeed = 180 / 3.6
 const boostSpeed = 245 / 3.6
 const driftSpeed = 55 / 3.6
-const normalSteering = 0.6
 
 export interface Input {
   gas: boolean
   autoThrottle?: boolean
   brake: boolean
   steer: number
-  both?: boolean
   drift: boolean
   nitro: boolean
 }
@@ -202,10 +200,8 @@ export class Race {
     const slip = this.facing - this.heading
     this.drift.update(step, input, eligible, slip, this.steer, turnRate)
 
-    const rate = this.drift.side ? this.drift.rate : this.steer * turnRate * normalSteering
-    const gripTime = this.drift.side ? this.drift.gripTime : 0.045 + this.impact * 0.4
-    this.facing += rate * step
-    this.heading += (this.facing - this.heading) * step / gripTime
+    this.facing += this.drift.rate * step
+    this.heading += (this.facing - this.heading) * step / (this.drift.gripTime + this.impact * 0.4)
   }
 
   private applySlip() {
@@ -213,9 +209,9 @@ export class Race {
       this.drift.cancel()
       this.jets.cancel()
     }
-    const { side } = this.drift
-    const angle = Math.max(0, (this.facing - this.heading) * side)
-    this.slide = side * Math.min(1, angle / 0.8)
+    const slip = this.drift.side ? this.facing - this.heading : 0
+    const angle = Math.abs(slip)
+    this.slide = Math.sign(slip) * Math.min(1, angle / 0.8)
     if (!this.slide) return
 
     this.speed -= this.speed * Math.abs(this.slide) ** 1.25 * 0.83 * step

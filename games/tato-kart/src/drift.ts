@@ -2,107 +2,99 @@ import type { Input } from './race.ts'
 
 type Move = 'shortDrift' | 'fullDrift' | 'counter' | 'cut'
 
-// Seconds from initial tyre breakaway, not from the release of Shift.
-const cutDelay = 0.6
-const cutWindow = 0.1
+const normalSteering = 0.6
+const rollingGripTime = 0.045
 
 export class Drift {
   side = 0
   rate = 0
-  gripTime = 0
+  gripTime = rollingGripTime
+  private lock = 0
+  private load = 0
   cue: Move | null = null
   private cueTime = 0
-  private age = 0
-  private peak = 0
-  private driving = false
-  private shift = false
-  private steering = false
-  private cutTime = 0
-  private cutting = false
 
-  private show(move: Move) {
-    this.cue = move
+  // These labels describe the result, never the forces acting on the kart.
+  private describe(slip: number, direction: number) {
+    if (direction * this.side < 0) {
+      this.cue = this.rate * this.side < -1.25 ? 'cut' : 'counter'
+    } else if (this.cue !== 'cut' && this.cue !== 'counter') {
+      this.cue = Math.abs(slip) >= 0.12 || this.cue === 'fullDrift' ? 'fullDrift' : 'shortDrift'
+    } else return
+
     this.cueTime = 0.32
   }
 
-  private finish() {
-    this.side = this.rate = this.peak = this.age = this.cutTime = 0
-    this.driving = this.cutting = false
+  private roll(rate: number) {
+    this.side = this.load = 0
+    this.rate = rate
+    this.gripTime = rollingGripTime
   }
 
   cancel() {
-    this.finish()
+    this.roll(0)
+    this.lock = 0
     this.cue = null
   }
 
   update(dt: number, input: Input, eligible: boolean, slip: number, steer: number, turnRate: number) {
-    const pressed = input.drift && !this.shift
-    const start = input.drift && input.steer !== 0 && (pressed || !this.steering)
-    this.shift = input.drift
-    this.steering = !!input.steer || !!input.both
+    const wheelRate = steer * turnRate * normalSteering
+    if (!eligible) {
+      this.cancel()
+      this.rate = wheelRate
+      return
+    }
+
     this.cueTime -= dt
     if (this.cueTime <= 0) this.cue = null
 
-    if (!eligible) {
-      this.cancel()
-      return
+    // Rear brake lock and lateral tire load are fractions. A loaded axle takes
+    // longer to hook up, leaving less grip to break on a quick reapplication.
+    const previous = this.lock
+    const response = input.drift ? 0.021 : 0.01 + 0.22 * this.load
+    this.lock += (Number(input.drift) - previous) * dt / response
+
+    if (!this.side) {
+      if (!input.drift || !input.steer) {
+        this.rate = wheelRate
+        return
+      }
+
+      this.cue = null
+      this.side = Math.sign(input.steer)
+      this.rate = steer * turnRate
     }
 
-    const wheelRate = steer * turnRate
-    if (!this.side) {
-      if (!start) return
-      this.side = Math.sign(input.steer)
-      // Carry the turn already in progress into the slide. A simultaneous
-      // tap from straight ahead starts with very little angular momentum.
-      this.rate = wheelRate
-    }
+    // Strain limits how much load the tire can retain after brake release.
+    const strain = Math.max(0, Math.min(1, (Math.abs(slip) - 0.055) / 0.14))
+    const retained = this.load - dt * 1.85 * (1 - strain)
+    this.load = Math.min(strain, Math.max(retained, strain * previous))
+    this.gripTime = rollingGripTime + 0.415 * Math.max(this.lock, this.load)
 
     const angle = this.side * slip
-    // Only the loaded part of the turn sets the strength of the release.
-    if (this.driving) this.peak = Math.max(this.peak, angle)
-    const inward = input.steer * this.side > 0
-    const overlap = !!input.both && input.drift
-    const counter = input.steer * this.side < 0 || overlap
-    const full = this.peak >= 0.12
-
-    // Re-engaging the rear tyres takes time. Accept either key order for a
-    // cut, but never turn the Shift held since entry into a second press.
-    this.cutTime = pressed && this.age >= cutDelay - 1e-9 ? cutWindow : Math.max(0, this.cutTime - dt)
-    if (counter && this.cutTime > 0) this.cutting = true
-    this.driving = inward && input.drift && !this.cutting
-
-    // After a flick, give the wheels control as soon as they can turn
-    // faster than the remaining yaw. A held overlap can pull past neutral.
-    const wheelsCaughtUp = !full && inward && (wheelRate - this.rate) * this.side >= 0
-    const aligned = angle < (overlap ? -Math.min(this.peak, 0.45) : 0.015) && this.rate * this.side < 0.25
-    if (!this.driving && (aligned || wheelsCaughtUp)) {
-      if (wheelsCaughtUp) this.show('shortDrift')
-      this.finish()
+    const aligned = angle < 0.015 && this.rate * this.side < 0.25
+    const rolling = this.gripTime < 0.06 && Math.abs(this.rate - wheelRate) < 0.22 && Math.abs(slip) < 0.045
+    if ((!input.drift || !input.steer) && (aligned || rolling)) {
+      this.roll(wheelRate)
       return
     }
-    this.age += dt
-
-    if (this.driving) {
-      const target = turnRate * (0.7 * this.side + 1.48 * steer)
-      // The rear tyres resist further rotation as the kart approaches broadside.
-      const resistance = 1 + Math.max(0, angle - 0.6) * 1.8
-      this.rate += (target / resistance - this.rate) * dt / 0.085
-      this.gripTime = 0.46
-      if (full) this.show('fullDrift')
-      return
+    if (angle < -0.06) {
+      this.side = -this.side
+      this.cue = null
     }
 
-    // Let the nose keep rotating after lift-off. Slip supplies a restoring
-    // torque, while countersteering changes the rate only for as long as held.
-    const load = Math.min(1, Math.max(0, (this.peak - 0.055) / 0.155))
-    const pull = this.cutting || overlap
-    const force = pull ? -16 : counter ? -5.5 : inward && full ? 4.5 : 0
-    const damping = pull ? 4 : 1 / (0.052 + 0.32 * load)
-    this.rate += (force * this.side - 4 * slip - damping * this.rate) * dt
-    this.gripTime = pull ? 0.48 : 0.052 + (counter ? 0.35 : 0.42) * load
+    // Front tire authority falls near broadside. The same signed torque can
+    // deepen a turn or unwind it; only newly lost rear grip adds an impulse.
+    const front = 1 / (1 + Math.max(0, Math.abs(slip) - 0.6) * 1.8)
+    if (input.drift) {
+      const target = turnRate * front * (0.7 * input.steer + 1.48 * steer)
+      const impulse = (this.lock - previous) * (0.025 + 0.38 * this.load)
+      this.rate += (target - this.rate) * (dt / (0.087 + 0.034 * this.load) + impulse)
+    } else {
+      const damping = (wheelRate * (1 - this.load) - this.rate) / (0.054 + 0.32 * this.load)
+      this.rate += (damping + 5.5 * input.steer * front * this.load - 4 * slip) * dt
+    }
 
-    if (this.cutting) this.show('cut')
-    else if (counter) this.show('counter')
-    else if (this.cue !== 'counter') this.show(full ? 'fullDrift' : 'shortDrift')
+    this.describe(slip, input.steer)
   }
 }

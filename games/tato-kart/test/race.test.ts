@@ -127,6 +127,7 @@ test('steering through a drift charges nitro, which spends one full tank', () =>
 })
 
 const rightDrift = { ...gas, steer: 1, drift: true }
+const leftDrift = { ...rightDrift, steer: -1 }
 
 function flyingStart() {
   const race = new Race()
@@ -162,7 +163,8 @@ test('nitro banks two tanks and a held button never spends the next one, even ov
 function enterBend(flick = 0, delay = 0.15, throttle = gas) {
   const race = flyingStart()
   // This right-hander has room for both pulses without touching a pad or rail.
-  race.distance = 790
+  race.distance = 783
+  race.offset = -1
   race.speed = 28
   race.facing = race.heading = race.cameraAngle = frameAt(race.distance).angle
   if (flick) {
@@ -215,12 +217,12 @@ test('a tap just before grip waits for the exit, and overcorrecting forfeits the
   race.advance(0.08, { ...gas, steer: -1 })
   assert.equal(race.jets.kind, 'mini')
 
-  const overlap = enterBend()
-  for (let i = 0; i < 120 && overlap.drift.side; i++) {
-    overlap.advance(1 / 120, { ...gas, drift: true, both: true })
-  }
-  assert.ok(!overlap.drift.side && Math.abs(overlap.offset) < asphalt)
-  assert.equal(overlap.jets.available, 0)
+  const overshoot = enterBend()
+  overshoot.advance(31 / 120, leftDrift)
+  assert.ok(overshoot.facing < overshoot.heading)
+  overshoot.advance(0.1, gas)
+  assert.ok(!overshoot.drift.side && Math.abs(overshoot.offset) < asphalt)
+  assert.equal(overshoot.jets.available, 0)
 })
 
 test('reloading the tires in either direction can build two jets, but a key bounce cannot', () => {
@@ -336,46 +338,57 @@ test('a light counter adjusts a full drift without forcing it to end', () => {
   assert.ok(coast.facing > tap.facing && tap.facing > held.facing)
 })
 
-test('adding the opposite key without releasing Shift pulls the nose back rather than coasting', () => {
-  const overlap = flyingStart()
+test('opposite steering with the rear brake held can pull the nose through neutral', () => {
+  const reverse = flyingStart()
   const neutral = flyingStart()
-  for (const race of [overlap, neutral]) race.advance(0.3, rightDrift)
-  const before = overlap.facing
+  for (const race of [reverse, neutral]) race.advance(0.3, rightDrift)
+  const before = reverse.facing
 
-  overlap.advance(0.3, { ...gas, drift: true, both: true })
+  reverse.advance(0.3, leftDrift)
   neutral.advance(0.3, { ...gas, drift: true })
-  assert.ok(overlap.facing < before && neutral.facing > before)
-  assert.ok(overlap.slide < neutral.slide)
-  assert.equal(overlap.drift.cue, 'counter')
+  assert.ok(reverse.facing < before && neutral.facing > before)
+  assert.ok(reverse.slide > 0 && reverse.slide < neutral.slide)
+
+  reverse.advance(0.12, leftDrift)
+  assert.ok(reverse.slide < 0 && reverse.drift.side < 0)
 })
 
-test('an early second press only countersteers; a timed cut accepts either key order and allows re-entry', () => {
-  const leftDrift = { ...rightDrift, steer: -1 }
-  const early = flyingStart()
-  early.advance(0.3, rightDrift)
-  early.advance(0.04, gas)
-  early.advance(0.25, leftDrift)
-  assert.equal(early.drift.cue, 'counter')
-  assert.ok(early.slide > 0)
+function sweepingTurn() {
+  const race = flyingStart()
+  race.distance = 265
+  race.facing = race.heading = race.cameraAngle = frameAt(race.distance).angle
+  race.advance(0.3, rightDrift)
+  return race
+}
 
+test('rear grip returns progressively instead of unlocking a cut at 600 ms', () => {
+  function remainingSlip(ticks: number) {
+    const race = sweepingTurn()
+    race.advance(ticks / 120, gas)
+    race.advance(0.2, leftDrift)
+    assert.ok(!race.impact && Math.abs(race.offset) < asphalt)
+    return race.facing - race.heading
+  }
+
+  const before = remainingSlip(35)
+  const after = remainingSlip(36)
+  assert.ok(remainingSlip(6) > before && before > after && after > remainingSlip(48))
+  assert.ok(before - after < Math.PI / 180)
+})
+
+test('unloading in either key order can straighten the kart for a jet and immediate re-entry', () => {
   for (const first of [rightDrift, { ...gas, steer: -1 }]) {
-    const race = flyingStart()
-    // The long right-hander leaves room for the second press without hitting a rail.
-    race.distance = 265
-    race.facing = race.heading = race.cameraAngle = frameAt(race.distance).angle
-    race.advance(0.3, rightDrift)
+    const race = sweepingTurn()
     race.advance(0.32, gas)
     race.advance(1 / 30, first)
-    race.advance(0.3, leftDrift)
+    race.advance(27 / 120, leftDrift)
+    race.advance(0.1, gas)
     assert.equal(race.drift.cue, 'cut')
     assert.equal(race.jets.available, 1)
     assert.ok(Math.abs(race.facing - race.heading) < 0.06)
     assert.equal(race.slide, 0)
 
     const charge = race.charge
-    race.advance(0.08, leftDrift)
-    assert.equal(race.charge, charge)
-    race.advance(0.05, gas)
     race.advance(0.12, rightDrift)
     assert.ok(race.charge > charge && race.facing > race.heading)
   }
