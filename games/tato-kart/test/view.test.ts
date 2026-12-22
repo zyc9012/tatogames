@@ -9,7 +9,7 @@ import { SkidMarks } from '../src/skids.ts'
 
 const gas = { gas: true, steer: 0, drift: false, brake: false, nitro: false }
 
-test('boost holds the head straight back through turns, including at top speed', () => {
+test('the head eases between turn lean and a steady boost pose, even at top speed', () => {
   const { head } = buildKart()
   const race = new Race()
   race.advance(3, { ...gas, gas: false })
@@ -22,13 +22,33 @@ test('boost holds the head straight back through turns, including at top speed',
     const cruise = new Race()
     cruise.time = 1
     cruise.charge = 1
+    cruise.speed = 32
+    cruise.advance(0.18, { ...gas, steer })
+    poseDriver(head, cruise)
+    const bank = head.rotation.z
+    assert.ok(bank * steer < 0)
+
+    cruise.advance(0.075, { ...gas, steer, nitro: true })
+    poseDriver(head, cruise)
+    assert.ok(head.rotation.x > 0 && head.rotation.x < pitch)
+    assert.ok(head.rotation.z * steer < 0 && Math.abs(head.rotation.z) < Math.abs(bank))
+
     cruise.speed = 245 / 3.6
-    cruise.advance(0.2, { ...gas, steer, nitro: true })
+    cruise.advance(0.125, { ...gas, steer })
     poseDriver(head, cruise)
     assert.equal(head.rotation.x, pitch)
     assert.equal(head.rotation.z, 0)
 
-    cruise.advance(0, { ...gas, gas: false, steer })
+    const lifted = { ...gas, gas: false, steer }
+    cruise.advance(0, lifted)
+    poseDriver(head, cruise)
+    assert.equal(head.rotation.x, pitch)
+    cruise.advance(0.075, lifted)
+    poseDriver(head, cruise)
+    assert.ok(head.rotation.x > 0 && head.rotation.x < pitch)
+    assert.ok(head.rotation.z * steer < 0)
+
+    cruise.advance(0.1, lifted)
     poseDriver(head, cruise)
     assert.equal(head.rotation.x, 0)
     assert.ok(head.rotation.z * steer < 0)

@@ -58,6 +58,7 @@ export class Race {
   cameraAngle = 0
   steer = 0
   turnEffect = 0
+  headLift = 0
   readonly drift = new Drift()
   slide = 0
   driftEffect = 0
@@ -195,7 +196,10 @@ export class Race {
     this.driftEffect += (this.slide - this.driftEffect) * step * 7
     this.boostEffect += (Math.min(1, this.boost * 3) - this.boostEffect) * step * 12
 
-    const turning = this.steer * Math.min(1, this.speed / 12)
+    // The camera fades early, but the driver stays braced until thrust ends.
+    const boosting = this.boost > 0
+    this.headLift = Math.max(0, Math.min(1, this.headLift + (boosting ? step : -step) / 0.15))
+    const turning = boosting ? 0 : this.steer * Math.min(1, this.speed / 12)
     this.turnEffect += (turning - this.turnEffect) * step * 18
 
     this.time += step

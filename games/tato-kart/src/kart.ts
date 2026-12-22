@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
+  BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial,
   SphereGeometry, TorusGeometry, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -107,9 +107,9 @@ function helmet() {
 }
 
 export function poseDriver(head: Group, race?: Race) {
-  // The driver faces -Z. Boost holds the head back even at the speed limit.
-  if (race?.boost) head.rotation.set(0.39, 0, 0)
-  else head.rotation.set(0, 0, race ? -race.turnEffect * 0.54 : 0)
+  const lift = MathUtils.smoothstep(race?.headLift ?? 0, 0, 1)
+  const bank = MathUtils.lerp(-0.54 * (race?.turnEffect ?? 0), 0, lift)
+  head.rotation.set(0.39 * lift, 0, bank)
 }
 
 function wheels(p: Shapes) {
