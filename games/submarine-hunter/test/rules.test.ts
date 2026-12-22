@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { chainMines, inBlast, mineSlots, missions, salvo, Score, seekerCourse } from '../src/rules.ts'
+import { chainMines, inBlast, mineSlots, missions, salvo, Score, seekerCourse } from '../src/gameplay/rules.ts'
 
 test('fan mines diverge, while crossing mines trade sides and alternate with delayed shots', () => {
   const fan = salvo(missions[11]!, 'boss', 9)

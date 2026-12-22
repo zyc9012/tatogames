@@ -1,8 +1,8 @@
 import { Geom, type Physics } from 'phaser'
 
-import type { Ocean } from './art/ocean.ts'
+import type { Ocean } from '../art/ocean.ts'
 import { type Hazard, type Mission, WIDTH } from './rules.ts'
-import { play } from './sound.ts'
+import { play } from '../sound.ts'
 
 const WARNING_MS = 1800
 const STRIKE_MS = 350

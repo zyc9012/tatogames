@@ -3,14 +3,14 @@ import { rememberGame, setLanguage } from '@tatogames/platform'
 
 import { id } from '../game.json'
 import { drawRoute } from './art/ocean.ts'
-import { Battle } from './battle.ts'
-import { Harbor } from './harbor.ts'
-import { words } from './locale.ts'
+import { Battle } from './scenes/battle.ts'
+import { Harbor } from './scenes/harbor.ts'
+import { words } from './ui/locale.ts'
 import { profile, save, storageError } from './profile.ts'
-import { HEIGHT, missions, seaIndex, seas, WIDTH } from './rules.ts'
+import { HEIGHT, missions, seaIndex, seas, WIDTH } from './gameplay/rules.ts'
 import { enableSound, play } from './sound.ts'
-import { indicators, layout, type View } from './ui.ts'
-import './style.css'
+import { indicators, layout, type View } from './ui/layout.ts'
+import './ui/style.css'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const notice = document.querySelector<HTMLElement>('#notice')!

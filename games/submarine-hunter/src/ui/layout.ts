@@ -1,8 +1,8 @@
-import type { Battle } from './battle.ts'
+import type { Battle } from '../scenes/battle.ts'
 import { icon, type Icon } from './icons.ts'
 import { words, type Text } from './locale.ts'
-import { profile } from './profile.ts'
-import { LEVELS_PER_SEA, MAGAZINE, missions, seas } from './rules.ts'
+import { profile } from '../profile.ts'
+import { LEVELS_PER_SEA, MAGAZINE, missions, seas } from '../gameplay/rules.ts'
 import { wordmark } from './wordmark.ts'
 
 export type View = 'home' | 'levels' | 'help' | 'playing' | 'paused' | 'won' | 'lost'

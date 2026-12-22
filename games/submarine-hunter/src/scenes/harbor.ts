@@ -1,9 +1,9 @@
 import { Scene, type GameObjects } from 'phaser'
 
-import { Ocean } from './art/ocean.ts'
-import { alignSprite, fitCanvas } from './art/pixels.ts'
-import { makeMines, makeVessels } from './art/sprites.ts'
-import { HEIGHT } from './rules.ts'
+import { Ocean } from '../art/ocean.ts'
+import { alignSprite, fitCanvas } from '../art/pixels.ts'
+import { makeMines, makeVessels } from '../art/sprites.ts'
+import { HEIGHT } from '../gameplay/rules.ts'
 
 export class Harbor extends Scene {
   private ocean!: Ocean

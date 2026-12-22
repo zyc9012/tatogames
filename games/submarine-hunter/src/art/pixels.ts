@@ -1,6 +1,6 @@
 import type { GameObjects, Scene, Textures } from 'phaser'
 
-import type { Point } from '../rules.ts'
+import type { Point } from '../gameplay/rules.ts'
 
 export function fitCanvas(scene: Scene, width: number, height: number) {
   // Keep the world in game units, but rasterize at screen resolution. On large

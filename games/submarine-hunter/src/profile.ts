@@ -1,6 +1,6 @@
 import { preferredLanguage, type Language } from '@tatogames/platform'
 
-import { missions } from './rules.ts'
+import { missions } from './gameplay/rules.ts'
 
 interface Profile {
   language: Language

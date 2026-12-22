@@ -1,6 +1,6 @@
 import { Math as PMath, type GameObjects, type Scene } from 'phaser'
 
-import type { Sea } from '../rules.ts'
+import type { Sea } from '../gameplay/rules.ts'
 import { Pixels, texture } from './pixels.ts'
 import { regionalFloor, regionalSky, waterColors } from './regions.ts'
 

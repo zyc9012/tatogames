@@ -1,15 +1,15 @@
 import { Math as PMath, Scene, type GameObjects, type Physics } from 'phaser'
 
-import { Ocean } from './art/ocean.ts'
-import { alignSprite, fitCanvas } from './art/pixels.ts'
-import { makeCharge, makeMines, makeVessels, shotColors } from './art/sprites.ts'
-import { Conditions } from './conditions.ts'
+import { Ocean } from '../art/ocean.ts'
+import { alignSprite, fitCanvas } from '../art/pixels.ts'
+import { makeCharge, makeMines, makeVessels, shotColors } from '../art/sprites.ts'
+import { Conditions } from '../gameplay/conditions.ts'
 import {
   boats, chainMines, CHARGE_RADIUS, type Hazard, HEIGHT, hullStrength, inBlast, type Kind, type Launch, MAGAZINE,
   MINE_RADIUS, mineSlots, missions, pace, type Point, salvo, Score, seaIndex, seas, seekerCourse,
   type Shot, SURFACE, WIDTH,
-} from './rules.ts'
-import { play } from './sound.ts'
+} from '../gameplay/rules.ts'
+import { play } from '../sound.ts'
 
 type Sprite = Physics.Arcade.Image
 type Mine = Sprite & { shot: Shot; releaseAt: number; targetX: number }

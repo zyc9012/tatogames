@@ -1,6 +1,6 @@
 import type { Scene } from 'phaser'
 
-import { boats, type Kind, type Sea, type Shot } from '../rules.ts'
+import { boats, type Kind, type Sea, type Shot } from '../gameplay/rules.ts'
 import { Pixels, rowCenters, texture } from './pixels.ts'
 
 const ink = '#071b39'

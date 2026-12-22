@@ -1,4 +1,4 @@
-import type { Sea } from '../rules.ts'
+import type { Sea } from '../gameplay/rules.ts'
 import type { Pixels } from './pixels.ts'
 
 type Random = (lo: number, hi: number) => number
