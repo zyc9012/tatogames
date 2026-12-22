@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 180 184 184" fill="none">
+  <defs>
+    <linearGradient id="sun" x2=".25" y2="1">
+      <stop stop-color="#d24d37"/><stop offset="1" stop-color="#e5926f"/>
+    </linearGradient>
+    <linearGradient id="fog">
+      <stop stop-color="#f9faf2" stop-opacity="0"/><stop offset=".42" stop-color="#f9faf2"/><stop offset="1" stop-color="#f9faf2" stop-opacity="0"/>
+    </linearGradient>
+    <g id="crane">
+      <path fill="#283939" d="M-27-1Q-14-6 1-3L12-3Q33 0 41-4Q46-6 51-3L65-1 47 0Q40 4 11 2L-16 5Z"/>
+      <path fill="#faf9ef" d="M-20-2Q-14-6-1-6L14-2 7 3Q0 9-20 4Z"/>
+      <path fill="#161e20" d="M-4-3Q-8-31-50-41L-31-29-45-32-26-21-38-23-10-10Z"/>
+      <path fill="#faf9ef" d="M7 1Q-5-35-38-36Q-22-29-21-24L-15-13-10 0Z"/>
+      <path fill="#263636" d="M4-1Q-11-33 20-58L17-45 26-55 22-44 31-51 14-25 11-3Z"/>
+      <path fill="#fffdfa" d="M-6 1Q-16-20 9-44Q3-32 17-35Q5-19 10-3Z"/>
+      <path stroke="#243535" stroke-width="1.4" stroke-linecap="round" d="M-14 3-55 8M-17 1-50 2"/>
+      <path stroke="#cc4537" stroke-width="3.5" d="M43-4Q48-6 51-4"/>
+    </g>
+  </defs>
+
+  <circle cx="109" cy="294" r="61" fill="url(#sun)" opacity=".9"/>
+  <path fill="url(#fog)" d="M-59 311q133-8 276 0l-20 6-183 1zM-35 329l283-5-140 9z"/>
+  <use href="#crane" transform="translate(61 272) rotate(-10) scale(.73)"/>
+  <use href="#crane" transform="translate(143 228) rotate(-10) scale(.5)"/>
+</svg>
