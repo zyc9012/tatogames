@@ -2,9 +2,9 @@ import {
   BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicMaterial, Vector3,
 } from 'three'
 
-import { beside } from './course.ts'
+import { beside } from '../maps/course.ts'
+import { step, type Race } from '../simulation/race.ts'
 import { rearWheel } from './kart.ts'
-import { step, type Race } from './race.ts'
 
 const lifetime = 6
 const capacity = Math.ceil(lifetime / step)

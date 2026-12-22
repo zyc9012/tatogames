@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { coralBay, townHighway, type Course } from '../src/courses.ts'
-import { Race, replayLength, type Sample } from '../src/race.ts'
+import { coralBay, townHighway, type Course } from '../src/maps/index.ts'
+import { Race, replayLength, type Sample } from '../src/simulation/race.ts'
 
 function complete(course: Course, lap: number) {
   const race = new Race(course)

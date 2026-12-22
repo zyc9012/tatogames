@@ -1,26 +1,4 @@
-import { createCourse } from './course.ts'
-
-export const coralBay = createCourse({
-  id: 'coral-bay',
-  name: { en: 'Coral Bay', zh: '珊瑚湾' },
-  barrier: 10.5,
-  tunnel: [258, 342],
-  bridge: [510, 630],
-  pads: [
-    { at: 43, offset: 0 },
-    { at: 505, offset: 2.5 },
-    { at: 773, offset: -2 },
-    { at: 1255, offset: 2.5 },
-  ],
-  knots: [
-    [0, 3, 0], [0, 3, -70], [0, 5, -142], [62, 9, -176], [137, 14, -157],
-    [154, 13, -96], [94, 6, -47], [112, 4, 8], [170, 4, 2],
-    [211, 9, -45], [232, 9, -122], [295, 5, -151], [343, 3, -107],
-    [343, 3, -41], [295, 7, 13], [291, 12, 58], [364, 14, 113],
-    [332, 9, 172], [260, 4, 178], [220, 3, 115], [177, 3, 102],
-    [100, 6, 151], [44, 5, 143], [0, 3, 96], [0, 3, 58],
-  ],
-})
+import { createCourse } from '../course.ts'
 
 export const townHighway = createCourse({
   id: 'town-highway',
@@ -53,6 +31,3 @@ export const townHighway = createCourse({
     [892, 4, 799], [858, 4, 799],
   ],
 })
-
-export const courses = [coralBay, townHighway] as const
-export type Course = typeof courses[number]

@@ -1,13 +1,13 @@
 import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platform'
 
 import { id, title } from '../game.json'
-import { controls, release } from './controls.ts'
-import { delta, format, instruments } from './hud.ts'
-import { words } from './locale.ts'
 import { bestTime, profile, record, save, storageError } from './profile.ts'
-import { laps, Race } from './race.ts'
+import { View } from './render/view.ts'
+import { laps, Race } from './simulation/race.ts'
 import { driveSound, enableSound, play } from './sound.ts'
-import { View } from './view.ts'
+import { controls, release } from './ui/controls.ts'
+import { delta, format, instruments } from './ui/hud.ts'
+import { words } from './ui/locale.ts'
 
 type Mode = 'home' | 'race' | 'paused' | 'finish'
 

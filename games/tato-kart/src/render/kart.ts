@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-import type { Race } from './race.ts'
+import type { Race } from '../simulation/race.ts'
 import { box, cone, drum, Shapes } from './shapes.ts'
 
 const rubber = 0x19182a

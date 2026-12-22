@@ -1,4 +1,4 @@
-import type { Input, Race } from './race.ts'
+import type { Input, Race } from '../simulation/race.ts'
 
 const bindings: Record<string, string> = {
   ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',

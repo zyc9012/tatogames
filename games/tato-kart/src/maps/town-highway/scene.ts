@@ -1,10 +1,10 @@
 import { CylinderGeometry, TorusGeometry } from 'three'
 
-import { beside } from './course.ts'
-import { townHighway } from './courses.ts'
-import { roadPlacer, roadSurface } from './road.ts'
-import { box, drum, Shapes } from './shapes.ts'
-import { buildTown } from './town.ts'
+import { box, drum, Shapes } from '../../render/shapes.ts'
+import { beside } from '../course.ts'
+import { roadPlacer, roadSurface } from '../surface.ts'
+import { townHighway } from './layout.ts'
+import { buildTown } from './scenery.ts'
 
 const { barrier, bridge, tunnel, frameAt, onBridge, inTunnel, lapLength } = townHighway
 const place = roadPlacer(townHighway)
@@ -195,7 +195,7 @@ function roadside(p: Shapes) {
   }
 }
 
-export function buildHighway() {
+export function buildTownHighway() {
   const p = new Shapes()
   grid(p)
   townGate(p, 339)

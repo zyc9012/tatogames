@@ -1,8 +1,8 @@
 import { CylinderGeometry } from 'three'
 
-import { townHighway } from './courses.ts'
-import { roadPlacer } from './road.ts'
-import { box, cone, drum, rock, Shapes, taper } from './shapes.ts'
+import { box, cone, drum, rock, Shapes, taper } from '../../render/shapes.ts'
+import { roadPlacer } from '../surface.ts'
+import { townHighway } from './layout.ts'
 
 const place = roadPlacer(townHighway)
 const halfTurn = Math.PI / 2

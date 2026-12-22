@@ -1,4 +1,4 @@
-import type { Race } from './race.ts'
+import type { Race } from './simulation/race.ts'
 
 type Cue = 'ready' | 'go' | 'hit' | 'boost' | 'jet' | 'full' | 'lap' | 'finish'
 

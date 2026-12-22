@@ -1,5 +1,5 @@
-import { beside, padWidth, wrapAngle } from './course.ts'
-import { coralBay, type Course } from './courses.ts'
+import { beside, padWidth, wrapAngle } from '../maps/course.ts'
+import { coralBay, type Course } from '../maps/index.ts'
 import { Drift } from './drift.ts'
 import { Jets } from './jets.ts'
 

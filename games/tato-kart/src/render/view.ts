@@ -3,14 +3,14 @@ import {
   MathUtils, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 
-import { buildCoast, skyDome } from './coast.ts'
-import { beside } from './course.ts'
-import { coralBay, townHighway, type Course } from './courses.ts'
-import { buildHighway } from './highway.ts'
+import { buildCoralBay } from '../maps/coral-bay/scene.ts'
+import { beside } from '../maps/course.ts'
+import { coralBay, townHighway, type Course } from '../maps/index.ts'
+import { buildTownHighway } from '../maps/town-highway/scene.ts'
+import type { Race } from '../simulation/race.ts'
 import { buildKart, exhaust, poseDriver } from './kart.ts'
-import type { Race } from './race.ts'
-import { buildRoad } from './road.ts'
 import { SkidMarks } from './skids.ts'
+import { skyDome } from './sky.ts'
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 type Pose = Pick<Race, 'distance' | 'offset' | 'yaw'>
@@ -82,7 +82,7 @@ export class View {
     const town = course.id === townHighway.id
     let world = this.worlds.get(course.id)
     if (!world) {
-      world = town ? buildHighway() : new Group().add(buildCoast(), buildRoad())
+      world = town ? buildTownHighway() : buildCoralBay()
       this.worlds.set(course.id, world)
     }
     this.active = course.id

@@ -1,11 +1,8 @@
-import {
-  BackSide, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
-  PlaneGeometry, SphereGeometry,
-} from 'three'
+import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry } from 'three'
 
-import { coralBay } from './courses.ts'
-import { roadPlacer } from './road.ts'
-import { box, cone, drum, rock, Shapes, taper } from './shapes.ts'
+import { box, cone, drum, rock, Shapes, taper } from '../../render/shapes.ts'
+import { roadPlacer } from '../surface.ts'
+import { coralBay } from './layout.ts'
 
 const { lapLength, onBridge, inTunnel } = coralBay
 const place = roadPlacer(coralBay)
@@ -17,23 +14,6 @@ const dark = 0x18355e
 const banners = [coral, gold, 0x00bdc2, blue]
 const roof = new CylinderGeometry(0, 1, 1, 4)
 const balloon = new SphereGeometry(1, 12, 8)
-
-export function skyDome() {
-  const geometry = new SphereGeometry(360, 36, 48)
-  const vertices = geometry.getAttribute('position')
-  const colors = []
-  const horizon = new Color(0xc9f8ff)
-  const high = new Color(0x168bfa)
-
-  for (let i = 0; i < vertices.count; i++) {
-    const t = Math.min(1, Math.max(0, vertices.getY(i) / 205))
-    const tint = horizon.clone().lerp(high, 1 - (1 - t) ** 3)
-    colors.push(tint.r, tint.g, tint.b)
-  }
-
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  return new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false }))
-}
 
 function palm(p: Shapes) {
   p.beam(0x984824, [0, -0.4, 0], [0.32, 3.3, 0], 0.52)

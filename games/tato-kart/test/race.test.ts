@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { beside, padWidth } from '../src/course.ts'
-import { coralBay, courses, townHighway, type Course } from '../src/courses.ts'
-import { laps, maxOffset, Race, replayAt, replayLength, type Input } from '../src/race.ts'
+import { beside, padWidth } from '../src/maps/course.ts'
+import { coralBay, courses, townHighway, type Course } from '../src/maps/index.ts'
+import { laps, maxOffset, Race, replayAt, replayLength, type Input } from '../src/simulation/race.ts'
 
 const { barrier, frameAt, lapLength, pads } = coralBay
 const wall = maxOffset(coralBay)

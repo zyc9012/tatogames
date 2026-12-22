@@ -1,8 +1,8 @@
-import { beside } from './course.ts'
-import { coralBay } from './courses.ts'
-import { launchWindow } from './jets.ts'
+import { beside } from '../maps/course.ts'
+import { coralBay } from '../maps/index.ts'
+import { launchWindow } from '../simulation/jets.ts'
+import { laps, replayAt, type Race, type Sample } from '../simulation/race.ts'
 import type { words } from './locale.ts'
-import { laps, replayAt, type Race, type Sample } from './race.ts'
 
 const hud = document.getElementById('hud')!
 const lap = document.getElementById('lap')!

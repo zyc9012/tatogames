@@ -1,5 +1,5 @@
-import { coralBay, courses, type Course } from './courses.ts'
-import { maxOffset, replayLength, type Race, type Sample } from './race.ts'
+import { coralBay, courses, type Course } from './maps/index.ts'
+import { maxOffset, replayLength, type Race, type Sample } from './simulation/race.ts'
 
 interface Best {
   bestLap: number

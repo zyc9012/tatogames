@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
 
-import { coralBay } from '../src/courses.ts'
-import { buildKart, poseDriver } from '../src/kart.ts'
-import { Race } from '../src/race.ts'
-import { SkidMarks } from '../src/skids.ts'
+import { coralBay } from '../src/maps/index.ts'
+import { buildKart, poseDriver } from '../src/render/kart.ts'
+import { SkidMarks } from '../src/render/skids.ts'
+import { Race } from '../src/simulation/race.ts'
 
 const { frameAt, locate } = coralBay
 const gas = { gas: true, steer: 0, drift: false, brake: false, nitro: false }
