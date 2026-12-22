@@ -44,7 +44,6 @@ function showTurn({ match }: Profile, t: Text, computerError: boolean) {
   } else if (local) status = turn === 1 ? t.blackTurn : t.whiteTurn
   else if (computerTurn) status = computerError ? t.failed : t.thinking
 
-  element('turn').classList.toggle('thinking', computerTurn && !computerError)
   element('turn').classList.toggle('finished', !!result)
   element('stone').dataset.stone = String(stone)
   element('status').textContent = status

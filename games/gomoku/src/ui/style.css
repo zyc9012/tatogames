@@ -280,25 +280,14 @@ aside .segmented button, #modes button { border-radius: 9px; }
 #turn { gap: 1.13em; padding: .35em .5em; }
 #stone {
   display: block;
-  position: relative;
   flex: none;
   width: clamp(46px, 7.4svh, 66px);
   aspect-ratio: 1;
   box-shadow: inset 0 -2px 0 var(--rim), inset 0 2px 3px #ffffff63, 0 4px 8px #051612a8;
 }
-#stone::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  border: 1px solid #efce8c94;
-  border-radius: 50%;
-}
-.thinking #stone::after { animation: breathe 1s ease-in-out infinite alternate; }
-@keyframes breathe { to { transform: scale(1.11); opacity: .2; } }
 #status { font-size: clamp(1.28rem, 2vw, 1.7rem); line-height: 1.28; }
 #detail { margin-top: .22em; color: var(--muted); font-size: .93em; }
 .finished #status { color: var(--gold); }
-.finished #stone::after { box-shadow: 0 0 1.2em #ffd58180; border-color: var(--gold); }
 #retry { text-decoration: underline; color: var(--gold); }
 dl {
   display: flex;
@@ -517,5 +506,5 @@ dialog p { margin-top: .55em; color: #d6e3dc; font-size: .95rem; line-height: 1.
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #grid .placed::before, #grid .winning::after, .thinking #stone::after { animation: none; }
+  #grid .placed::before, #grid .winning::after { animation: none; }
 }
