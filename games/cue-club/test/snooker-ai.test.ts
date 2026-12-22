@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { prepareShot } from '../src/computer.ts'
-import { Match, type MatchOptions } from '../src/match.ts'
-import { ball } from '../src/physics.ts'
-import { planSnooker } from '../src/snooker-ai.ts'
-import { colours, isColour, valueOf } from '../src/snooker-table.ts'
-import { snookered } from '../src/snooker.ts'
-import { inD } from '../src/table.ts'
+import { prepareShot } from '../src/ai/computer.ts'
+import { Match, type MatchOptions } from '../src/gameplay/match.ts'
+import { ball } from '../src/simulation/physics.ts'
+import { planSnooker } from '../src/ai/snooker-ai.ts'
+import { colours, isColour, valueOf } from '../src/rules/snooker-table.ts'
+import { snookered } from '../src/rules/snooker.ts'
+import { inD } from '../src/simulation/table.ts'
 
 const options: MatchOptions = {
   discipline: 'snooker', names: ['Sam', ''], opener: 1, seconds: 30, raceTo: 3,

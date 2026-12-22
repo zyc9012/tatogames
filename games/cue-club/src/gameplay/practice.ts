@@ -1,9 +1,9 @@
 import { Game, type Discipline, type Setup } from './game.ts'
-import { nineOrder } from './nine-ball.ts'
-import { ball, rack, respot, Simulation, type Ball } from './physics.ts'
-import { cueInD, snookerRack } from './snooker-table.ts'
-import { aim } from './stroke.ts'
-import type { Point } from './table.ts'
+import { nineOrder } from '../rules/nine-ball.ts'
+import { ball, rack, respot, Simulation, type Ball } from '../simulation/physics.ts'
+import { cueInD, snookerRack } from '../rules/snooker-table.ts'
+import { aim } from '../simulation/stroke.ts'
+import type { Point } from '../simulation/table.ts'
 
 function practiceRack(discipline: Discipline) {
   if (discipline === 'snooker') return snookerRack()

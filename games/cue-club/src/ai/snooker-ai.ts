@@ -1,13 +1,13 @@
-import type { Difficulty } from './match.ts'
-import { canPlace, type Ball } from './physics.ts'
-import { opponent, type Player } from './rules.ts'
+import type { Difficulty } from '../gameplay/match.ts'
+import { canPlace, type Ball } from '../simulation/physics.ts'
+import { opponent, type Player } from '../rules/shared.ts'
 import {
   angleTo, distance, escapes, longKicks, opportunity, potLines, selectShot, shot, simulate, skills, variations,
   type ComputerAction, type ComputerShot, type Position,
 } from './shot-planner.ts'
-import { onBall, snookered, SnookerFrame } from './snooker.ts'
-import { dPositions, isColour, valueOf } from './snooker-table.ts'
-import { baulk, snookerTable as table } from './table.ts'
+import { onBall, snookered, SnookerFrame } from '../rules/snooker.ts'
+import { dPositions, isColour, valueOf } from '../rules/snooker-table.ts'
+import { baulk, snookerTable as table } from '../simulation/table.ts'
 
 export interface SnookerPosition extends Position {
   turn: Player

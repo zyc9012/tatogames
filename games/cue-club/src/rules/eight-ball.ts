@@ -1,7 +1,7 @@
-import type { Setup } from './game.ts'
-import type { Ball } from './physics.ts'
-import { shuffle, type Hand, type ShotLog } from './rules.ts'
-import { headSpot } from './table.ts'
+import type { Setup } from '../gameplay/game.ts'
+import type { Ball } from '../simulation/physics.ts'
+import { shuffle, type Hand, type ShotLog } from './shared.ts'
+import { headSpot } from '../simulation/table.ts'
 
 export type Group = 'solids' | 'stripes'
 

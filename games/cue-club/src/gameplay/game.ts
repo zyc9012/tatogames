@@ -1,6 +1,6 @@
-import { aimedContact, ball, canPlace, defaultSpinStrength, Simulation, type Ball, type Hit } from './physics.ts'
-import { aim, resolveAim, type Aim } from './stroke.ts'
-import { pockets, poolTable, snookerTable, type Point } from './table.ts'
+import { aimedContact, ball, canPlace, defaultSpinStrength, Simulation, type Ball, type Hit } from '../simulation/physics.ts'
+import { aim, resolveAim, type Aim } from '../simulation/stroke.ts'
+import { pockets, poolTable, snookerTable, type Point } from '../simulation/table.ts'
 
 export type Discipline = 'eight' | 'nine' | 'snooker'
 

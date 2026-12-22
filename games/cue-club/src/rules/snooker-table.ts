@@ -1,5 +1,5 @@
-import { ball, canPlace, packedBalls, type Ball } from './physics.ts'
-import { baulk, dRadius, inD, snookerTable, type Point } from './table.ts'
+import { ball, canPlace, packedBalls, type Ball } from '../simulation/physics.ts'
+import { baulk, dRadius, inD, snookerTable, type Point } from '../simulation/table.ts'
 
 const { halfLength, radius } = snookerTable
 const diameter = 2 * radius

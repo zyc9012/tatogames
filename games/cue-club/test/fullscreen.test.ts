@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { enterFullscreen } from '../src/fullscreen.ts'
+import { enterFullscreen } from '../src/ui/fullscreen.ts'
 
 test('an unsupported keyboard mode falls back to ordinary fullscreen, but a denied request is not retried', async t => {
   t.mock.method(console, 'warn', () => {})

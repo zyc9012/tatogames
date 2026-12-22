@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { judge } from '../src/eight-ball.ts'
-import { Match, type MatchOptions } from '../src/match.ts'
-import { ball, canPlace, rack } from '../src/physics.ts'
-import { ShotLog, spotBall } from '../src/rules.ts'
-import { headSpot, radius } from '../src/table.ts'
+import { judge } from '../src/rules/eight-ball.ts'
+import { Match, type MatchOptions } from '../src/gameplay/match.ts'
+import { ball, canPlace, rack } from '../src/simulation/physics.ts'
+import { ShotLog, spotBall } from '../src/rules/shared.ts'
+import { headSpot, radius } from '../src/simulation/table.ts'
 
 const options: MatchOptions = { names: ['Lin', 'Sam'], opener: 0, raceTo: 1, seconds: 0 }
 const silent = () => {}

@@ -1,14 +1,14 @@
 import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platform'
 
 import { id } from '../game.json'
-import { enterFullscreen, type FullscreenKeyboard } from './fullscreen.ts'
-import { button, display, displayClock, languages, localize, numbers } from './hud.ts'
-import { words } from './locale.ts'
-import { difficulties, Match, type MatchChoice, type MatchOptions } from './match.ts'
+import { enterFullscreen, type FullscreenKeyboard } from './ui/fullscreen.ts'
+import { button, display, displayClock, languages, localize, numbers } from './ui/hud.ts'
+import { words } from './ui/locale.ts'
+import { difficulties, Match, type MatchChoice, type MatchOptions } from './gameplay/match.ts'
 import { layoutKey, profile, save, storageError } from './profile.ts'
-import { Session, type Gesture, type State } from './session.ts'
+import { Session, type Gesture, type State } from './gameplay/session.ts'
 import { enableSound } from './sound.ts'
-import { View } from './view.ts'
+import { View } from './render/view.ts'
 
 const canvas = document.querySelector('canvas')!
 const guide = document.querySelector<HTMLDialogElement>('#guide')!

@@ -1,5 +1,5 @@
-import { ball, canPlace, type Ball, type Hit } from './physics.ts'
-import { headSpot, radius } from './table.ts'
+import { ball, canPlace, type Ball, type Hit } from '../simulation/physics.ts'
+import { headSpot, radius } from '../simulation/table.ts'
 
 export type Hand = 'head' | 'any' | 'd' | null
 export type Player = 0 | 1

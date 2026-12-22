@@ -1,12 +1,12 @@
-import type { Difficulty, Match } from './match.ts'
-import { judgeNine, lowestBall } from './nine-ball.ts'
-import type { Ball } from './physics.ts'
-import { spotBall } from './rules.ts'
+import type { Difficulty, Match } from '../gameplay/match.ts'
+import { judgeNine, lowestBall } from '../rules/nine-ball.ts'
+import type { Ball } from '../simulation/physics.ts'
+import { spotBall } from '../rules/shared.ts'
 import {
   angleTo, breaks, escapes, opportunity, potLines, selectShot, shot, simulate, skills, variations,
   type ComputerAction, type ComputerShot, type Position,
 } from './shot-planner.ts'
-import { poolTable } from './table.ts'
+import { poolTable } from '../simulation/table.ts'
 
 export type NinePosition = Position & Pick<Match, 'pushOut' | 'tableOffered'>
 

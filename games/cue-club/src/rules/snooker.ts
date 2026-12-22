@@ -1,7 +1,7 @@
-import { aimedContact, ball, type Ball, type Direction } from './physics.ts'
-import { opponent, type Player, type ShotLog } from './rules.ts'
+import { aimedContact, ball, type Ball, type Direction } from '../simulation/physics.ts'
+import { opponent, type Player, type ShotLog } from './shared.ts'
 import { colours, cueInD, dPositions, isColour, redsLeft, spotColours, spots, valueOf, type Colour } from './snooker-table.ts'
-import { snookerTable, type Point } from './table.ts'
+import { snookerTable, type Point } from '../simulation/table.ts'
 
 export type BallOn = 'red' | 'colour' | Colour
 export type SnookerResult = 'pot' | 'noPot' | 'noContact' | 'wrongFirst' | 'wrongPot' | 'cueScratch' |

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { Match, type MatchOptions } from '../src/match.ts'
-import { judgeNine, lowestBall } from '../src/nine-ball.ts'
-import { ball, canPlace, rack } from '../src/physics.ts'
-import { Practice } from '../src/practice.ts'
-import { ShotLog, spotBall } from '../src/rules.ts'
-import { headSpot, radius } from '../src/table.ts'
+import { Match, type MatchOptions } from '../src/gameplay/match.ts'
+import { judgeNine, lowestBall } from '../src/rules/nine-ball.ts'
+import { ball, canPlace, rack } from '../src/simulation/physics.ts'
+import { Practice } from '../src/gameplay/practice.ts'
+import { ShotLog, spotBall } from '../src/rules/shared.ts'
+import { headSpot, radius } from '../src/simulation/table.ts'
 
 const options: MatchOptions = { discipline: 'nine', names: ['A', 'B'], opener: 0, raceTo: 3, seconds: 30 }
 

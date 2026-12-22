@@ -1,5 +1,5 @@
-import { maxSpeed, type Hit } from './physics.ts'
-import { clamp } from './table.ts'
+import { maxSpeed, type Hit } from './simulation/physics.ts'
+import { clamp } from './simulation/table.ts'
 
 let audio: AudioContext | undefined
 let volume: GainNode

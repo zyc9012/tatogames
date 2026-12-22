@@ -6,11 +6,11 @@ import {
 
 import { buildCue, buildTable } from './bed.ts'
 import { ballPaint, feltColor, shaftShadow, snookerPaints, softShadow, texture } from './materials.ts'
-import type { Ball, ObjectPath } from './physics.ts'
+import type { Ball, ObjectPath } from '../simulation/physics.ts'
 import { room } from './room.ts'
-import { valueOf } from './snooker-table.ts'
-import { restingTilt, type Aim } from './stroke.ts'
-import { cueLine, poolTable, radius, type Point, type Table } from './table.ts'
+import { valueOf } from '../rules/snooker-table.ts'
+import { restingTilt, type Aim } from '../simulation/stroke.ts'
+import { cueLine, poolTable, radius, type Point, type Table } from '../simulation/table.ts'
 
 const up = new Vector3(0, 1, 0)
 const ballGeometry = new SphereGeometry(radius, 64, 48)

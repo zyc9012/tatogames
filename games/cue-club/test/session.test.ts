@@ -12,7 +12,7 @@ test('moving the mouse down looks down by default and inverting reverses only th
     })
   }
 
-  const { Session } = await import('../src/session.ts')
+  const { Session } = await import('../src/gameplay/session.ts')
   const { profile } = await import('../src/profile.ts')
   const normal = new Session()
   const inverted = new Session()

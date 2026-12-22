@@ -1,9 +1,9 @@
-import type { Difficulty, Match, MatchChoice } from './match.ts'
-import { aimedContact, ball, canPlace, maxSpeed, objectPath, Simulation, type Ball } from './physics.ts'
-import { ShotLog } from './rules.ts'
-import { dPositions, type Colour } from './snooker-table.ts'
-import { aim, resolveAim, type Aim } from './stroke.ts'
-import { headSpot, poolTable, type Point, type Table } from './table.ts'
+import type { Difficulty, Match, MatchChoice } from '../gameplay/match.ts'
+import { aimedContact, ball, canPlace, maxSpeed, objectPath, Simulation, type Ball } from '../simulation/physics.ts'
+import { ShotLog } from '../rules/shared.ts'
+import { dPositions, type Colour } from '../rules/snooker-table.ts'
+import { aim, resolveAim, type Aim } from '../simulation/stroke.ts'
+import { headSpot, poolTable, type Point, type Table } from '../simulation/table.ts'
 
 export type Position = Pick<Match, 'balls' | 'breaking' | 'hand' | 'spinStrength'>
 

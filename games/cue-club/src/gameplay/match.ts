@@ -1,12 +1,12 @@
-import { groupOf, judge, legalTarget, matchOrder, type Group } from './eight-ball.ts'
+import { groupOf, judge, legalTarget, matchOrder, type Group } from '../rules/eight-ball.ts'
 import { Game, type Discipline, type Setup } from './game.ts'
-import { judgeNine, nineOrder, type PushOut } from './nine-ball.ts'
-import { rack, respot, Simulation, type Hit } from './physics.ts'
-import { opponent, ShotLog, spotBall, type Hand, type Player } from './rules.ts'
-import { SnookerFrame, type SnookerResult } from './snooker.ts'
-import { isColour, snookerRack } from './snooker-table.ts'
-import { aim } from './stroke.ts'
-import { headSpot, inD, pockets, type Point } from './table.ts'
+import { judgeNine, nineOrder, type PushOut } from '../rules/nine-ball.ts'
+import { rack, respot, Simulation, type Hit } from '../simulation/physics.ts'
+import { opponent, ShotLog, spotBall, type Hand, type Player } from '../rules/shared.ts'
+import { SnookerFrame, type SnookerResult } from '../rules/snooker.ts'
+import { isColour, snookerRack } from '../rules/snooker-table.ts'
+import { aim } from '../simulation/stroke.ts'
+import { headSpot, inD, pockets, type Point } from '../simulation/table.ts'
 
 export const difficulties = ['beginner', 'amateur', 'pro', 'master'] as const
 export type Difficulty = typeof difficulties[number]

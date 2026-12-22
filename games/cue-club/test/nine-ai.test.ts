@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { Match, type Difficulty, type MatchOptions } from '../src/match.ts'
-import { planNine } from '../src/nine-ai.ts'
-import { ball, rack, type Hit } from '../src/physics.ts'
-import type { ComputerShot } from '../src/shot-planner.ts'
-import { headSpot } from '../src/table.ts'
+import { Match, type Difficulty, type MatchOptions } from '../src/gameplay/match.ts'
+import { planNine } from '../src/ai/nine-ai.ts'
+import { ball, rack, type Hit } from '../src/simulation/physics.ts'
+import type { ComputerShot } from '../src/ai/shot-planner.ts'
+import { headSpot } from '../src/simulation/table.ts'
 
 const options: MatchOptions = {
   discipline: 'nine', names: ['Sam', ''], opener: 1, seconds: 30, raceTo: 3,

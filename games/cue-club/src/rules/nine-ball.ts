@@ -1,5 +1,5 @@
-import type { Ball } from './physics.ts'
-import { shuffle, type ShotLog } from './rules.ts'
+import type { Ball } from '../simulation/physics.ts'
+import { shuffle, type ShotLog } from './shared.ts'
 
 export type PushOut = 'available' | 'declared' | null
 

@@ -1,6 +1,6 @@
-import type { Discipline } from './game.ts'
-import { ball, canPlace, defaultSpinStrength, validSpinStrength, type Ball } from './physics.ts'
-import { poolTable, snookerTable, type Point, type Table } from './table.ts'
+import type { Discipline } from './gameplay/game.ts'
+import { ball, canPlace, defaultSpinStrength, validSpinStrength, type Ball } from './simulation/physics.ts'
+import { poolTable, snookerTable, type Point, type Table } from './simulation/table.ts'
 
 type Layout = (Point | null)[] | null
 

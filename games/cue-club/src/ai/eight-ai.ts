@@ -1,11 +1,11 @@
-import { groupOf, judge, legalTarget, type Group } from './eight-ball.ts'
-import type { Difficulty, Match } from './match.ts'
-import { canPlace, type Ball } from './physics.ts'
+import { groupOf, judge, legalTarget, type Group } from '../rules/eight-ball.ts'
+import type { Difficulty, Match } from '../gameplay/match.ts'
+import { canPlace, type Ball } from '../simulation/physics.ts'
 import {
   angleTo, breaks, distance, escapes, longKicks, opportunity, potLines, selectShot, shot, simulate, skills, variations,
   type ComputerAction, type ComputerShot, type Position,
 } from './shot-planner.ts'
-import { headSpot, poolTable } from './table.ts'
+import { headSpot, poolTable } from '../simulation/table.ts'
 
 export type EightPosition = Position & Pick<Match, 'group' | 'result'>
 

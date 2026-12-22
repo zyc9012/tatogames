@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ball, canPlace, maxSpeed, maxSpin, minimumTop, objectPath, Simulation, type Hit } from '../src/physics.ts'
-import { Practice } from '../src/practice.ts'
-import { adjustSpin, aim, followThrough, Stroke } from '../src/stroke.ts'
-import { halfLength, halfWidth, headSpot, pockets, radius, snookerTable } from '../src/table.ts'
+import { ball, canPlace, maxSpeed, maxSpin, minimumTop, objectPath, Simulation, type Hit } from '../src/simulation/physics.ts'
+import { Practice } from '../src/gameplay/practice.ts'
+import { adjustSpin, aim, followThrough, Stroke } from '../src/simulation/stroke.ts'
+import { halfLength, halfWidth, headSpot, pockets, radius, snookerTable } from '../src/simulation/table.ts'
 
 const centre = { angle: 0, side: 0, top: 0 }
 const silent = () => {}

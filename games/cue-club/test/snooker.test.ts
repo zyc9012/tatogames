@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { Match, type MatchOptions } from '../src/match.ts'
-import { ball, canPlace, minimumTop, Simulation } from '../src/physics.ts'
-import { Practice } from '../src/practice.ts'
-import { ShotLog } from '../src/rules.ts'
-import { snookered, SnookerFrame } from '../src/snooker.ts'
-import { colours, redsLeft, snookerRack, spotColours, spots } from '../src/snooker-table.ts'
-import { baulk, dRadius, inD, snookerTable as table } from '../src/table.ts'
+import { Match, type MatchOptions } from '../src/gameplay/match.ts'
+import { ball, canPlace, minimumTop, Simulation } from '../src/simulation/physics.ts'
+import { Practice } from '../src/gameplay/practice.ts'
+import { ShotLog } from '../src/rules/shared.ts'
+import { snookered, SnookerFrame } from '../src/rules/snooker.ts'
+import { colours, redsLeft, snookerRack, spotColours, spots } from '../src/rules/snooker-table.ts'
+import { baulk, dRadius, inD, snookerTable as table } from '../src/simulation/table.ts'
 
 const options: MatchOptions = { discipline: 'snooker', names: ['A', 'B'], opener: 0, raceTo: 3, seconds: 30 }
 const silent = () => {}

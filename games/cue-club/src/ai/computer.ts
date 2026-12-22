@@ -1,9 +1,9 @@
 import type { EightPosition } from './eight-ai.ts'
-import type { Difficulty, Match } from './match.ts'
+import type { Difficulty, Match } from '../gameplay/match.ts'
 import type { NinePosition } from './nine-ai.ts'
 import type { ComputerAction, ComputerShot } from './shot-planner.ts'
 import type { SnookerPosition } from './snooker-ai.ts'
-import { ease } from './stroke.ts'
+import { ease } from '../simulation/stroke.ts'
 
 export type ComputerRequest = { difficulty: Difficulty } & (
   | { discipline: 'eight'; position: EightPosition }
