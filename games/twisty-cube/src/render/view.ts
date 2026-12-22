@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-import { faces, type Cube, type Face, type Move } from './cube.ts'
+import { faces, type Cube, type Face, type Move } from '../cube.ts'
 
 export const palette = {
   U: '#edf1ff', D: '#ffda23', L: '#ff791c', R: '#ff354d', F: '#0cda91', B: '#287aff',

@@ -2,11 +2,11 @@ import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platfor
 
 import { id, title } from '../game.json'
 import { Cube, faceMove, faces, inverse, scramble, sizes, type Face, type Move } from './cube.ts'
-import { bindDrag } from './drag.ts'
-import { words } from './locale.ts'
+import { bindDrag } from './render/drag.ts'
+import { words } from './ui/locale.ts'
 import { newRound, profile, save, storageError } from './profile.ts'
 import { play } from './sound.ts'
-import { CubeView, palette } from './view.ts'
+import { CubeView, palette } from './render/view.ts'
 
 const canvas = document.querySelector('canvas')!
 const context = canvas.getContext('webgl2', { alpha: true, antialias: true })

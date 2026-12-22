@@ -1,6 +1,6 @@
 import { Box3, MathUtils, type PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 
-import { axes, type Move, type Size } from './cube.ts'
+import { axes, type Move, type Size } from '../cube.ts'
 import type { CubeView } from './view.ts'
 
 type Swipe = Pick<Move, 'axis' | 'layer'> & { tangent: Vector2 }

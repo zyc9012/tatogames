@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { PerspectiveCamera, Vector2 } from 'three'
 
 import { axes, Cube, faceMove, faces, inverse, scramble, sizes } from '../src/cube.ts'
-import { pickSwipes } from '../src/drag.ts'
+import { pickSwipes } from '../src/render/drag.ts'
 
 test('a clockwise right turn carries the front stickers upwards and does not move the left side', () => {
   const cube = new Cube(3)
