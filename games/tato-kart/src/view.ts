@@ -8,6 +8,7 @@ import { asphalt, barrier, beside, frameAt, locate } from './course.ts'
 import { buildKart, exhaust } from './kart.ts'
 import type { Race } from './race.ts'
 import { buildRoad, inTunnel } from './road.ts'
+import { SkidMarks } from './skids.ts'
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 type Pose = Pick<Race, 'distance' | 'offset' | 'yaw'>
@@ -21,6 +22,7 @@ function position(object: Object3D, pose: Pose) {
 }
 
 export class View {
+  readonly skids = new SkidMarks()
   private scene = new Scene()
   private sky = skyDome()
   private camera = new PerspectiveCamera(55, 1, 0.12, 410)
@@ -74,7 +76,7 @@ export class View {
 
     this.sparks.frustumCulled = false
     this.player.add(this.kart, this.jets, shadow, this.sparks)
-    this.scene.add(this.player, this.ghost)
+    this.scene.add(this.player, this.ghost, this.skids.mesh)
     this.resize()
   }
 
@@ -103,6 +105,7 @@ export class View {
 
     position(this.player, { distance: 36, offset: 1.6, yaw: 1.06 })
     this.kart.rotation.z = 0
+    this.skids.mesh.visible = false
     this.ghost.visible = this.jets.visible = this.sparks.visible = false
     this.sun.intensity = 1.95
 
@@ -145,6 +148,7 @@ export class View {
   drive(race: Race, ghost?: Pose) {
     position(this.player, race)
     this.kart.rotation.z = race.steer * 0.047
+    this.skids.update(race.time)
     this.sun.intensity = inTunnel(race.lapDistance) ? 0.35 : 1.95
     this.effects(race)
 

@@ -167,6 +167,7 @@ function start() {
   if (!context || context.isContextLost()) return
 
   race = new Race()
+  view?.skids.follow(race)
   result = undefined
   enableSound(profile.sound)
   show('race')

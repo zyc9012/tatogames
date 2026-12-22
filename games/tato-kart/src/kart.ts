@@ -18,6 +18,7 @@ const sphere = new SphereGeometry(1, 24, 16)
 const tyre = new CylinderGeometry(1, 1, 1, 24)
 const ring = new TorusGeometry(1, 0.12, 8, 28)
 const halfTurn = Math.PI / 2
+export const rearWheel = { x: 1.015, z: 0.94, width: 0.535 }
 
 function driver(p: Shapes) {
   p.draw(round, rubber, 0, 0.96, 0.41, 0.93, 0.93, 0.25, 0.18)
@@ -61,10 +62,10 @@ function driver(p: Shapes) {
 function wheels(p: Shapes) {
   for (const side of [-1, 1]) {
     for (const front of [false, true]) {
-      const x = side * (front ? 0.951 : 1.015)
-      const z = front ? -0.94 : 0.94
+      const x = side * (front ? 0.951 : rearWheel.x)
+      const z = front ? -0.94 : rearWheel.z
       const r = front ? 0.363 : 0.41
-      const width = front ? 0.427 : 0.535
+      const width = front ? 0.427 : rearWheel.width
       const hub = x + side * width / 2
 
       p.draw(tyre, 0x101222, x, r, z, r * 0.95, width, r * 0.95, 0, 0, halfTurn)

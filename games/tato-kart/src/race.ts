@@ -6,7 +6,7 @@ export const laps = 3
 const halfWidth = 1.32
 const halfLength = 1.8
 export const wall = barrier - halfWidth
-const step = 1 / 120
+export const step = 1 / 120
 const interval = 3
 const topSpeed = 180 / 3.6
 const boostSpeed = 245 / 3.6
@@ -60,6 +60,7 @@ export class Race {
   readonly drift = new Drift()
   slide = 0
   driftEffect = 0
+  onSkid?: (race: Race) => void
   readonly jets = new Jets()
   // Whole units are stored tanks, the fractional part fills the next tank.
   charge = 0
@@ -188,6 +189,7 @@ export class Race {
     this.boostEffect += (Math.min(1, this.boost * 3) - this.boostEffect) * step * 12
 
     this.time += step
+    if (this.slide) this.onSkid?.(this)
     this.jets.update(this.time, step, this.speed, this.facing - this.heading, this.drift.side)
     this.recordProgress(from)
   }
