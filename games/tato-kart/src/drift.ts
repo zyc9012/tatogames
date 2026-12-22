@@ -5,7 +5,6 @@ type Move = 'shortDrift' | 'fullDrift' | 'counter' | 'cut'
 // Seconds from initial tyre breakaway, not from the release of Shift.
 const cutDelay = 0.6
 const cutWindow = 0.1
-const chainWindow = 0.35
 
 export class Drift {
   side = 0
@@ -20,9 +19,6 @@ export class Drift {
   private steering = false
   private cutTime = 0
   private cutting = false
-  private flickSide = 0
-  private linkTime = 0
-  private linked = false
 
   private show(move: Move) {
     this.cue = move
@@ -31,33 +27,30 @@ export class Drift {
 
   private finish() {
     this.side = this.rate = this.peak = this.age = this.cutTime = 0
-    this.driving = this.cutting = this.linked = false
+    this.driving = this.cutting = false
   }
 
   cancel() {
     this.finish()
-    this.linkTime = 0
     this.cue = null
   }
 
-  update(dt: number, input: Input, eligible: boolean, slip: number, steer: number, turnRate: number): 0 | 1 | 2 {
+  update(dt: number, input: Input, eligible: boolean, slip: number, steer: number, turnRate: number) {
     const pressed = input.drift && !this.shift
-    const released = !input.drift && this.shift
     const start = input.drift && input.steer !== 0 && (pressed || !this.steering)
     this.shift = input.drift
     this.steering = !!input.steer || !!input.both
-    this.linkTime = Math.max(0, this.linkTime - dt)
     this.cueTime -= dt
     if (this.cueTime <= 0) this.cue = null
 
     if (!eligible) {
       this.cancel()
-      return 0
+      return
     }
 
     const wheelRate = steer * turnRate
     if (!this.side) {
-      if (!start) return 0
+      if (!start) return
       this.side = Math.sign(input.steer)
       // Carry the turn already in progress into the slide. A simultaneous
       // tap from straight ahead starts with very little angular momentum.
@@ -72,18 +65,6 @@ export class Drift {
     const counter = input.steer * this.side < 0 || overlap
     const full = this.peak >= 0.12
 
-    // A flick can link before or after its tyres regain grip. Use measured
-    // slip rather than the HUD cue, which lingers after the manoeuvre.
-    if (counter) this.linkTime = 0
-    if (released && !counter && !full && this.peak >= 0.015) {
-      this.flickSide = this.side
-      this.linkTime = chainWindow
-    }
-    if (start && inward && !full) {
-      this.linked = this.linkTime > 0 && this.flickSide === this.side
-      this.linkTime = 0
-    }
-
     // Re-engaging the rear tyres takes time. Accept either key order for a
     // cut, but never turn the Shift held since entry into a second press.
     this.cutTime = pressed && this.age >= cutDelay - 1e-9 ? cutWindow : Math.max(0, this.cutTime - dt)
@@ -96,10 +77,8 @@ export class Drift {
     const aligned = angle < (overlap ? -Math.min(this.peak, 0.45) : 0.015) && this.rate * this.side < 0.25
     if (!this.driving && (aligned || wheelsCaughtUp)) {
       if (wheelsCaughtUp) this.show('shortDrift')
-      // Pulling past the line of travel is not a clean exit.
-      const jets = !full || angle < -0.06 ? 0 : this.linked ? 2 : 1
       this.finish()
-      return jets
+      return
     }
     this.age += dt
 
@@ -110,7 +89,7 @@ export class Drift {
       this.rate += (target / resistance - this.rate) * dt / 0.085
       this.gripTime = 0.46
       if (full) this.show('fullDrift')
-      return 0
+      return
     }
 
     // Let the nose keep rotating after lift-off. Slip supplies a restoring
@@ -125,6 +104,5 @@ export class Drift {
     if (this.cutting) this.show('cut')
     else if (counter) this.show('counter')
     else if (this.cue !== 'counter') this.show(full ? 'fullDrift' : 'shortDrift')
-    return 0
   }
 }

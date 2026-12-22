@@ -190,7 +190,7 @@ export class Race {
     this.boostEffect += (Math.min(1, this.boost * 3) - this.boostEffect) * step * 12
 
     this.time += step
-    this.jets.update(this.time, !!this.drift.side)
+    this.jets.update(this.time, step, this.speed, this.facing - this.heading, this.drift.side)
     this.recordProgress(from)
   }
 
@@ -200,8 +200,7 @@ export class Race {
     const turnRate = Math.min(turningSpeed * 0.12, 1.84 - this.speed * 0.014)
     const eligible = this.speed >= driftSpeed && !rough && !input.brake && !this.impact
     const slip = this.facing - this.heading
-    const jets = this.drift.update(step, input, eligible, slip, this.steer, turnRate)
-    if (jets) this.jets.offer(this.time + step, jets)
+    this.drift.update(step, input, eligible, slip, this.steer, turnRate)
 
     const rate = this.drift.side ? this.drift.rate : this.steer * turnRate * normalSteering
     const gripTime = this.drift.side ? this.drift.gripTime : 0.045 + this.impact * 0.4

@@ -48,7 +48,7 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   label(speed, String(Math.round(race.speed * 3.6)))
   hud.classList.toggle('ready', ready)
   hud.classList.toggle('full', full)
-  hud.classList.toggle('jet-ready', !!jets.window || (launchWindow(race.time) && !jets.kind))
+  hud.classList.toggle('jet-ready', !!jets.available || (launchWindow(race.time) && !jets.kind))
   const stock = String(race.tanks)
   const description = t.tanks.replace('{n}', stock)
   if (tanks.dataset.count !== stock) tanks.dataset.count = stock
@@ -63,7 +63,7 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   else if (race.impact) cue = t.hit
   else if (Math.cos(race.heading - frame.angle) < -0.2) cue = t.wrongWay
   else if (Math.abs(race.offset) > asphalt) cue = t.slow
-  else if (jets.kind) cue = jets.queued ? t.double : t[jets.kind]
+  else if (jets.kind) cue = jets.pulses > 1 ? t.double : t[jets.kind]
   else if (race.drift.cue) cue = t[race.drift.cue]
   else if (race.boost) cue = t.boosting
   else if (ready) cue = touch ? t.tap : t.ready
@@ -87,15 +87,16 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
 
   let message = ''
   const last = race.splits.at(-1)
-  if (jets.window) {
-    message = (touch ? t.touch : t.keys)[jets.window]
-    prompt.style.setProperty('--window', String(jets.windowLeft(race.time)))
+  if (jets.available) {
+    const hint = jets.available > 1 ? 'pair' : jets.kind ? 'second' : 'single'
+    message = (touch ? t.touch : t.keys)[hint]
+    prompt.style.setProperty('--window', String(jets.pressure - jets.available))
   } else if (race.time < 0) message = String(Math.ceil(-race.time - 1e-9))
   else if (race.time < 0.85) message = t.go
   else if (last && ms - last < 1800) message = `${t.lapName(completed)} · ${format(race.lapTimes[completed - 1]!)}`
 
-  prompt.classList.toggle('count', !jets.window && race.time < 0.85)
-  prompt.classList.toggle('jet', !!jets.window)
+  prompt.classList.toggle('count', !jets.available && race.time < 0.85)
+  prompt.classList.toggle('jet', !!jets.available)
   label(prompt, message)
 
   return ghost

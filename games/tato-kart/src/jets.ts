@@ -1,7 +1,7 @@
 import type { Input } from './race.ts'
 
-const jetWindow = 0.35
 const duration = 0.55
+const capacity = 2.5
 const tolerance = 1e-9
 
 export function launchWindow(time: number) {
@@ -10,80 +10,72 @@ export function launchWindow(time: number) {
 
 // All deadlines are in race seconds. Negative times are on the starting grid.
 export class Jets {
-  window: 'single' | 'pair' | 'second' | null = null
   until = 0
-  kind: 'launch' | 'mini' | 'double' | null = null
-  queued = false
-  private expires = 0
+  kind: 'launch' | 'mini' | null = null
+  pulses = 0
+  pressure = 0
+  private compression = 0
+  private gripped = true
   private onGrid = false
   private throttle = false
-  private lifted = -Infinity
   private earlyTap = -Infinity
+
+  get available() {
+    return this.gripped && this.kind !== 'launch' ? Math.floor(this.pressure) : 0
+  }
 
   input(now: number, input: Input) {
     const pressed = input.gas && !this.throttle
-    if (this.throttle && !input.gas) this.lifted = now
     this.throttle = input.gas
 
     if (now < 0 && !this.kind) this.onGrid = true
     if (!pressed || input.brake) return
+
+    // The starting grid supplies one preloaded pulse. Auto-throttle never
+    // creates a pedal edge, but the touch boost pedal does.
     if (this.onGrid && launchWindow(now)) {
       this.onGrid = false
-      this.kind = 'launch'
-      this.until = Math.max(0, now) + 0.8
-      return
-    }
-
-    // Only a recent lift counts. Touch has a separate button over auto-throttle.
-    const exit = this.window ? this.expires - jetWindow : now
-    if (!input.autoThrottle && this.lifted < exit - 0.15 - tolerance) return
-    if (this.window && now <= this.expires + tolerance) this.fire(now)
-    else this.earlyTap = now
+      this.fire(Math.max(0, now), 'launch')
+    } else if (this.available) this.fire(now, 'mini')
+    else if (!this.gripped) this.earlyTap = now
   }
 
-  offer(now: number, count: 1 | 2) {
-    this.window = count === 2 ? 'pair' : 'single'
-    this.expires = now + jetWindow
-    // A re-press just before the tyres grip counts on the first clean exit tick.
-    if (now - this.earlyTap <= 0.08 + tolerance) this.fire(now)
-  }
-
-  private fire(now: number) {
+  private fire(now: number, kind: 'launch' | 'mini') {
     this.earlyTap = -Infinity
-    if (this.window === 'second') {
-      // Two quick taps yield two consecutive pulses, not double thrust.
-      this.queued = true
-      this.window = null
-      return
-    }
-    this.window = this.window === 'pair' ? 'second' : null
-    this.expires = now + jetWindow
-    this.kind = 'mini'
-    this.until = now + duration
+    if (kind === 'mini') this.pressure--
+    this.kind = kind
+    this.pulses++
+    this.until = Math.max(this.until, now) + (kind === 'launch' ? 0.8 : duration)
   }
 
-  windowLeft(now: number) {
-    return Math.max(0, Math.min(1, (this.expires - now) / jetWindow))
-  }
-
-  update(now: number, sliding: boolean) {
-    if (sliding || now > this.expires + tolerance) this.window = null
-    if (now < this.until - tolerance) return
-    if (this.queued) {
-      this.kind = 'double'
-      this.until += duration
-      this.queued = false
-    } else {
+  update(now: number, dt: number, speed: number, slip: number, side: number) {
+    if (now >= this.until - tolerance) {
       this.kind = null
-      this.until = 0
+      this.until = this.pulses = 0
+    }
+
+    // The pump has finite travel between 0.02 and 0.08 radians of slip.
+    // Only new lateral loading does work. Releasing a key cannot reset it.
+    const compression = Math.max(0, Math.min(1, (Math.abs(slip) - 0.02) / 0.06))
+    const stroke = Math.max(0, compression - this.compression)
+    this.compression = compression
+    const gain = Math.sign(side * slip) * stroke * 1.7 * Math.min(1, speed / 24)
+
+    // Unspent fuel, including fuel already metered into the engine, is bounded.
+    const burning = this.kind === 'mini' ? (this.until - now) / duration : 0
+    const leak = side ? 0.12 : 1.65
+    this.pressure = Math.max(0, Math.min(capacity - burning, this.pressure + gain - leak * dt))
+    this.gripped = !side && Math.abs(slip) < 0.06
+    if (this.gripped) {
+      if (this.available && now - this.earlyTap <= 0.08 + tolerance) this.fire(now, 'mini')
+      this.earlyTap = -Infinity
     }
   }
 
   cancel() {
-    this.window = null
-    this.queued = false
-    this.until = 0
+    this.pressure = this.compression = this.until = this.pulses = 0
     this.kind = null
-    this.lifted = this.earlyTap = -Infinity
+    this.gripped = true
+    this.earlyTap = -Infinity
   }
 }

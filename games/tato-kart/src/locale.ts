@@ -24,7 +24,7 @@ const en = {
   boosts: 'Drift & boost',
   driftHelp: 'At 55 km/h or more on asphalt, tap a direction and Shift (or Drift) together for a flick. Steer first for a deeper slide. Release early: the tail keeps swinging and charging nitro.',
   recovery: 'Tap the opposite direction to trim the slide, or hold it to straighten up. Add it without releasing the original keys for a stronger correction. To cut, wait at least 0.6 s from entry, then countersteer and press Shift or Drift again.',
-  jetHelp: 'Lift off as a full drift ends, then re-press within 0.35 s for a mini-turbo. Link a flick into a full drift in the same direction, then tap twice for a double jet. Pulling too far past straight loses the boost.',
+  jetHelp: 'Building side slip stores pressure. Let the tires catch, then lift and tap the throttle for a mini-turbo before pressure fades. Let the tail settle and swing it out again to build enough for two taps.',
   pads: 'Each full meter banks a nitro tank, up to two. Press Space or tap Nitro to use one. You can charge while boosting. Blue arrows give a free boost. Shoulders and barriers slow you down.',
   shortcuts: 'P / Esc to pause  ·  R to restart',
 
@@ -59,7 +59,7 @@ const zh: typeof en = {
   boosts: '漂移与加速',
   driftHelp: '在柏油路上达到 55 km/h 后，同时轻点方向键和 Shift（或「漂移」）可点漂。先打方向再起漂，车尾甩得更开。提前松键，侧滑时仍会集气。',
   recovery: '轻点反方向微调，按久一些收漂。保持原方向和漂移键，再加按反方向，回正更快。起漂约 0.6 秒后，反打并再次按下漂移键可断漂。',
-  jetHelp: '完整漂移收尾时松开油门，收漂后 0.35 秒内再按可小喷。点漂后迅速接同向完整漂移，出弯时连按两次油门可双喷。反打过头会错过喷射时机。',
+  jetHelp: '车尾甩出时会储压。轮胎重新抓地时，趁压力还没消散，松开再按油门可小喷。让车尾收回一些再甩出去，压力够时连按两次可双喷。',
   pads: '每集满一条自动存一罐氮气，最多两罐。按空格或点「氮气」使用一罐，加速时仍可集气。蓝色箭头可免费加速，路肩和护栏会让车减速。',
   shortcuts: 'P / Esc 暂停 · R 重新开始',
 

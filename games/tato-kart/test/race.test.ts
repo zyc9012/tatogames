@@ -172,7 +172,7 @@ function enterBend(flick = 0, delay = 0.15, throttle = gas) {
 
   race.advance(19 / 120, { ...throttle, drift: true, steer: 1 })
   race.advance(0.1, throttle)
-  assert.ok(race.slide > 0 && !race.jets.window)
+  assert.ok(race.slide > 0 && !race.jets.available)
   return race
 }
 
@@ -183,17 +183,19 @@ function driftExit(flick = 0, delay = 0.15, throttle = gas) {
   return race
 }
 
-test('the 350 ms mini-turbo window needs a fresh throttle edge and expires or cancels on braking', () => {
+test('unused pressure bleeds off, needs a fresh pedal press and vents on braking', () => {
   const held = driftExit()
-  held.advance(0.36, gas)
+  const pressure = held.jets.pressure
+  held.advance(0.2, gas)
+  assert.ok(held.jets.pressure < pressure && held.jets.available === 1)
   assert.equal(held.boost, 0)
 
-  for (const delay of [0.35, 0.36]) {
+  for (const delay of [0.2, 0.6]) {
     const race = driftExit()
     race.advance(delay, idle)
     const speed = race.speed
     race.advance(0.05, gas)
-    assert.equal(race.jets.kind, delay === 0.35 ? 'mini' : null)
+    assert.equal(race.jets.kind, delay === 0.2 ? 'mini' : null)
     if (race.jets.kind) assert.ok(race.speed > speed + 1)
   }
 
@@ -205,7 +207,8 @@ test('the 350 ms mini-turbo window needs a fresh throttle edge and expires or ca
 
 test('a tap just before grip waits for the exit, and overcorrecting forfeits the boost', () => {
   const race = enterBend()
-  race.advance(0.33, { ...gas, steer: -1 })
+  const remaining = driftExit().time - race.time
+  race.advance(remaining - 0.12, { ...gas, steer: -1 })
   race.advance(0.08, { ...idle, steer: -1 })
   race.advance(1 / 120, { ...gas, steer: -1 })
   assert.ok(race.slide > 0 && !race.boost)
@@ -217,29 +220,39 @@ test('a tap just before grip waits for the exit, and overcorrecting forfeits the
     overlap.advance(1 / 120, { ...gas, drift: true, both: true })
   }
   assert.ok(!overlap.drift.side && Math.abs(overlap.offset) < asphalt)
-  assert.equal(overlap.jets.window, null)
+  assert.equal(overlap.jets.available, 0)
 })
 
-test('only a quick same-side flick and full drift yield two separate, consecutive mini-turbos', () => {
-  assert.equal(driftExit(-1).jets.window, 'single')
-  assert.equal(driftExit(1, 0.4).jets.window, 'single')
+test('reloading the tires in either direction can build two jets, but a key bounce cannot', () => {
+  assert.equal(driftExit().jets.available, 1)
+  assert.equal(driftExit(1, 1 / 120).jets.available, 1)
+  assert.equal(driftExit(1, 0.5).jets.available, 1)
+  assert.equal(driftExit(-1).jets.available, 2)
+  assert.equal(driftExit(1).jets.available, 2)
 
-  for (const delay of [0.05, 0.15]) {
-    const race = driftExit(1, delay)
-    assert.equal(race.jets.window, 'pair')
+  const before = driftExit(1, 41 / 120)
+  const after = driftExit(1, 42 / 120)
+  assert.ok(Math.abs(after.jets.pressure - before.jets.pressure) < 0.03)
+})
+
+test('each pedal tap spends pressure for more burn time, not stronger thrust', () => {
+  const single = driftExit(1)
+  const twice = driftExit(1)
+  for (const race of [single, twice]) {
     race.advance(0.05, idle)
     race.advance(0.05, gas)
-    assert.equal(race.jets.window, 'second')
-    race.advance(0.05, idle)
-    race.advance(0.4, gas)
-    assert.equal(race.jets.kind, 'mini')
-    assert.equal(race.jets.window, null)
-    race.advance(0.05, gas)
-    assert.equal(race.jets.kind, 'double')
-    race.advance(0.55, gas)
-    assert.equal(race.boost, 0)
-    assert.ok(race.speed * 3.6 <= 245 && !race.impact)
+    assert.equal(race.jets.available, 1)
   }
+
+  single.advance(0.45, gas)
+  twice.advance(0.05, idle)
+  twice.advance(0.4, gas)
+  assert.equal(twice.speed, single.speed)
+  assert.equal(twice.jets.available, 0)
+  assert.ok(Math.abs(twice.boost - single.boost - 0.55) < 1e-8)
+  twice.advance(0.6, gas)
+  assert.equal(twice.boost, 0)
+  assert.ok(twice.speed * 3.6 <= 245 && !twice.impact)
 })
 
 test('touch auto-throttle drives normally until the jet button is tapped', () => {
@@ -269,7 +282,7 @@ test('a short tap flicks the nose, banks a little nitro and costs less speed tha
   assert.ok(tap.facing > ordinary.facing && tap.facing < held.facing)
   assert.ok(ordinary.speed - tap.speed < 1 && held.speed < tap.speed)
   assert.ok(Math.abs(tap.facing - tap.heading) < 0.01)
-  assert.equal(tap.jets.window, null)
+  assert.equal(tap.jets.available, 0)
   assert.equal(ordinary.charge, 0)
   assert.ok(held.charge > tap.charge)
 })
@@ -355,7 +368,7 @@ test('an early second press only countersteers; a timed cut accepts either key o
     race.advance(1 / 30, first)
     race.advance(0.3, leftDrift)
     assert.equal(race.drift.cue, 'cut')
-    assert.equal(race.jets.window, 'single')
+    assert.equal(race.jets.available, 1)
     assert.ok(Math.abs(race.facing - race.heading) < 0.06)
     assert.equal(race.slide, 0)
 
