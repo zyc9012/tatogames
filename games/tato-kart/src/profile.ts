@@ -1,19 +1,25 @@
-import { coralBay } from './courses.ts'
+import { coralBay, courses, type Course } from './courses.ts'
 import { maxOffset, replayLength, type Race, type Sample } from './race.ts'
+
+interface Best {
+  bestLap: number
+  trace: Sample[]
+}
 
 interface Profile {
   sound: boolean
   ghost: boolean
-  bestLap: number | null
-  trace: Sample[] | null
+  records: Partial<Record<Course['id'], Best>>
 }
+
+type StoredBest = { bestLap?: unknown; trace?: unknown }
 
 const key = 'tato-kart.v1'
 export let storageError = false
 
-function validTrace(value: unknown): value is Sample[] {
-  if (!Array.isArray(value) || value.length !== replayLength(coralBay)) return false
-  const wall = maxOffset(coralBay)
+function validTrace(value: unknown, course: Course): value is Sample[] {
+  if (!Array.isArray(value) || value.length !== replayLength(course)) return false
+  const wall = maxOffset(course)
 
   let last = -1
 
@@ -29,22 +35,39 @@ function validTrace(value: unknown): value is Sample[] {
 }
 
 function load(): Profile {
+  const profile: Profile = { sound: true, ghost: true, records: {} }
   try {
     const raw = localStorage.getItem(key)
+    if (raw === null) return profile
 
-    if (raw !== null) {
-      const data: Partial<Profile> | null = JSON.parse(raw)
-
-      if (data && typeof data.sound === 'boolean' && typeof data.ghost === 'boolean') {
-        const { sound, ghost, bestLap, trace } = data
-
-        if (bestLap === null && trace === null) return { sound, ghost, bestLap, trace }
-        if (typeof bestLap === 'number' && Number.isSafeInteger(bestLap) && bestLap > 0 && validTrace(trace)) {
-          return { sound, ghost, bestLap, trace }
-        }
-      }
-
+    const data: (Partial<Profile> & StoredBest) | null = JSON.parse(raw)
+    if (!data || typeof data.sound !== 'boolean' || typeof data.ghost !== 'boolean') {
       console.warn('Invalid Tato Kart save; using a fresh profile.')
+      return profile
+    }
+    profile.sound = data.sound
+    profile.ghost = data.ghost
+
+    // Before track selection, the single top-level record belonged to Coral Bay.
+    if (data.records === undefined && data.trace === null && data.bestLap === null) return profile
+    const records: Partial<Record<Course['id'], StoredBest>> = data.records === undefined
+      ? { [coralBay.id]: data }
+      : data.records
+    if (!records || typeof records !== 'object' || Array.isArray(records)) {
+      console.warn('Invalid Tato Kart records.')
+      return profile
+    }
+
+    for (const course of courses) {
+      const entry = records[course.id]
+      if (entry === undefined) continue
+
+      const bestLap = entry?.bestLap
+      if (typeof bestLap === 'number' && Number.isSafeInteger(bestLap) && bestLap > 0 && validTrace(entry.trace, course)) {
+        profile.records[course.id] = { bestLap, trace: entry.trace }
+      } else {
+        console.warn(`Invalid Tato Kart record for ${course.id}.`)
+      }
     }
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error
@@ -52,13 +75,13 @@ function load(): Profile {
     console.warn('Could not read Tato Kart progress', error)
   }
 
-  return { sound: true, ghost: true, bestLap: null, trace: null }
+  return profile
 }
 
 export const profile = load()
 
-export function bestTime() {
-  return profile.trace?.at(-1)?.[0] ?? null
+export function bestTime(course: Course) {
+  return profile.records[course.id]?.trace.at(-1)?.[0] ?? null
 }
 
 export function save() {
@@ -75,12 +98,14 @@ export function save() {
 export function record(race: Race) {
   if (!race.finished) throw new Error('Cannot save an incomplete race')
 
-  const previous = bestTime()
+  const { course } = race
+  const best = profile.records[course.id]
+  const previous = bestTime(course)
   const faster = previous === null || race.ms < previous
 
-  if (faster) profile.trace = race.trace
-  profile.bestLap = Math.min(profile.bestLap ?? Infinity, ...race.lapTimes)
+  const bestLap = Math.min(best?.bestLap ?? Infinity, ...race.lapTimes)
+  profile.records[course.id] = { bestLap, trace: !best || faster ? race.trace : best.trace }
   save()
 
-  return { previous, faster }
+  return { previous, faster, bestLap }
 }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { beside, padWidth, type Course } from '../src/course.ts'
-import { coralBay, courses, townHighway } from '../src/courses.ts'
+import { beside, padWidth } from '../src/course.ts'
+import { coralBay, courses, townHighway, type Course } from '../src/courses.ts'
 import { laps, maxOffset, Race, replayAt, replayLength, type Input } from '../src/race.ts'
 
 const { barrier, frameAt, lapLength, pads } = coralBay

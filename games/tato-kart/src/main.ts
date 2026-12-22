@@ -37,7 +37,7 @@ function status() {
   sound.setAttribute('aria-label', sound.title)
   sound.setAttribute('aria-pressed', String(profile.sound))
 
-  const best = bestTime()
+  const best = bestTime(race.course)
   button('ghost').hidden = best === null
   button('ghost').setAttribute('aria-pressed', String(profile.ghost))
   element('personal').textContent = best === null ? '' : format(best)
@@ -70,7 +70,7 @@ function summary() {
     return row
   }))
 
-  element('fastest').textContent = format(profile.bestLap!)
+  element('fastest').textContent = format(result.bestLap)
 }
 
 function localize() {
@@ -99,8 +99,9 @@ function localize() {
 function draw(now: number) {
   if (!view || context?.isContextLost()) return
 
+  const trace = profile.ghost ? profile.records[race.course.id]?.trace : null
   if (mode === 'home') view.garage(now / 1000)
-  else if (mode === 'race') view.drive(race, instruments(race, profile.ghost ? profile.trace : null, words[language]))
+  else if (mode === 'race') view.drive(race, instruments(race, trace ?? null, words[language]))
   else view.drive(race)
 }
 

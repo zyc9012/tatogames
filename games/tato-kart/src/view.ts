@@ -4,8 +4,8 @@ import {
 } from 'three'
 
 import { buildCoast, skyDome } from './coast.ts'
-import { beside, type Course } from './course.ts'
-import { coralBay, townHighway } from './courses.ts'
+import { beside } from './course.ts'
+import { coralBay, townHighway, type Course } from './courses.ts'
 import { buildHighway } from './highway.ts'
 import { buildKart, exhaust, poseDriver } from './kart.ts'
 import type { Race } from './race.ts'
@@ -29,8 +29,8 @@ export class View {
   private sky = skyDome()
   private camera = new PerspectiveCamera(55, 1, 0.12, 410)
   private renderer: WebGLRenderer
-  private worlds = new Map<string, Group>()
-  private active?: string
+  private worlds = new Map<Course['id'], Group>()
+  private active?: Course['id']
   private width = 1
   private height = 1
 

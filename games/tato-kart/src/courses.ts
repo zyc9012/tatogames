@@ -54,5 +54,5 @@ export const townHighway = createCourse({
   ],
 })
 
-export const courses = [coralBay, townHighway]
-export type CourseId = typeof courses[number]['id']
+export const courses = [coralBay, townHighway] as const
+export type Course = typeof courses[number]

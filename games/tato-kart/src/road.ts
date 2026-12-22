@@ -3,8 +3,8 @@ import {
   ShadowMaterial, Shape, ShapeGeometry,
 } from 'three'
 
-import { beside, padLength, padWidth, type Course, type Frame } from './course.ts'
-import { coralBay } from './courses.ts'
+import { beside, padLength, padWidth, type Frame } from './course.ts'
+import { coralBay, type Course } from './courses.ts'
 import { box, drum, Shapes } from './shapes.ts'
 
 const { barrier, frameAt, lapLength, pads, onBridge, inTunnel } = coralBay
