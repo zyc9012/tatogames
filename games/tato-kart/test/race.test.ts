@@ -235,24 +235,21 @@ test('reloading the tires in either direction can build two jets, but a key boun
   assert.ok(Math.abs(after.jets.pressure - before.jets.pressure) < 0.03)
 })
 
-test('each pedal tap spends pressure for more burn time, not stronger thrust', () => {
-  const single = driftExit(1)
-  const twice = driftExit(1)
-  for (const race of [single, twice]) {
-    race.advance(0.05, idle)
-    race.advance(0.05, gas)
-    assert.equal(race.jets.available, 1)
-  }
+test('lifting ends a pulse immediately and another tap spends pressure for a fresh duration', () => {
+  const race = driftExit(1)
+  race.advance(0.05, idle)
+  race.advance(0.05, gas)
+  assert.equal(race.jets.available, 1)
+  assert.ok(Math.abs(race.boost - 0.5) < 1e-8)
 
-  single.advance(0.45, gas)
-  twice.advance(0.05, idle)
-  twice.advance(0.4, gas)
-  assert.equal(twice.speed, single.speed)
-  assert.equal(twice.jets.available, 0)
-  assert.ok(Math.abs(twice.boost - single.boost - 0.55) < 1e-8)
-  twice.advance(0.6, gas)
-  assert.equal(twice.boost, 0)
-  assert.ok(twice.speed * 3.6 <= 245 && !twice.impact)
+  race.advance(0, idle)
+  assert.equal(race.boost, 0)
+  race.advance(0, gas)
+  assert.equal(race.jets.available, 0)
+  assert.ok(Math.abs(race.boost - 0.55) < 1e-8)
+  race.advance(0.55, gas)
+  assert.equal(race.boost, 0)
+  assert.equal(race.impact, 0)
 })
 
 test('touch auto-throttle drives normally until the jet button is tapped', () => {
@@ -266,6 +263,8 @@ test('touch auto-throttle drives normally until the jet button is tapped', () =>
   assert.equal(exit.boost, 0)
   exit.advance(0.05, { ...touch, gas: true })
   assert.equal(exit.jets.kind, 'mini')
+  exit.advance(0.2, touch)
+  assert.ok(exit.boost > 0)
 })
 
 test('a short tap flicks the nose, banks a little nitro and costs less speed than a sustained drift', () => {
@@ -454,21 +453,58 @@ test('crossing a pad on the racing line gives a free boost but missing it does n
   assert.equal(miss.boost, 0)
 })
 
-test('a guardrail hit costs speed and directs the kart back in bounds', () => {
-  const race = new Race()
-  race.advance(5, gas)
-  let approachSpeed = race.speed
+test('pads trigger while coasting and keep their own time when lifting cancels nitro', () => {
+  for (const crossing of [idle, boost]) {
+    const race = flyingStart()
+    race.charge = 1
+    race.offset = 0
+    race.distance = pads[0]!.at - 0.1
+    race.advance(1 / 120, crossing)
+    assert.equal(race.nitro > 0, crossing === boost)
 
-  // The kart crosses a boost pad on the way to the rail.
-  for (let i = 0; i < 240 && !race.impact; i++) {
-    approachSpeed = race.speed
-    race.advance(1 / 120, { ...gas, steer: -1 })
+    const speed = race.speed
+    race.advance(0, idle)
+    assert.equal(race.nitro, 0)
+    assert.equal(race.boost, 0.76)
+    race.advance(0.75, idle)
+    assert.ok(race.speed > speed && race.boost > 0)
+    race.advance(0.02, idle)
+    assert.equal(race.boost, 0)
   }
+})
 
-  assert.ok(race.impact > 0 && race.speed < approachSpeed * 0.9)
-  assert.ok(race.offset < -8 && race.offset >= -wall)
-  assert.ok(race.heading > 0)
-  assert.equal(race.boost, 0)
+test('hits cost speed but do not cut or extend any active boost', () => {
+  const launch = new Race()
+  launch.advance(3, idle)
+  launch.advance(0.4, gas)
+  const pad = new Race()
+  pad.advance(5.5, gas)
+  const nitro = flyingStart()
+  nitro.charge = 1
+  nitro.advance(0.1, boost)
+  const mini = driftExit()
+  mini.advance(0.05, idle)
+  mini.advance(0.05, gas)
+
+  for (const race of [launch, pad, nitro, mini]) {
+    const remaining = race.boost
+    assert.ok(remaining > 0.3)
+    const angle = frameAt(race.distance).angle
+    race.facing = race.heading = angle - 0.7
+    race.offset = -8.2
+    const approachSpeed = race.speed
+    race.advance(2 / 120, gas)
+    assert.ok(race.impact > 0 && race.speed < approachSpeed * 0.9)
+    assert.ok(race.offset >= -wall && race.heading > race.facing)
+
+    const reboundSpeed = race.speed
+    race.advance(10 / 120, gas)
+    assert.ok(race.speed > reboundSpeed)
+    assert.ok(Math.abs(race.boost - (remaining - 0.1)) < 1e-8)
+
+    race.advance(0, idle)
+    assert.equal(race.boost > 0, race === pad)
+  }
 })
 
 test('a glancing scrape carries more speed than a steep hit and neither turns the nose', () => {

@@ -124,7 +124,7 @@ export class View {
   private effects(race: Race) {
     const skid = Math.abs(race.slide) > 0.31
     this.jets.visible = race.boost > 0
-    const pulse = race.jets.kind && !race.nitro ? Math.min(1, (race.jets.until - race.time) * 6) : 1
+    const pulse = race.jets.kind && !race.nitro ? Math.min(1, race.boost * 6) : 1
     this.jets.scale.z = pulse * (0.94 + Math.sin(race.time * 36) * 0.13)
     this.sparks.visible = !reduceMotion.matches && race.speed > 7 && skid
     if (!this.sparks.visible) return

@@ -120,8 +120,15 @@ export class Race {
 
     // Check button edges at the event timestamp, even for taps shorter than a tick.
     const now = this.time + this.pending
+    const throttle = input.gas || !!input.autoThrottle
+    if (!throttle) {
+      // The track powers pads independently of the driver's pedal.
+      this.nitro = 0
+      this.jets.stop()
+    }
+
     this.jets.input(now, input)
-    if (input.nitro && !this.space && this.tanks && !this.nitro && !input.brake && !this.impact && now >= 0) {
+    if (throttle && input.nitro && !this.space && this.tanks && !this.nitro && !input.brake && !this.impact && now >= 0) {
       this.charge--
       this.nitro = 2.4
     }
@@ -135,12 +142,12 @@ export class Race {
         this.time += step
         if (this.time > -1e-9) this.time = 0
       } else {
-        this.drive(input)
+        this.drive(input, throttle)
       }
     }
   }
 
-  private drive(input: Input) {
+  private drive(input: Input, throttle: boolean) {
     const previousSpeed = this.speed
     this.pad = Math.max(0, this.pad - step)
     this.impact = Math.max(0, this.impact - step)
@@ -149,8 +156,7 @@ export class Race {
     const rate = change * this.steer < 0 ? 18 : 10
     this.steer += Math.sign(change) * Math.min(Math.abs(change), rate * step)
 
-    const throttle = input.gas || !!input.autoThrottle
-    if (input.brake || this.impact) this.jets.cancel()
+    if (input.brake || this.impact) this.jets.vent()
 
     // Pads, nitro and jets run independently, but only the strongest thrust applies.
     const boosted = this.nitro > 0 || this.pad > 0
@@ -160,7 +166,7 @@ export class Race {
 
     if (input.brake) this.speed = Math.max(0, this.speed - 31 * step)
     else if (this.speed > limit) this.speed = Math.max(limit, this.speed - 11 * step)
-    else if (throttle || boosted || jet) this.speed = Math.min(limit, this.speed + thrust * step)
+    else if (throttle || this.pad) this.speed = Math.min(limit, this.speed + thrust * step)
     else this.speed = Math.max(0, this.speed - 8 * step)
 
     this.turn(input)
@@ -220,7 +226,7 @@ export class Race {
   private applySlip() {
     if (this.touching) {
       this.drift.cancel()
-      this.jets.cancel()
+      this.jets.vent()
     }
 
     const slip = this.drift.side ? this.facing - this.heading : 0
@@ -266,7 +272,6 @@ export class Race {
     const bounce = -0.38 * normal
     this.heading = this.facing + wrapAngle(angle + Math.atan2(bounce, tangent) - this.facing)
     this.speed *= Math.hypot(tangent, bounce) * (1 - 0.22 * Math.abs(normal))
-    this.nitro = this.pad = 0
     this.impact = 0.42
   }
 

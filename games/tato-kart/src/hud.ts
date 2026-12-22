@@ -62,7 +62,7 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   if (race.time < 0) cue = touch ? t.launchTouch : t.launchKey
   else if (race.impact) cue = t.hit
   else if (Math.cos(race.heading - frame.angle) < -0.2) cue = t.wrongWay
-  else if (jets.kind) cue = jets.pulses > 1 ? t.double : t[jets.kind]
+  else if (jets.kind) cue = t[jets.kind]
   else if (race.drift.cue) cue = t[race.drift.cue]
   else if (race.boost) cue = t.boosting
   else if (ready) cue = touch ? t.tap : t.ready

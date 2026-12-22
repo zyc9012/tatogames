@@ -12,7 +12,6 @@ export function launchWindow(time: number) {
 export class Jets {
   until = 0
   kind: 'launch' | 'mini' | null = null
-  pulses = 0
   pressure = 0
   private compression = 0
   private gripped = true
@@ -44,15 +43,11 @@ export class Jets {
     this.earlyTap = -Infinity
     if (kind === 'mini') this.pressure--
     this.kind = kind
-    this.pulses++
-    this.until = Math.max(this.until, now) + (kind === 'launch' ? 0.8 : duration)
+    this.until = now + (kind === 'launch' ? 0.8 : duration)
   }
 
   update(now: number, dt: number, speed: number, slip: number, side: number) {
-    if (now >= this.until - tolerance) {
-      this.kind = null
-      this.until = this.pulses = 0
-    }
+    if (this.kind && now >= this.until - tolerance) this.stop()
 
     // The pump has finite travel between 0.02 and 0.08 radians of slip.
     // Only new lateral loading does work. Releasing a key cannot reset it.
@@ -72,9 +67,15 @@ export class Jets {
     }
   }
 
-  cancel() {
-    this.pressure = this.compression = this.until = this.pulses = 0
+  stop() {
+    this.until = 0
     this.kind = null
+    this.earlyTap = -Infinity
+  }
+
+  // A hit loses stored tire pressure, not the pulse already in the engine.
+  vent() {
+    this.pressure = this.compression = 0
     this.gripped = true
     this.earlyTap = -Infinity
   }
