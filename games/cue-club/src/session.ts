@@ -297,7 +297,13 @@ export class Session {
 
       this.rise = profile.follow && !reduced.matches && !this.free ? Math.max(0, Math.min(1, (this.age - 0.36) / 1.14)) : 0
       if (!game.rolling && !this.free) {
-        this.returning = { from: focus, elevation: aim.elevation, elapsed: 0 }
+        if (game.result === 'clear') {
+          this.resetView()
+          this.top = false
+        } else {
+          this.returning = { from: focus, elevation: aim.elevation, elapsed: 0 }
+        }
+
         aim = game.shotAim()
         focus = game.cue
       }

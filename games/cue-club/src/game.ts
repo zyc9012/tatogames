@@ -12,6 +12,7 @@ export interface Call {
 export interface Setup {
   balls: Ball[]
   aim: Aim
+  shots: number
   call: Call
   automatic: boolean
 }
@@ -96,9 +97,9 @@ export abstract class Game {
   strike(speed: number, spinStrength = this.spinStrength) {
     if (!this.canStrike) throw new Error('Shot is not ready')
 
-    const { balls, aim, automaticCall } = this
+    const { balls, aim, shots, automaticCall } = this
     // The referee must use the call shown before impact, never the eventual pot.
-    const setup = structuredClone({ balls, aim, call: automaticCall ?? this.call, automatic: !!automaticCall })
+    const setup = structuredClone({ balls, aim, shots, call: automaticCall ?? this.call, automatic: !!automaticCall })
     this.simulation.strike({ ...this.shotAim(), speed, spinStrength })
 
     this.previous = setup

@@ -490,9 +490,76 @@ test('placement respects the jaws, the lip and occupied spots, including after a
   assert.notEqual(game.cue.z, headSpot)
 })
 
-test('a cut calls the pocket along the impact normal and a retry follows the new angle', () => {
+test('a practice clearance waits for the shot to settle and restores the opening rack in each discipline', () => {
+  for (const mode of ['eight', 'nine', 'snooker'] as const) {
+    const game = new Practice(mode)
+    // The middle balls in a nine-ball diamond can change places on each break.
+    const positions = () => game.balls.map(({ x, z }) => [x, z]).sort()
+    const opening = positions()
+    game.straight()
+    game.strike(2.5)
+    game.advance(0.9, silent)
+    assert.equal(game.balls[1]!.pocket, 4)
+    assert.ok(game.rolling)
+
+    game.advance(5, silent)
+    assert.equal(game.result, 'clear')
+    assert.ok(game.canStrike)
+    assert.equal(game.shots, 0)
+    assert.equal(game.speed, 0)
+    assert.deepEqual(game.aim, aim())
+    assert.ok(game.balls.every(b => b.pocket === null))
+    assert.deepEqual(positions(), opening)
+  }
+})
+
+test('a wrong call or scratch cannot strand an empty rack, and retry still restores the final shot', () => {
+  for (const top of [0, 0.5]) {
+    const game = new Practice()
+    game.straight()
+    game.strike(0.3)
+    game.advance(5, silent)
+    assert.equal(game.shots, 1)
+
+    game.call = { ball: 1, pocket: 0 }
+    game.aim.top = top
+    const before = structuredClone(game.balls)
+    const potted: number[] = []
+    game.strike(3)
+    game.advance(10, hit => {
+      if (hit.type === 'pocket') potted.push(hit.ball)
+    })
+    assert.deepEqual(potted, top ? [1, 0] : [1])
+    assert.equal(game.result, 'clear')
+    assert.equal(game.shots, 0)
+
+    game.undo()
+    assert.equal(game.shots, 1)
+    assert.deepEqual(game.balls, before)
+    assert.deepEqual(game.call, { ball: 1, pocket: 0 })
+    assert.equal(game.aim.top, top)
+  }
+})
+
+test('a cue-only drill stays empty after a stroke', () => {
+  const game = new Practice()
+  for (const b of game.balls.slice(1)) game.remove(b.id)
+  game.strike(0.3)
+  game.advance(5, silent)
+  assert.equal(game.result, null)
+  assert.ok(game.balls.slice(1).every(b => b.pocket !== null))
+})
+
+function callDrill() {
   const game = new Practice()
   game.straight()
+  // Keep a second ball away from the shot so the call does not end the rack.
+  assert.ok(game.place(2, { x: -0.42, z: 0.92 }))
+  return game
+}
+
+test('a cut calls the pocket along the impact normal and a retry follows the new angle', () => {
+  const game = callDrill()
   game.balls[1] = ball(1, 0, 0)
   // Cut 60 degrees to send the object ball straight across to the side pocket.
   game.balls[0] = ball(0, -2 * radius - 0.2, 0.2 * Math.sqrt(3))
@@ -514,8 +581,7 @@ test('a cut calls the pocket along the impact normal and a retry follows the new
 })
 
 test('the same target can be cut to either corner, but a manual call stays locked', () => {
-  const game = new Practice()
-  game.straight()
+  const game = callDrill()
   game.aim.angle = Math.PI / 2 + 0.105
   assert.deepEqual(game.automaticCall, { ball: 1, pocket: 3 })
   game.aim.angle = Math.PI / 2 - 0.105
@@ -582,8 +648,7 @@ test('the practice guide follows the first cut on each table, stopping at a ball
 })
 
 test('a retry restores the entire shot setup, including spin and the called pocket', () => {
-  const game = new Practice()
-  game.straight()
+  const game = callDrill()
   game.call = { ball: 1, pocket: 4 }
   game.aim.top = -0.25
   const original = structuredClone(game.balls)

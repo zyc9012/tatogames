@@ -40,7 +40,7 @@ const en = {
   editing: 'Drag to move · Right-click to remove · Click a number above to replace a ball',
   replace: 'Click the cloth to place the selected ball', saved: 'Setup saved', loaded: 'Setup loaded',
   called: 'Manual', pocket: 'Pocket', made: 'Called shot made', missed: 'Called shot missed',
-  scratch: 'Scratch · Cue ball respotted', clear: 'Table cleared · R to re-rack',
+  scratch: 'Scratch · Cue ball respotted', clear: 'Table cleared and re-racked · Z to retry the last shot',
 
   versus: 'Local two-player', match: '8-ball · Local match', startMatch: 'Start match',
   computer: 'Play vs AI', ai: 'AI', you: 'You', yourName: 'Your name', difficulty: 'AI difficulty',
@@ -194,7 +194,8 @@ const zh: typeof en = {
   select: '依次单击目标球和袋口 · 点空白处恢复自动 · C 取消',
   editing: '拖动摆球 · 右键移除 · 点击上方球号放回目标球',
   replace: '点击台面放置选中的球', saved: '已保存球型', loaded: '已载入球型',
-  called: '手动', pocket: '袋口', made: '指定球入袋', missed: '未进指定袋', scratch: '母球落袋或出台，已复位', clear: '清台成功 · 按 R 重新开球',
+  called: '手动', pocket: '袋口', made: '指定球入袋', missed: '未进指定袋', scratch: '母球落袋或出台，已复位',
+  clear: '清台成功 · 已自动摆球，按 Z 可重练上一杆',
 
   versus: '本地双人对战', match: '美式 8 球 · 本地对战', startMatch: '开始比赛',
   computer: '人机对战', ai: 'AI', you: '你', yourName: '你的名字', difficulty: 'AI 难度',
