@@ -1,10 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <linearGradient id="visor" x2="0" y2="1">
+    <stop stop-color="#65e8ff"/>
+    <stop offset=".49" stop-color="#165493"/>
+    <stop offset=".5" stop-color="#070f2b"/>
+    <stop offset="1" stop-color="#164077"/>
+  </linearGradient>
   <g stroke="#101c3b" stroke-width="3" stroke-linejoin="round">
     <path fill="#0086ed" d="M13 31v-7C13 12 20 5 32 5s19 7 19 19v7l-9 10H22z"/>
     <path stroke="#fff7ce" stroke-width="6" d="M32 6v10"/>
-    <rect x="14" y="16" width="36" height="21" rx="10" fill="#ffca44"/>
-    <path stroke="#09e2ff" d="M12 17h40"/>
-    <path stroke-linecap="round" d="M24 23v4m16-4v4"/>
+    <rect x="13" y="16" width="38" height="20" rx="8" fill="url(#visor)"/>
+    <path stroke="#a8f3ff" d="M36 19l-8 14m14-14-8 14"/>
     <rect x="3" y="34" width="14" height="24" rx="5" fill="#253251"/>
     <rect x="47" y="34" width="14" height="24" rx="5" fill="#253251"/>
     <path fill="#ff7318" d="m15 47 6-14h22l6 14v6H15z"/>

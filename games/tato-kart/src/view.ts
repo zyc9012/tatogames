@@ -68,10 +68,8 @@ export class View {
     shadow.position.set(0.046, 0.049, 0.09)
 
     this.ghost.traverse(part => {
-      if (part instanceof InstancedMesh) {
-        part.material = this.ghostPaint
-        part.instanceColor = null
-      }
+      if (part instanceof Mesh) part.material = this.ghostPaint
+      if (part instanceof InstancedMesh) part.instanceColor = null
     })
 
     this.sparks.frustumCulled = false
