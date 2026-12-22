@@ -7,7 +7,7 @@ import { laps, Race, replayAt, replayLength, wall, type Input } from '../src/rac
 const gas: Input = { gas: true, brake: false, steer: 0, drift: false, nitro: false }
 
 test('the countdown holds the kart and identical driving is independent of display frequency', () => {
-  function run(hz: number) {
+  function run(hz: number, drift: boolean) {
     const race = new Race()
     race.advance(3, gas)
 
@@ -16,15 +16,18 @@ test('the countdown holds the kart and identical driving is independent of displ
     assert.equal(race.speed, 0)
 
     for (let i = 0; i < 6 * hz; i++) {
-      race.advance(1 / hz, { ...gas, steer: i >= 3 * hz && i < 4 * hz ? 1 : 0 })
+      const turning = i >= 3 * hz && i < 4 * hz
+      race.advance(1 / hz, { ...gas, steer: turning ? 1 : 0, drift: drift && turning })
     }
 
-    return [race.ms, race.speed, race.distance, race.offset, race.trace]
+    return [race.ms, race.speed, race.distance, race.offset, race.charge, race.trace]
   }
 
-  const slow = run(30)
-  assert.equal(slow[0], 6000)
-  assert.deepEqual(run(144), slow)
+  for (const drift of [false, true]) {
+    const slow = run(30, drift)
+    assert.equal(slow[0], 6000)
+    assert.deepEqual(run(144, drift), slow)
+  }
 })
 
 test('the first bend turns the road, not the unsteered kart or its camera', () => {
@@ -90,6 +93,114 @@ test('steering through a drift charges nitro, which spends one full tank', () =>
   race.advance(2, { ...gas, gas: false, brake: true })
   assert.equal(race.boost, 0)
   assert.equal(race.speed, 0)
+})
+
+const rightDrift = { ...gas, steer: 1, drift: true }
+
+function flyingStart() {
+  const race = new Race()
+  race.time = 0
+  race.speed = 42
+  race.offset = -4
+  return race
+}
+
+test('a short tap flicks the nose, banks a little nitro and costs less speed than a sustained drift', () => {
+  const tap = flyingStart()
+  const ordinary = flyingStart()
+  const held = flyingStart()
+  tap.advance(0.08, rightDrift)
+  tap.advance(0.22, gas)
+  ordinary.advance(0.08, { ...gas, steer: 1 })
+  ordinary.advance(0.22, gas)
+  held.advance(0.3, rightDrift)
+
+  assert.ok(tap.charge >= 0.03 && tap.charge <= 0.08)
+  assert.ok(tap.facing > ordinary.facing && tap.facing < held.facing)
+  assert.ok(ordinary.speed - tap.speed < 1 && held.speed < tap.speed)
+  assert.ok(Math.abs(tap.facing - tap.heading) < 0.01)
+  assert.equal(ordinary.charge, 0)
+  assert.ok(held.charge > tap.charge)
+})
+
+test('a full drift carries through Shift release; a countersteer tap settles it without drifting the other way', () => {
+  const coast = flyingStart()
+  const counter = flyingStart()
+  for (const race of [coast, counter]) {
+    race.advance(0.35, rightDrift)
+    race.advance(0.1, { ...gas, steer: 1 })
+    const slip = race.facing - race.heading
+    assert.ok(slip > Math.PI / 12 && slip < Math.PI / 5)
+  }
+
+  const charge = counter.charge
+  counter.advance(0.05, { ...gas, steer: -1 })
+  counter.advance(0.1, gas)
+  coast.advance(0.15, gas)
+  assert.ok(coast.facing - coast.heading > 0.08)
+  assert.ok(Math.abs(counter.facing - counter.heading) < 0.03)
+  assert.ok(counter.heading > 0 && counter.heading < coast.heading)
+  assert.equal(counter.charge, charge)
+})
+
+test('cutting needs a fresh drift press, straightens faster than countersteering and allows a new drift', () => {
+  const cut = flyingStart()
+  const counter = flyingStart()
+  for (const race of [cut, counter]) race.advance(0.32, rightDrift)
+  cut.advance(0.025, { ...gas, steer: 1 })
+  counter.advance(0.025, rightDrift)
+
+  const leftDrift = { ...rightDrift, steer: -1 }
+  cut.advance(0.075, leftDrift)
+  counter.advance(0.075, leftDrift)
+  assert.ok(Math.abs(cut.facing - cut.heading) < 0.015)
+  assert.ok(counter.facing - counter.heading > 0.04)
+
+  const charge = cut.charge
+  cut.advance(0.025, gas)
+  cut.advance(0.1, rightDrift)
+  assert.ok(cut.charge > charge && cut.facing > cut.heading)
+})
+
+test('a cut tolerates either key arriving first but holding the chord does not restart the drift', () => {
+  for (const first of [rightDrift, { ...gas, steer: -1 }]) {
+    const race = flyingStart()
+    race.advance(0.3, rightDrift)
+    race.advance(0.04, { ...gas, steer: 1 })
+    race.advance(0.03, first)
+    const charge = race.charge
+    race.advance(0.09, { ...rightDrift, steer: -1 })
+    assert.equal(race.drift.cue, 'cut')
+    assert.ok(Math.abs(race.facing - race.heading) < 0.02)
+
+    race.advance(0.18, { ...rightDrift, steer: -1 })
+    assert.equal(race.charge, charge)
+    assert.equal(race.slide, 0)
+  }
+})
+
+test('braking or leaving the road interrupts a slide and blocks further charge', () => {
+  for (const brake of [false, true]) {
+    const race = flyingStart()
+    race.advance(0.25, rightDrift)
+    const charge = race.charge
+    if (!brake) race.offset = asphalt + 0.1
+    race.advance(0.16, { ...rightDrift, brake })
+    assert.ok(charge > 0)
+    assert.equal(race.charge, charge)
+    assert.equal(race.slide, 0)
+  }
+})
+
+test('the tick that crosses onto the shoulder ends the drift without credit for sliding off track', () => {
+  const race = flyingStart()
+  race.advance(0.3, rightDrift)
+  const charge = race.charge
+  race.offset = asphalt - 0.01
+  race.advance(1 / 120, rightDrift)
+  assert.ok(race.offset > asphalt)
+  assert.equal(race.slide, 0)
+  assert.equal(race.charge, charge)
 })
 
 test('crossing a pad on the racing line gives a free boost but missing it does not', () => {

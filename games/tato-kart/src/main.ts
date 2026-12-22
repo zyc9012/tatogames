@@ -1,7 +1,7 @@
 import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platform'
 
 import { id, title } from '../game.json'
-import { controls, release, useTouch } from './controls.ts'
+import { controls, release } from './controls.ts'
 import { lapLength } from './course.ts'
 import { delta, format, instruments } from './hud.ts'
 import { words } from './locale.ts'
@@ -29,7 +29,7 @@ let result: ReturnType<typeof record> | undefined
 let last = 0
 let animation = 0
 
-const input = controls(() => mode === 'race')
+const advance = controls(() => mode === 'race')
 
 function status() {
   const t = words[language]
@@ -134,8 +134,8 @@ function tick(now: number) {
     const { time, boost, impact, charge } = race
     const completed = race.splits.length
 
-    race.advance(Math.max(0, now - last) / 1000, input)
-    last = now
+    advance(race, last, now)
+    last = Math.max(last, now)
 
     if (race.finished) {
       result = record(race)
@@ -209,10 +209,6 @@ button('retry').addEventListener('click', start)
 button('menu').addEventListener('click', () => show('home'))
 button('pause').addEventListener('click', pause)
 button('resume').addEventListener('click', resume)
-
-window.addEventListener('pointerdown', event => {
-  if (event.pointerType === 'touch') useTouch(true)
-})
 
 window.addEventListener('keydown', event => {
   if (help.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return

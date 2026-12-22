@@ -52,9 +52,9 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   if (race.impact) cue = t.hit
   else if (Math.cos(race.heading - frame.angle) < -0.2) cue = t.wrongWay
   else if (Math.abs(race.offset) > asphalt) cue = t.slow
+  else if (race.drift.cue) cue = t[race.drift.cue]
   else if (race.boost) cue = t.boosting
   else if (ready) cue = touch ? t.tap : t.ready
-  else if (Math.abs(race.slide) > 0.33) cue = t.drift
   label(action, cue)
 
   const { x, z } = beside(frame, race.offset)
