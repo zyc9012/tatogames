@@ -5,7 +5,8 @@ import {
 
 import { buildCoast, skyDome } from './coast.ts'
 import { beside, type Course } from './course.ts'
-import { coralBay } from './courses.ts'
+import { coralBay, townHighway } from './courses.ts'
+import { buildHighway } from './highway.ts'
 import { buildKart, exhaust, poseDriver } from './kart.ts'
 import type { Race } from './race.ts'
 import { buildRoad } from './road.ts'
@@ -28,6 +29,8 @@ export class View {
   private sky = skyDome()
   private camera = new PerspectiveCamera(55, 1, 0.12, 410)
   private renderer: WebGLRenderer
+  private worlds = new Map<string, Group>()
+  private active?: string
   private width = 1
   private height = 1
 
@@ -40,10 +43,6 @@ export class View {
 
   constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     this.renderer = new WebGLRenderer({ canvas, context, antialias: true })
-    this.scene.fog = new Fog(0xc9f8ff, 62, 255)
-    this.sun.target.position.set(170, 0, 0)
-    this.sun.position.set(-12, 295, -155)
-
     // Only fixed scenery casts onto the track, so the entire circuit can share
     // one shadow map. The moving kart has its own small contact shadow.
     this.renderer.shadowMap.enabled = true
@@ -53,12 +52,10 @@ export class View {
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.00045
-    Object.assign(this.sun.shadow.camera, { left: -272, right: 272, bottom: -272, top: 272, far: 700 })
-    this.sun.shadow.camera.updateProjectionMatrix()
     canvas.addEventListener('webglcontextrestored', () => { this.renderer.shadowMap.needsUpdate = true })
 
     this.scene.add(new HemisphereLight(0xfffbff, 0xa9b4ea, 2.35), this.sun, this.sun.target)
-    this.scene.add(this.sky, buildCoast(), buildRoad())
+    this.scene.add(this.sky)
 
     const shadow = new Mesh(new CircleGeometry(1, 32),
       new MeshBasicMaterial({ color: 0x10132f, transparent: true, opacity: 0.59, depthWrite: false }))
@@ -74,6 +71,35 @@ export class View {
     this.player.add(this.kart.body, this.jets, shadow)
     this.scene.add(this.player, this.ghost, this.skids.mesh, this.skids.sparks)
     this.resize()
+  }
+
+  // Keep one static world per visited course. Only the active one is drawn
+  // or included in the shadow map; switching back reuses its GPU resources.
+  private select(course: Course) {
+    if (this.active === course.id) return
+    if (this.active) this.scene.remove(this.worlds.get(this.active)!)
+
+    const town = course.id === townHighway.id
+    let world = this.worlds.get(course.id)
+    if (!world) {
+      world = town ? buildHighway() : new Group().add(buildCoast(), buildRoad())
+      this.worlds.set(course.id, world)
+    }
+    this.active = course.id
+    this.scene.add(world)
+
+    const cx = town ? 660 : 170
+    const cz = town ? 460 : 0
+    const radius = town ? 790 : 272
+    this.sky.scale.setScalar(town ? 1.45 : 1)
+    this.camera.far = town ? 555 : 410
+    this.scene.fog = town ? new Fog(0xc9f8ff, 108, 420) : new Fog(0xc9f8ff, 62, 255)
+    this.sun.target.position.set(cx, 0, cz)
+    this.sun.position.set(-182, 295, -155).multiplyScalar(town ? 3 : 1).add(this.sun.target.position)
+
+    Object.assign(this.sun.shadow.camera, { left: -radius, right: radius, bottom: -radius, top: radius, far: town ? 2100 : 700 })
+    this.sun.shadow.camera.updateProjectionMatrix()
+    this.renderer.shadowMap.needsUpdate = true
   }
 
   resize() {
@@ -93,13 +119,15 @@ export class View {
     this.renderer.render(this.scene, this.camera)
   }
 
-  garage(seconds: number) {
+  garage(seconds: number, course: Course = coralBay) {
+    this.select(course)
     const aspect = this.width / this.height
     const portrait = aspect <= 1
     const sway = reduceMotion.matches ? 0 : Math.sin(seconds * 0.42) * 0.042
-    const angle = -0.43 + sway
+    const distance = course.id === townHighway.id ? 76 : 36
+    const angle = -0.43 + sway - course.frameAt(distance).angle
 
-    position(this.player, { distance: 36, offset: 1.6, yaw: 1.06 }, coralBay)
+    position(this.player, { distance, offset: 1.6, yaw: 1.06 }, course)
     this.kart.body.rotation.z = 0
     poseDriver(this.kart.head)
     this.skids.mesh.visible = this.skids.sparks.visible = false
@@ -128,6 +156,7 @@ export class View {
 
   drive(race: Race, ghost?: Pose) {
     const { course } = race
+    this.select(course)
     position(this.player, race, course)
     this.kart.body.rotation.z = race.steer * 0.047
     poseDriver(this.kart.head, reduceMotion.matches ? undefined : race)
@@ -146,26 +175,33 @@ export class View {
     const intro = reduceMotion.matches ? 0 : Math.max(0, -race.time / 3) ** 2
     // Frame the outside rear wheel as the kart swings across the line of travel.
     const lean = reduceMotion.matches ? 0 : race.driftEffect
-    const back = 8.42 + portrait * 2.25 + intro * 7 + Math.abs(lean) * 1.8
-    const high = 4.16 + portrait * 1.11 + intro * 1.9 + Math.abs(lean) * 0.65
+    const town = course.id === townHighway.id
+    const boost = reduceMotion.matches ? 0 : race.boostEffect
+    const back = (town ? 18 + boost * 2.5 : 8.42) + portrait * 2.25 + intro * 7 + Math.abs(lean) * 1.8
+    const high = (town ? 7 : 4.16) + portrait * 1.11 + intro * 1.9 + Math.abs(lean) * 0.65
 
     // Slide the camera along an obstruction rather than zooming into the driver.
     // With a clear view, the eye and its look-ahead point lie on the same world heading.
     const { x, y, z } = this.player.position
     const sin = Math.sin(race.cameraAngle)
     const cos = Math.cos(race.cameraAngle)
-    const behind = course.locate(x - sin * back, z + cos * back, race.distance)
     const limit = course.barrier - 1
+    // On tight hairpins the longer boom can reach past the center of curvature,
+    // where a normal projection would jump to the opposite leg of the turn.
+    const road = course.frameAt(race.distance)
+    const lateral = race.offset - back * Math.sin(race.cameraAngle - road.angle)
+    const excess = town ? lateral - MathUtils.clamp(lateral, -limit, limit) : 0
+    const behind = course.locate(x - sin * back - Math.cos(road.angle) * excess,
+      z + cos * back - Math.sin(road.angle) * excess, race.distance)
     const eye = beside(behind.frame, MathUtils.clamp(behind.offset, -limit, limit))
     const angle = Math.atan2(x - eye.x + sin * 3, eye.z - z + cos * 3)
     const arm = Math.hypot(x - eye.x, z - eye.z)
     const pitch = Math.atan2(y - eye.y, arm)
     const tilt = Math.atan2(high - 1, arm) - Math.atan2(high - 1, back)
     const shake = reduceMotion.matches ? 0 : race.impact * Math.sin(race.time * 65) * 0.15
-    const boost = reduceMotion.matches ? 0 : race.boostEffect
 
     this.camera.clearViewOffset()
-    this.camera.fov = 55 + portrait * 44 + boost * 6
+    this.camera.fov = (town ? 64 : 55) + portrait * 44 + boost * 6
     this.camera.position.set(eye.x, eye.y + high + shake, eye.z)
     this.camera.rotation.set(pitch - tilt - 0.175 - portrait * 0.088, -angle, -lean * 0.075, 'YXZ')
 

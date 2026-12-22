@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { beside, padWidth } from '../src/course.ts'
-import { coralBay } from '../src/courses.ts'
+import { beside, padWidth, type Course } from '../src/course.ts'
+import { coralBay, courses, townHighway } from '../src/courses.ts'
 import { laps, maxOffset, Race, replayAt, replayLength, type Input } from '../src/race.ts'
 
 const { barrier, frameAt, lapLength, pads } = coralBay
@@ -565,19 +565,36 @@ test('the ghost comparison stays level through acceleration and reports a delaye
   }
 })
 
-test('three full circuits yield consistent splits and a bounded ghost that stops at the finish', () => {
-  const race = new Race()
+test('the highway starts westbound and allows driving well beyond the coastal rail', () => {
+  const highway = new Race(townHighway)
+  const coast = new Race(coralBay)
+  highway.offset = coast.offset = 16
+  highway.advance(4.5, gas)
+  coast.advance(4.5, gas)
+  const p = beside(townHighway.frameAt(highway.distance), highway.offset)
+  const start = townHighway.frameAt(0)
+  assert.ok(p.x < start.x && Math.abs(p.z - start.z + 16) < 0.001)
+  assert.ok(Math.abs(highway.offset - 16) < 0.001 && Math.abs(coast.offset) <= wall)
+  assert.equal(highway.cameraAngle, start.angle)
+  assert.ok(Math.abs(highway.yaw) < 1e-9)
+})
+
+function checkRace(course: Course) {
+  const { frameAt, lapLength } = course
+  const race = new Race(course)
   race.advance(12, { ...gas, gas: false })
   assert.equal(race.trace.length, 1)
 
   // Drive a conservative line with the same digital inputs as a player.
-  for (let i = 0; i < 240 * 30 && !race.finished; i++) {
+  const deadline = laps * lapLength / 20
+  for (let i = 0; i < deadline * 30 && !race.finished; i++) {
     const road = frameAt(race.distance)
     const here = beside(road, race.offset)
     const target = frameAt(race.distance + 12)
     const angle = Math.atan2(target.x - here.x, here.z - target.z)
     const error = Math.sin(angle - (road.angle + race.yaw))
     race.advance(1 / 30, { ...gas, steer: Math.abs(error) < 0.02 ? 0 : Math.sign(error), brake: race.speed > 26 })
+    assert.equal(race.impact, 0)
   }
 
   assert.ok(race.finished)
@@ -586,7 +603,7 @@ test('three full circuits yield consistent splits and a bounded ghost that stops
   assert.deepEqual(frameAt(race.distance), frameAt(0))
   assert.equal(race.lapTimes.reduce((sum, t) => sum + t, 0), race.ms)
 
-  assert.equal(race.trace.length, replayLength(coralBay))
+  assert.equal(race.trace.length, replayLength(course))
   assert.ok(race.trace.every(([time], i) => !i || time > race.trace[i - 1]![0]))
   assert.equal(replayAt(race.trace, race.splits[0]!).distance, lapLength)
   assert.equal(replayAt(race.trace, race.ms + 1000).distance, race.distance)
@@ -595,4 +612,8 @@ test('three full circuits yield consistent splits and a bounded ghost that stops
   const finish = race.ms
   race.advance(1, gas)
   assert.equal(race.ms, finish)
-})
+}
+
+for (const course of courses) {
+  test(`${course.name.en}: three laps produce consistent splits and a bounded ghost`, () => checkRace(course))
+}

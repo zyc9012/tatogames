@@ -4,10 +4,11 @@ import {
 } from 'three'
 
 import { coralBay } from './courses.ts'
-import { place } from './road.ts'
+import { roadPlacer } from './road.ts'
 import { box, cone, drum, rock, Shapes, taper } from './shapes.ts'
 
 const { lapLength, onBridge, inTunnel } = coralBay
+const place = roadPlacer(coralBay)
 const cream = 0xfff5dc
 const coral = 0xf04732
 const blue = 0x146ed4
