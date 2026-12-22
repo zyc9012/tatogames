@@ -1,5 +1,6 @@
 const en = {
-  first: 'Tato', second: 'Kart', mode: 'Time trial', track: 'Coral Bay', start: 'Start race',
+  first: 'Tato', second: 'Kart', mode: 'Time trial', start: 'Start race',
+  chooseTrack: 'Choose a track', previousTrack: 'Previous track', nextTrack: 'Next track',
   lobby: 'Back to games', help: 'How to race', close: 'Close', ghost: 'Best ghost',
   mute: 'Mute sound', unmute: 'Enable sound', pause: 'Pause race',
 
@@ -17,7 +18,7 @@ const en = {
 
   paused: 'Race paused', finish: 'Finish!', record: 'New record!', best: 'Previous best',
   fastest: 'Best lap', resume: 'Resume', retry: 'Race again', menu: 'Main menu',
-  goal: 'Complete three laps of Coral Bay as fast as you can. Your best run returns as a ghost you can race through.',
+  goal: 'Use the arrows on the main menu or press ← / → to choose a track. Complete three laps as fast as you can. Each track has its own best lap and ghost.',
   controls: 'Driving',
   driveHelp: '↑ / W accelerates, ← → / A D steers and ↓ / S brakes. Press the throttle at GO for a start boost. Holding it early gives a normal start.',
   mobileHelp: 'Touch: auto-throttle is on. Steer with the arrows and hold Brake to slow down. Tap Boost at GO or for a mini-turbo.',
@@ -25,7 +26,7 @@ const en = {
   driftHelp: 'At 55 km/h or more, tap a direction and Shift (or Drift) together for a flick. Steer first for a deeper slide. Release early: the tail keeps swinging. A shallow slide charges nitro without scrubbing much speed.',
   recovery: 'Steer against the slide to bring the nose back. The last direction pressed wins. Ease off Shift so the rear tires regain grip, then tap it again to turn in harder or pull the nose back faster. Hold too long and the tail swings the other way.',
   jetHelp: 'Side slip stores pressure for up to two mini-turbos. As the tires grip, lift and reapply the throttle. Lifting cuts jets and nitro immediately. Each new jet starts its own timer; unused time never carries over.',
-  pads: 'Bank up to two nitro tanks. Press Space while accelerating or tap Nitro to spend one. You can refill while boosting. Blue pads work even while coasting. Hitting a barrier costs speed, not boost time.',
+  pads: 'Bank up to two nitro tanks. Press Space while accelerating or tap Nitro to spend one. You can refill while boosting. The blue pads on Coral Bay work even while coasting. Hitting a barrier costs speed, not boost time.',
   shortcuts: 'P / Esc to pause  ·  R to restart',
 
   storage: 'Local storage is unavailable. Your records may not be saved.',
@@ -34,7 +35,8 @@ const en = {
 }
 
 const zh: typeof en = {
-  first: '土豆', second: '飞车', mode: '单人计时赛', track: '珊瑚湾', start: '开始比赛',
+  first: '土豆', second: '飞车', mode: '单人计时赛', start: '开始比赛',
+  chooseTrack: '选择赛道', previousTrack: '上一条赛道', nextTrack: '下一条赛道',
   lobby: '返回大厅', help: '玩法说明', close: '关闭', ghost: '纪录幽灵车',
   mute: '关闭音效', unmute: '开启音效', pause: '暂停比赛',
 
@@ -52,7 +54,7 @@ const zh: typeof en = {
 
   paused: '比赛暂停', finish: '完成比赛！', record: '刷新纪录！', best: '此前最佳',
   fastest: '历史最快单圈', resume: '继续比赛', retry: '再跑一次', menu: '返回主菜单',
-  goal: '用最短时间跑完珊瑚湾的三圈。下次可以挑战自己最快一局的幽灵车，它不会和你碰撞。',
+  goal: '在主菜单点击赛道两侧的箭头或按 ← / → 选图，用最短时间跑完三圈。每条赛道单独记录最快单圈和幽灵车。',
   controls: '驾驶操作',
   driveHelp: '↑ 或 W 加速，← → 或 A D 转向，↓ 或 S 刹车。「出发」时按下油门可起步喷射，提前按住则正常起步。',
   mobileHelp: '触屏自动加速，按左右箭头转向，按住刹车减速。起步喷射和小喷时点「喷射」即可。',
@@ -60,7 +62,7 @@ const zh: typeof en = {
   driftHelp: '达到 55 km/h 后，同时轻点方向键和 Shift（或「漂移」）可点漂。先打方向再起漂，车尾甩得更开。提前松键，车尾仍会摆动。维持小角度侧滑，既能集气又不易掉速。',
   recovery: '轻点反方向微调，按久一些收漂。左右同时按时，以后按的方向为准。松开漂移键，让后轮恢复抓地力，再点按可加深转弯或加快反打。反打过久，车尾会甩向另一侧。',
   jetHelp: '车尾甩出时会储压，最多可喷两次。轮胎重新抓地时，松开再按油门可小喷。松开前进键会立即停止喷射和氮气加速。再次喷射重新计时，余下的时间不叠加。',
-  pads: '最多可存两罐氮气。按住前进键时按空格，或点「氮气」使用一罐，加速时仍可集气。蓝色加速带无需踩油门，松键也不会中断。撞上护栏会掉速，但不缩短加速时间。',
+  pads: '最多可存两罐氮气。按住前进键时按空格，或点「氮气」使用一罐，加速时仍可集气。珊瑚湾的蓝色加速带无需踩油门，松键也不会中断。撞上护栏会掉速，但不缩短加速时间。',
   shortcuts: 'P / Esc 暂停 · R 重新开始',
 
   storage: '本地存储不可用，成绩可能无法保存。',

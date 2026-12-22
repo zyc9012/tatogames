@@ -1,12 +1,13 @@
 import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platform'
 
 import { id, title } from '../game.json'
+import { courses } from './maps/index.ts'
 import { bestTime, profile, record, save, storageError } from './profile.ts'
 import { View } from './render/view.ts'
 import { laps, Race } from './simulation/race.ts'
 import { driveSound, enableSound, play } from './sound.ts'
 import { controls, release } from './ui/controls.ts'
-import { delta, format, instruments } from './ui/hud.ts'
+import { delta, format, instruments, showRoute } from './ui/hud.ts'
 import { words } from './ui/locale.ts'
 
 type Mode = 'home' | 'race' | 'paused' | 'finish'
@@ -23,7 +24,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let language = preferredLanguage()
 let languageError = false
 let mode: Mode = 'home'
-let race = new Race()
+let race = new Race(courses.find(course => course.id === profile.selected))
 let result: ReturnType<typeof record> | undefined
 let last = 0
 let animation = 0
@@ -73,12 +74,21 @@ function summary() {
   element('fastest').textContent = format(result.bestLap)
 }
 
+function courseInfo() {
+  const { course } = race
+  const name = course.name[language]
+  canvas.setAttribute('aria-label', name)
+  element('course-name').textContent = name
+  element('sheet-course').textContent = name
+  element('length').textContent = `${(course.lapLength / 1000).toFixed(2)} km × ${laps} ${words[language].laps}`
+}
+
 function localize() {
   const t = words[language]
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
   document.title = title[language]
   document.querySelector('h1')!.setAttribute('aria-label', title[language])
-  element('length').textContent = `${(race.course.lapLength / 1000).toFixed(2)} km × ${laps} ${t.laps}`
+  courseInfo()
 
   for (const choice of languages) choice.setAttribute('aria-pressed', String(choice.lang.startsWith(language)))
 
@@ -100,7 +110,7 @@ function draw(now: number) {
   if (!view || context?.isContextLost()) return
 
   const trace = profile.ghost ? profile.records[race.course.id]?.trace : null
-  if (mode === 'home') view.garage(now / 1000)
+  if (mode === 'home') view.garage(now / 1000, race.course)
   else if (mode === 'race') view.drive(race, instruments(race, trace ?? null, words[language]))
   else view.drive(race)
 }
@@ -163,10 +173,25 @@ function tick(now: number) {
   animation = requestAnimationFrame(tick)
 }
 
+function changeCourse(direction: number) {
+  if (mode !== 'home') return
+
+  const index = courses.indexOf(race.course)
+  const course = courses[(index + direction + courses.length) % courses.length]!
+  race = new Race(course)
+  profile.selected = course.id
+  save()
+
+  courseInfo()
+  showRoute(course)
+  status()
+  draw(performance.now())
+}
+
 function start() {
   if (!context || context.isContextLost()) return
 
-  race = new Race()
+  race = new Race(race.course)
   view?.skids.follow(race)
   result = undefined
   enableSound(profile.sound)
@@ -207,6 +232,8 @@ button('ghost').addEventListener('click', () => {
 })
 
 button('guide').addEventListener('click', () => help.showModal())
+button('prev-course').addEventListener('click', () => changeCourse(-1))
+button('next-course').addEventListener('click', () => changeCourse(1))
 button('start').addEventListener('click', start)
 button('retry').addEventListener('click', start)
 button('menu').addEventListener('click', () => show('home'))
@@ -216,7 +243,10 @@ button('resume').addEventListener('click', resume)
 window.addEventListener('keydown', event => {
   if (help.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
 
-  if (event.code === 'Escape' || event.code === 'KeyP') {
+  if (mode === 'home' && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
+    event.preventDefault()
+    changeCourse(event.code === 'ArrowLeft' ? -1 : 1)
+  } else if (event.code === 'Escape' || event.code === 'KeyP') {
     if (mode === 'paused') resume()
     else if (mode === 'race') pause()
     else if (mode === 'finish') show('home')
@@ -253,5 +283,6 @@ new ResizeObserver(() => {
 }).observe(canvas)
 
 localize()
+showRoute(race.course)
 show('home')
 rememberGame(id)

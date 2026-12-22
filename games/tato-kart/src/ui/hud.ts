@@ -1,5 +1,5 @@
-import { beside } from '../maps/course.ts'
-import { coralBay } from '../maps/index.ts'
+import { beside, type Frame } from '../maps/course.ts'
+import { courses, type Course } from '../maps/index.ts'
 import { launchWindow } from '../simulation/jets.ts'
 import { laps, replayAt, type Race, type Sample } from '../simulation/race.ts'
 import type { words } from './locale.ts'
@@ -17,8 +17,37 @@ const prompt = document.getElementById('prompt')!
 const marker = document.getElementById('marker')!
 const rival = document.getElementById('rival')!
 
-const route = coralBay.circuit.filter((_, i) => i % 8 === 0).map(p => `${Math.round(p.x)},${Math.round(p.z)}`)
-document.getElementById('route')!.setAttribute('d', `M${route.join(' ')}Z`)
+// Fit the route without stretching it or changing the arrow and ghost sizes.
+function chart({ circuit }: Course) {
+  const xs = circuit.map(p => p.x)
+  const zs = circuit.map(p => p.z)
+  const left = Math.min(...xs)
+  const top = Math.min(...zs)
+  const width = Math.max(...xs) - left
+  const height = Math.max(...zs) - top
+  const scale = 350 / Math.max(width, height)
+
+  function point(p: Pick<Frame, 'x' | 'z'>) {
+    const x = 215 + (p.x - left - width / 2) * scale
+    const y = 210 + (p.z - top - height / 2) * scale
+    return `${x.toFixed(1)} ${y.toFixed(1)}`
+  }
+
+  const route = circuit.filter((_, i) => i % 6 === 0).map(point)
+  return { point, path: `M${route.join(' ')}Z` }
+}
+
+const charts = new Map(courses.map(course => [course.id, chart(course)]))
+
+export function showRoute(course: Course) {
+  const { point, path } = charts.get(course.id)!
+  const grid = course.frameAt(0)
+  const start = `translate(${point(grid)})`
+  document.getElementById('route')!.setAttribute('d', path)
+  document.getElementById('preview-route')!.setAttribute('d', path)
+  document.getElementById('preview-start')!.setAttribute('transform', start)
+  document.getElementById('finish-line')!.setAttribute('transform', `${start} rotate(${grid.angle * 180 / Math.PI})`)
+}
 
 export function format(ms: number) {
   const minutes = Math.floor(ms / 60000).toString().padStart(2, '0')
@@ -70,16 +99,17 @@ export function instruments(race: Race, trace: Sample[] | null, t: typeof words.
   else if (ready) cue = touch ? t.tap : t.ready
   label(action, cue)
 
-  const { x, z } = beside(frame, race.offset)
-  marker.setAttribute('transform', `translate(${x} ${z}) rotate(${race.facing * 180 / Math.PI})`)
+  const { point } = charts.get(race.course.id)!
+  const kart = point(beside(frame, race.offset))
+  marker.setAttribute('transform', `translate(${kart}) rotate(${race.facing * 180 / Math.PI})`)
 
   const ghost = trace ? replayAt(trace, ms) : undefined
   rival.style.display = ghost ? '' : 'none'
   gap.hidden = !trace || race.time < 0
 
   if (ghost && trace) {
-    const point = beside(frameAt(ghost.distance), ghost.offset)
-    rival.setAttribute('transform', `translate(${point.x} ${point.z})`)
+    const position = point(beside(frameAt(ghost.distance), ghost.offset))
+    rival.setAttribute('transform', `translate(${position})`)
 
     const difference = race.gap(trace)
     gap.classList.toggle('behind', difference > 0)

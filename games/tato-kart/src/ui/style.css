@@ -47,7 +47,7 @@ button:enabled:active, a:active { translate: 0 2px; }
   button:enabled:hover, a:hover { filter: brightness(1.18); }
 }
 
-svg:not(#map) {
+svg:not(#map, #preview) {
   width: 1.32em;
   height: 1.32em;
   fill: none;
@@ -181,10 +181,32 @@ h1:lang(zh) span { -webkit-text-stroke: .035em currentColor; }
 h1:lang(zh) span + span { margin-left: .5em; }
 
 .launch { width: 20.5em; }
-.course { gap: .5em; font-size: 1.1em; text-shadow: 0 2px 4px #09153c; }
-.course svg { color: var(--gold); width: 1.15em; }
-.course strong { font-size: 1.27em; font-weight: 900; }
-.course span { margin-left: .3em; padding-left: .85em; border-left: 2px solid #a0c5f085; font-weight: 700; }
+.course {
+  background: var(--glass);
+  border: 2px solid #ffffff47;
+  border-radius: .86em;
+  box-shadow: 0 .2em 0 #04173770;
+  min-height: max(48px, 4.25em);
+  gap: .52em;
+}
+
+.course button {
+  align-self: stretch;
+  min-width: max(40px, 2.9em);
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  border-radius: .72em;
+}
+
+.course button:is(:hover, :focus-visible) { background: #164073; }
+.course button svg { stroke-width: 3.4; }
+.track-info { flex: 1; line-height: 1.28; }
+.track-info strong { display: block; font-size: 1.12em; font-weight: 900; }
+.track-info span { font-size: .86em; color: #b8d8ff; font-weight: 700; }
+
+#preview { width: 3.3em; fill: none; stroke: var(--mint); stroke-width: 20; stroke-linejoin: round; }
+#preview-start { fill: var(--gold); stroke: var(--navy); stroke-width: 9; }
 
 .primary {
   justify-content: center;
@@ -558,8 +580,7 @@ dialog .shortcuts { margin-top: 1rem; color: var(--gold); font-weight: 800; }
   h1:lang(zh) { font-size: min(18.5vw, 7.65dvh); }
   h1 span { display: inline; }
   h1:lang(zh) span + span { margin-left: 0; }
-  .launch { top: 68%; }
-  .course { justify-content: center; }
+  .launch { top: 65%; width: min(22em, 92vw); }
   #start { margin-top: .68em; }
   .keys, .touch-tip { bottom: var(--bottom); width: 91%; justify-content: center; text-align: center; font-size: min(3.2vw, 1.52dvh); }
   .keys { gap: .75em; }
@@ -586,7 +607,11 @@ dialog .shortcuts { margin-top: 1rem; color: var(--gold); font-weight: 800; }
 
 @media (orientation: landscape) and (max-height: 580px) {
   :root { --top: max(2.65dvh, env(safe-area-inset-top)); }
-  #home { font-size: min(1.67vw, 2.21dvh); top: 49%; }
+  #home { font-size: min(1.67vw, 2.21dvh); top: calc(49% + 15px); }
+  .launch { width: max(22em, 220px); }
+  .course { gap: .32em; min-height: 44px; font-size: max(1em, 10px); }
+  .track-info strong { font-size: 1.07em; }
+  #preview { width: 3em; }
   .keys, .touch-tip { font-size: min(1.5vw, 2.8dvh); }
   .mode { font-size: 1.25em; }
   #hud { --scale: clamp(.66rem, 2.86dvh, .9rem); }
@@ -612,4 +637,10 @@ dialog .shortcuts { margin-top: 1rem; color: var(--gold); font-weight: 800; }
 @media (orientation: landscape) and (max-aspect-ratio: 4/3) {
   #home { font-size: 1.52vw; }
   #sheet { top: 56%; max-height: 78dvh; }
+}
+
+@media (orientation: landscape) and (max-height: 360px) {
+  .brand .mode { display: none; }
+  h1:lang(zh) { font-size: 6.1em; }
+  #start { min-height: 36px; margin-top: .75em; font-size: max(1.44em, 12px); }
 }

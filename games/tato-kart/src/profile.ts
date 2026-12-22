@@ -9,6 +9,7 @@ interface Best {
 interface Profile {
   sound: boolean
   ghost: boolean
+  selected: Course['id']
   records: Partial<Record<Course['id'], Best>>
 }
 
@@ -35,7 +36,7 @@ function validTrace(value: unknown, course: Course): value is Sample[] {
 }
 
 function load(): Profile {
-  const profile: Profile = { sound: true, ghost: true, records: {} }
+  const profile: Profile = { sound: true, ghost: true, selected: coralBay.id, records: {} }
   try {
     const raw = localStorage.getItem(key)
     if (raw === null) return profile
@@ -47,6 +48,11 @@ function load(): Profile {
     }
     profile.sound = data.sound
     profile.ghost = data.ghost
+    if (data.selected !== undefined) {
+      const selected = courses.find(course => course.id === data.selected)
+      if (selected) profile.selected = selected.id
+      else console.warn('Unknown Tato Kart course; selecting Coral Bay.')
+    }
 
     // Before track selection, the single top-level record belonged to Coral Bay.
     if (data.records === undefined && data.trace === null && data.bestLap === null) return profile

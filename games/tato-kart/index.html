@@ -11,7 +11,7 @@
   </head>
 
   <body data-mode="home">
-    <canvas id="world" data-label="track"></canvas>
+    <canvas id="world"></canvas>
     <div class="shade" aria-hidden="true"></div>
 
     <header>
@@ -51,12 +51,21 @@
       </div>
 
       <section class="launch">
-        <div class="course">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="2.8"/>
+        <div class="course" role="group" data-label="chooseTrack">
+          <button id="prev-course" data-label="previousTrack" aria-keyshortcuts="ArrowLeft">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5-8 7 8 7"/></svg>
+          </button>
+          <svg id="preview" viewBox="0 0 430 420" aria-hidden="true">
+            <path id="preview-route"/>
+            <circle id="preview-start" r="24"/>
           </svg>
-          <strong data-text="track"></strong>
-          <span id="length"></span>
+          <div class="track-info" aria-live="polite" aria-atomic="true">
+            <strong id="course-name"></strong>
+            <span id="length"></span>
+          </div>
+          <button id="next-course" data-label="nextTrack" aria-keyshortcuts="ArrowRight">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 8 7-8 7"/></svg>
+          </button>
         </div>
 
         <button id="start" class="primary" disabled>
@@ -93,11 +102,11 @@
         <div id="gap" hidden></div>
       </div>
 
-      <svg id="map" viewBox="-40 -208 430 420" aria-hidden="true">
+      <svg id="map" viewBox="0 0 430 420" aria-hidden="true">
         <defs><path id="route"/></defs>
         <use class="outline" href="#route"/>
         <use href="#route"/>
-        <path class="line" d="M-13-2h26"/>
+        <path class="line" id="finish-line" d="M-14 0h28"/>
         <circle id="rival" r="14"/>
         <path id="marker" d="M0-28 20 19 0 12-20 19Z"/>
       </svg>
@@ -129,7 +138,7 @@
     </div>
 
     <section id="sheet" class="panel" hidden>
-      <div class="mode"><i class="checks"></i><span data-text="track"></span></div>
+      <div class="mode"><i class="checks"></i><span id="sheet-course"></span></div>
       <h2 id="headline" role="status"></h2>
 
       <div id="results" hidden>
