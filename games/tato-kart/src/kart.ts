@@ -1,6 +1,7 @@
 import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry, Vector3 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
+import type { Race } from './race.ts'
 import { box, cone, drum, Shapes } from './shapes.ts'
 
 const rubber = 0x19182a
@@ -68,6 +69,12 @@ function helmet() {
   const head = p.build()
   head.pivot = new Vector3(0, 1.32, 0.18)
   return head
+}
+
+export function poseDriver(head: Group, race?: Race) {
+  // The driver faces -Z. Boost holds the head back even at the speed limit.
+  if (race?.boost) head.rotation.set(0.39, 0, 0)
+  else head.rotation.set(0, 0, race ? -race.turnEffect * 0.54 : 0)
 }
 
 function wheels(p: Shapes) {

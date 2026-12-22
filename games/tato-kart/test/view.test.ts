@@ -3,30 +3,35 @@ import { test } from 'node:test'
 import { Vector3 } from 'three'
 
 import { frameAt, locate } from '../src/course.ts'
+import { buildKart, poseDriver } from '../src/kart.ts'
 import { Race } from '../src/race.ts'
 import { SkidMarks } from '../src/skids.ts'
 
 const gas = { gas: true, steer: 0, drift: false, brake: false, nitro: false }
 
-test('the driver leans into steering and responds to acceleration rather than a held pedal', () => {
-  const normal = new Race()
-  const launch = new Race()
-  normal.advance(3.3, gas)
-  launch.advance(3, { ...gas, gas: false })
-  launch.advance(0.3, gas)
-  assert.ok(launch.accelerationEffect > normal.accelerationEffect && normal.accelerationEffect > 0)
+test('boost holds the head straight back through turns, including at top speed', () => {
+  const { head } = buildKart()
+  const race = new Race()
+  race.advance(3, { ...gas, gas: false })
+  race.advance(0.3, { ...gas, steer: 1 })
+  poseDriver(head, race)
+  const pitch = head.rotation.x
+  assert.ok(pitch > 0 && head.rotation.z === 0)
 
   for (const steer of [-1, 1]) {
-    const race = new Race()
-    race.advance(3.2, { ...gas, gas: false, steer })
-    assert.equal(race.turnEffect, 0)
+    const cruise = new Race()
+    cruise.time = 1
+    cruise.charge = 1
+    cruise.speed = 245 / 3.6
+    cruise.advance(0.2, { ...gas, steer, nitro: true })
+    poseDriver(head, cruise)
+    assert.equal(head.rotation.x, pitch)
+    assert.equal(head.rotation.z, 0)
 
-    race.speed = 47
-    race.advance(0.2, { ...gas, steer })
-    assert.ok(race.turnEffect * steer > 0.9)
-    assert.equal(race.accelerationEffect, 0)
-    race.advance(0.3, { ...gas, gas: false })
-    assert.ok(Math.abs(race.turnEffect) < 0.01)
+    cruise.advance(0, { ...gas, gas: false, steer })
+    poseDriver(head, cruise)
+    assert.equal(head.rotation.x, 0)
+    assert.ok(head.rotation.z * steer < 0)
   }
 })
 

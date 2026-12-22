@@ -58,7 +58,6 @@ export class Race {
   cameraAngle = 0
   steer = 0
   turnEffect = 0
-  accelerationEffect = 0
   readonly drift = new Drift()
   slide = 0
   driftEffect = 0
@@ -148,7 +147,6 @@ export class Race {
   }
 
   private drive(input: Input, throttle: boolean) {
-    const previousSpeed = this.speed
     this.pad = Math.max(0, this.pad - step)
     this.impact = Math.max(0, this.impact - step)
 
@@ -197,10 +195,7 @@ export class Race {
     this.driftEffect += (this.slide - this.driftEffect) * step * 7
     this.boostEffect += (Math.min(1, this.boost * 3) - this.boostEffect) * step * 12
 
-    // Follow the actual gain in speed, not a held throttle at cruising speed.
-    const acceleration = Math.max(0, Math.min(1, (this.speed - previousSpeed) / (35 * step)))
     const turning = this.steer * Math.min(1, this.speed / 12)
-    this.accelerationEffect += (acceleration - this.accelerationEffect) * step * 14
     this.turnEffect += (turning - this.turnEffect) * step * 18
 
     this.time += step

@@ -5,7 +5,7 @@ import {
 
 import { buildCoast, skyDome } from './coast.ts'
 import { barrier, beside, frameAt, locate } from './course.ts'
-import { buildKart, exhaust } from './kart.ts'
+import { buildKart, exhaust, poseDriver } from './kart.ts'
 import type { Race } from './race.ts'
 import { buildRoad, inTunnel } from './road.ts'
 import { SkidMarks } from './skids.ts'
@@ -105,7 +105,7 @@ export class View {
 
     position(this.player, { distance: 36, offset: 1.6, yaw: 1.06 })
     this.kart.body.rotation.z = 0
-    this.kart.head.rotation.set(0, 0, 0)
+    poseDriver(this.kart.head)
     this.skids.mesh.visible = false
     this.ghost.visible = this.jets.visible = this.sparks.visible = false
     this.sun.intensity = 1.95
@@ -148,10 +148,7 @@ export class View {
   drive(race: Race, ghost?: Pose) {
     position(this.player, race)
     this.kart.body.rotation.z = race.steer * 0.047
-    // The driver faces -Z: positive pitch leans back, negative roll leans right.
-    const pitchBack = reduceMotion.matches ? 0 : race.accelerationEffect * 0.39
-    const bank = reduceMotion.matches ? 0 : -race.turnEffect * 0.54
-    this.kart.head.rotation.set(pitchBack, 0, bank)
+    poseDriver(this.kart.head, reduceMotion.matches ? undefined : race)
     this.skids.update(race.time)
     this.sun.intensity = inTunnel(race.lapDistance) ? 0.35 : 1.95
     this.effects(race)
