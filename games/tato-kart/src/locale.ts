@@ -6,7 +6,7 @@ const en = {
   gas: 'Accelerate', steer: 'Steer', brake: 'Brake', drift: 'Drift', nitro: 'Nitro',
   left: 'Steer left', right: 'Steer right', lap: 'Lap', laps: 'laps', go: 'Go!',
   lapName: (n: number) => `Lap ${n}`,
-  touchTip: 'Auto throttle  ·  Steer and tap or hold Drift',
+  touchTip: 'Auto throttle  ·  Steer first, then tap Drift',
   shortDrift: 'Short drift', fullDrift: 'Full drift', counter: 'Countersteer', cut: 'Drift cut',
   ready: 'Space to boost', tap: 'Tap Nitro', boosting: 'Boost!', slow: 'Off track', hit: 'Barrier!', wrongWay: 'Wrong way',
 
@@ -17,8 +17,8 @@ const en = {
   driveHelp: 'Use ↑ or W to accelerate, ← → or A D to steer, and ↓ or S to brake. Hold the throttle during the countdown to launch at GO. Steer through bends. When you let go, the kart keeps its heading.',
   mobileHelp: 'On touchscreens, acceleration is automatic. Use the arrows to steer and hold Brake to slow down.',
   boosts: 'Drift & boost',
-  driftHelp: 'At 55 km/h or more on asphalt, steer and tap Shift or Drift for a short slide. Hold both for a full drift, then keep steering to sustain it.',
-  recovery: 'Tap the opposite direction to straighten up. Press Shift or Drift again as you countersteer to cut the slide and drift again immediately.',
+  driftHelp: 'At 55 km/h or more on asphalt, tap a direction and Shift (or Drift) together for a flick. Steer first for a deeper slide. Release early: the tail keeps swinging and charging nitro.',
+  recovery: 'Tap the opposite direction to trim the slide, or hold it to straighten up. Add it without releasing the original keys for a stronger correction. To cut, wait at least 0.6 s from entry, then countersteer and press Shift or Drift again.',
   pads: 'Drifting charges nitro. Press Space or tap Nitro when full. Blue arrows give a free boost. Shoulders and barriers slow you down.',
   shortcuts: 'P / Esc to pause  ·  R to restart',
 
@@ -35,8 +35,8 @@ const zh: typeof en = {
   gas: '加速', steer: '转向', brake: '刹车', drift: '漂移', nitro: '氮气',
   left: '左转', right: '右转', lap: '圈数', laps: '圈', go: '出发！',
   lapName: n => `第 ${n} 圈`,
-  touchTip: '自动油门 · 转向时轻点或按住「漂移」',
-  shortDrift: '点漂', fullDrift: '完整漂移', counter: '反打收漂', cut: '断漂',
+  touchTip: '自动油门 · 先转向，再轻点「漂移」',
+  shortDrift: '点漂', fullDrift: '完整漂移', counter: '反打修正', cut: '断漂',
   ready: '按空格加速', tap: '点击氮气', boosting: '加速！', slow: '驶离赛道', hit: '碰到护栏！', wrongWay: '逆向行驶',
 
   paused: '比赛暂停', finish: '完成比赛！', record: '刷新纪录！', best: '此前最佳',
@@ -46,9 +46,9 @@ const zh: typeof en = {
   driveHelp: '↑ 或 W 加速，← → 或 A D 转向，↓ 或 S 刹车。倒计时期间可以提前按住油门，发令时立即起步。出弯时对准前方再松开方向键，车辆会沿车头方向直行。',
   mobileHelp: '触屏模式自动加速，按左右箭头转向，按住刹车减速。',
   boosts: '漂移与加速',
-  driftHelp: '在柏油路上达到 55 km/h 后，转向时轻点 Shift 或「漂移」即可点漂，按住两者进入完整漂移。松开漂移键后，保持转向可延续侧滑。',
-  recovery: '轻点反方向收漂。反打时重新按下漂移键可快速断漂，随后可以立即再次起漂。',
-  pads: '漂移可集气。集满后按空格或点击「氮气」加速。蓝色箭头可免费加速，路肩和护栏会让车减速。',
+  driftHelp: '在柏油路上达到 55 km/h 后，同时轻点方向键和 Shift（或「漂移」）可点漂。先打方向再起漂，车尾甩得更开。提前松键，侧滑时仍会集气。',
+  recovery: '轻点反方向微调，按久一些收漂。保持原方向和漂移键，再加按反方向，回正更快。起漂约 0.6 秒后，反打并再次按下漂移键可断漂。',
+  pads: '集满后按空格或点击「氮气」加速。蓝色箭头可免费加速，路肩和护栏会让车减速。',
   shortcuts: 'P / Esc 暂停 · R 重新开始',
 
   storage: '本地存储不可用，成绩可能无法保存。',

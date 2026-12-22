@@ -85,9 +85,12 @@ test('steering through a drift charges nitro, which spends one full tank', () =>
 
   race.charge = 1
   const speed = race.speed
-  race.advance(0.2, boost)
+  race.advance(1 / 120, boost)
+  const refill = race.charge
+  assert.ok(refill < 0.01)
+  race.advance(0.2 - 1 / 120, boost)
   assert.equal(race.impact, 0)
-  assert.equal(race.charge, 0)
+  assert.ok(race.charge > refill)
   assert.ok(race.speed > speed && race.boost > 0)
 
   race.advance(2, { ...gas, gas: false, brake: true })
@@ -123,59 +126,96 @@ test('a short tap flicks the nose, banks a little nitro and costs less speed tha
   assert.ok(held.charge > tap.charge)
 })
 
-test('a full drift carries through Shift release; a countersteer tap settles it without drifting the other way', () => {
-  const coast = flyingStart()
-  const counter = flyingStart()
-  for (const race of [coast, counter]) {
+test('steering before the same short press builds a sustained slide that keeps turning and charging after release', () => {
+  const tap = flyingStart()
+  const loaded = flyingStart()
+  tap.advance(1 / 6, gas)
+  loaded.advance(1 / 6, { ...gas, steer: 1 })
+  const before = loaded.facing
+  loaded.advance(0.1, rightDrift)
+  const onRelease = loaded.facing
+  const charge = loaded.charge
+  loaded.advance(0.3, gas)
+  tap.advance(0.1, rightDrift)
+  tap.advance(0.3, gas)
+
+  assert.ok(loaded.facing - onRelease > 0.2)
+  assert.ok(loaded.facing - before > 2 * tap.facing)
+  assert.ok(loaded.charge > charge && loaded.charge > tap.charge)
+  assert.ok(loaded.speed < tap.speed && loaded.facing - loaded.heading > 0.2)
+})
+
+test('releasing Shift after a flick does not suppress a held steering input', () => {
+  const tap = flyingStart()
+  const normal = flyingStart()
+  const right = { ...gas, steer: 1 }
+  tap.advance(0.1, rightDrift)
+  tap.advance(0.32, right)
+  normal.advance(0.42, right)
+
+  assert.equal(tap.slide, 0)
+  assert.ok(tap.facing >= normal.facing)
+})
+
+test('a light counter adjusts a full drift without forcing it to end', () => {
+  function correct(duration: number) {
+    const race = flyingStart()
     race.advance(0.35, rightDrift)
     race.advance(0.1, { ...gas, steer: 1 })
-    const slip = race.facing - race.heading
-    assert.ok(slip > Math.PI / 12 && slip < Math.PI / 5)
+    assert.ok(race.facing - race.heading > Math.PI / 12)
+    race.advance(duration, { ...gas, steer: -1 })
+    race.advance(0.2 - duration, gas)
+    return race
   }
 
-  const charge = counter.charge
-  counter.advance(0.05, { ...gas, steer: -1 })
-  counter.advance(0.1, gas)
-  coast.advance(0.15, gas)
-  assert.ok(coast.facing - coast.heading > 0.08)
-  assert.ok(Math.abs(counter.facing - counter.heading) < 0.03)
-  assert.ok(counter.heading > 0 && counter.heading < coast.heading)
-  assert.equal(counter.charge, charge)
+  const coast = correct(0)
+  const tap = correct(0.05)
+  const held = correct(0.2)
+  assert.ok(coast.slide > tap.slide && tap.slide > held.slide && held.slide > 0)
+  assert.ok(coast.facing > tap.facing && tap.facing > held.facing)
 })
 
-test('cutting needs a fresh drift press, straightens faster than countersteering and allows a new drift', () => {
-  const cut = flyingStart()
-  const counter = flyingStart()
-  for (const race of [cut, counter]) race.advance(0.32, rightDrift)
-  cut.advance(0.025, { ...gas, steer: 1 })
-  counter.advance(0.025, rightDrift)
+test('adding the opposite key without releasing Shift pulls the nose back rather than coasting', () => {
+  const overlap = flyingStart()
+  const neutral = flyingStart()
+  for (const race of [overlap, neutral]) race.advance(0.3, rightDrift)
+  const before = overlap.facing
 
+  overlap.advance(0.3, { ...gas, drift: true, both: true })
+  neutral.advance(0.3, { ...gas, drift: true })
+  assert.ok(overlap.facing < before && neutral.facing > before)
+  assert.ok(overlap.slide < neutral.slide)
+  assert.equal(overlap.drift.cue, 'counter')
+})
+
+test('an early second press only countersteers; a timed cut accepts either key order and allows re-entry', () => {
   const leftDrift = { ...rightDrift, steer: -1 }
-  cut.advance(0.075, leftDrift)
-  counter.advance(0.075, leftDrift)
-  assert.ok(Math.abs(cut.facing - cut.heading) < 0.015)
-  assert.ok(counter.facing - counter.heading > 0.04)
+  const early = flyingStart()
+  early.advance(0.3, rightDrift)
+  early.advance(0.04, gas)
+  early.advance(0.25, leftDrift)
+  assert.equal(early.drift.cue, 'counter')
+  assert.ok(early.slide > 0)
 
-  const charge = cut.charge
-  cut.advance(0.025, gas)
-  cut.advance(0.1, rightDrift)
-  assert.ok(cut.charge > charge && cut.facing > cut.heading)
-})
-
-test('a cut tolerates either key arriving first but holding the chord does not restart the drift', () => {
   for (const first of [rightDrift, { ...gas, steer: -1 }]) {
     const race = flyingStart()
+    // The long right-hander leaves room for the second press without hitting a rail.
+    race.distance = 265
+    race.facing = race.heading = race.cameraAngle = frameAt(race.distance).angle
     race.advance(0.3, rightDrift)
-    race.advance(0.04, { ...gas, steer: 1 })
-    race.advance(0.03, first)
-    const charge = race.charge
-    race.advance(0.09, { ...rightDrift, steer: -1 })
+    race.advance(0.32, gas)
+    race.advance(1 / 30, first)
+    race.advance(0.3, leftDrift)
     assert.equal(race.drift.cue, 'cut')
-    assert.ok(Math.abs(race.facing - race.heading) < 0.02)
-
-    race.advance(0.18, { ...rightDrift, steer: -1 })
-    assert.equal(race.charge, charge)
+    assert.ok(Math.abs(race.facing - race.heading) < 0.06)
     assert.equal(race.slide, 0)
+
+    const charge = race.charge
+    race.advance(0.08, leftDrift)
+    assert.equal(race.charge, charge)
+    race.advance(0.05, gas)
+    race.advance(0.12, rightDrift)
+    assert.ok(race.charge > charge && race.facing > race.heading)
   }
 })
 

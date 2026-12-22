@@ -21,11 +21,14 @@ function sync(at?: number) {
   const active = new Set(Array.from(keys, code => bindings[code]))
   for (const button of touches.values()) active.add(button.dataset.hold)
 
+  const left = active.has('left')
+  const right = active.has('right')
   // Auto throttle lets a touch driver steer and drift with just two thumbs.
   const next = {
     gas: document.body.classList.contains('touch') || active.has('gas'),
     brake: active.has('brake'),
-    steer: Number(active.has('right')) - Number(active.has('left')),
+    steer: Number(right) - Number(left),
+    both: left && right,
     drift: active.has('drift'),
     nitro: active.has('nitro'),
   }

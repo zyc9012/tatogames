@@ -157,8 +157,10 @@ export class View {
 
     const portrait = Math.max(0, 1 - this.width / this.height)
     const intro = reduceMotion.matches ? 0 : Math.max(0, -race.time / 3) ** 2
-    const back = 8.42 + portrait * 2.25 + intro * 7
-    const high = 4.16 + portrait * 1.11 + intro * 1.9
+    // Frame the outside rear wheel as the kart swings across the line of travel.
+    const lean = reduceMotion.matches ? 0 : race.driftEffect
+    const back = 8.42 + portrait * 2.25 + intro * 7 + Math.abs(lean) * 1.8
+    const high = 4.16 + portrait * 1.11 + intro * 1.9 + Math.abs(lean) * 0.65
 
     // Slide the camera along an obstruction rather than zooming into the driver.
     // With a clear view, the eye and its look-ahead point lie on the same world heading.
@@ -178,8 +180,7 @@ export class View {
     this.camera.clearViewOffset()
     this.camera.fov = 55 + portrait * 44 + boost * 6
     this.camera.position.set(eye.x, eye.y + high + shake, eye.z)
-    this.camera.rotation.set(pitch - tilt - 0.175 - portrait * 0.088, -angle,
-      reduceMotion.matches ? 0 : -race.slide * 0.038, 'YXZ')
+    this.camera.rotation.set(pitch - tilt - 0.175 - portrait * 0.088, -angle, -lean * 0.075, 'YXZ')
 
     this.draw()
   }

@@ -15,6 +15,7 @@ export interface Input {
   gas: boolean
   brake: boolean
   steer: number
+  both?: boolean
   drift: boolean
   nitro: boolean
 }
@@ -57,6 +58,7 @@ export class Race {
   steer = 0
   readonly drift = new Drift()
   slide = 0
+  driftEffect = 0
   charge = 0
   boost = 0
   boostEffect = 0
@@ -119,8 +121,6 @@ export class Race {
     this.steer += Math.sign(change) * Math.min(Math.abs(change), rate * step)
 
     const rough = Math.abs(this.offset) > asphalt
-    const eligible = this.speed >= driftSpeed && !rough && !input.brake && !this.impact
-    this.drift.update(step, input, eligible, this.facing - this.heading)
 
     if (input.nitro && this.charge === 1 && !this.boost && !input.brake) {
       this.charge = 0
@@ -149,7 +149,7 @@ export class Race {
     this.distance = next.distance
     this.offset = next.offset
     this.checkRail(next.frame.angle)
-    this.applySlip(input)
+    this.applySlip()
 
     for (const pad of pads) {
       if (position < pad.at && position + travel >= pad.at && Math.abs(this.offset - pad.offset) <= padWidth / 2) {
@@ -160,6 +160,7 @@ export class Race {
     // A momentary bounce must not whip the camera around on a head-on impact.
     const follow = this.impact ? this.facing : this.heading
     this.cameraAngle += (follow - this.cameraAngle) * step * 14
+    this.driftEffect += (this.slide - this.driftEffect) * step * 7
     this.boostEffect += (Math.min(1, this.boost * 3) - this.boostEffect) * step * 12
 
     this.time += step
@@ -167,53 +168,36 @@ export class Race {
   }
 
   private turn(input: Input, rough: boolean) {
-    const { phase, side, age } = this.drift
-    if (phase === 'counter' || phase === 'cut') {
-      // Countersteering unwinds the nose toward the velocity. A cut leaves
-      // almost all the momentum on the original line.
-      const cut = phase === 'cut'
-      const unwind = (this.facing - this.heading) * step / (cut ? 0.024 : 0.058)
-      const correction = unwind * (cut ? 0.92 : 0.65)
-      this.facing -= correction
-      this.heading += unwind - correction
-      this.steer = 0
-      return
-    }
-
     // Let the driven wheels pull the nose away even when pinned against a rail.
     const turningSpeed = rough && input.gas && !input.brake ? Math.max(12, this.speed) : this.speed
     const turnRate = Math.min(turningSpeed * 0.12, 1.84 - this.speed * 0.014)
-    let turn = this.steer
-    let gripTime = 0.045 + this.impact * 0.4
+    const eligible = this.speed >= driftSpeed && !rough && !input.brake && !this.impact
+    const slip = this.facing - this.heading
+    this.drift.update(step, input, eligible, slip, this.steer, turnRate)
 
-    if (phase === 'entry') {
-      turn = turn * 1.5 + side * 0.55 * Math.max(0, 1 - age / 0.1)
-      gripTime = 0.24
-    } else if (phase === 'shortDrift') {
-      gripTime = 0.07
-    } else if (phase === 'fullDrift') {
-      turn *= input.drift ? 1.6 : 1.24
-      gripTime = input.steer ? 0.23 : 0.16
-    }
-
-    this.facing += turn * turnRate * step
+    const rate = this.drift.side ? this.drift.rate : this.steer * turnRate
+    const gripTime = this.drift.side ? this.drift.gripTime : 0.045 + this.impact * 0.4
+    this.facing += rate * step
     this.heading += (this.facing - this.heading) * step / gripTime
   }
 
-  private applySlip(input: Input) {
-    // A tick that started on the asphalt can still end on the shoulder.
-    if (Math.abs(this.offset) > asphalt || this.speed < driftSpeed) this.drift.cancel()
-    const angle = this.drift.measure(step, this.facing - this.heading)
-    const { phase, side } = this.drift
-    this.slide = side * Math.min(1, angle / 0.44)
-    if (!this.slide || phase === 'counter' || phase === 'cut') return
+  private applySlip() {
+    if (Math.abs(this.offset) > asphalt) this.drift.cancel()
+    const { side } = this.drift
+    const angle = Math.max(0, (this.facing - this.heading) * side)
+    this.slide = side * Math.min(1, angle / 0.8)
+    if (!this.slide) return
 
-    // Charge per metre of controlled slip, with a steeper speed cost at large angles.
-    if (input.steer || phase === 'shortDrift') {
-      const gain = Math.sqrt(Math.min(1, angle / 0.35)) * this.speed * step * 0.014
-      this.charge = Math.min(1, this.charge + gain)
+    this.speed -= this.speed * Math.abs(this.slide) ** 1.25 * 0.83 * step
+    if (this.speed < driftSpeed) {
+      this.drift.cancel()
+      this.slide = 0
+      return
     }
-    this.speed -= this.speed * this.slide ** 2 * 0.22 * step
+
+    // The tyres are still sliding and charging after the player lets go.
+    const gain = Math.sqrt(Math.min(1, angle / 0.4)) * this.speed * step * 0.017
+    this.charge = Math.min(1, this.charge + gain)
   }
 
   private checkRail(angle: number) {
