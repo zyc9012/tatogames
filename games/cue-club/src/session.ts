@@ -193,7 +193,7 @@ export class Session {
         camera.angle += dx * 0.00225 * scale
         if (!this.overhead) {
           const change = dy * 0.0026 * scale * (profile.invert ? -1 : 1)
-          camera.tilt = Math.max(0.098, Math.min(1.45, camera.tilt - change))
+          camera.tilt = Math.max(0.098, Math.min(1.45, camera.tilt + change))
         }
         break
     }
