@@ -289,6 +289,22 @@ test('a short tap flicks the nose, banks a little nitro and costs less speed tha
   assert.ok(held.charge > tap.charge)
 })
 
+test('a controlled slide earns more nitro per speed lost than jitter or a deep slide', () => {
+  const straight = flyingStart()
+  straight.advance(0.4, gas)
+
+  function efficiency(ticks: number) {
+    const race = flyingStart()
+    race.advance(ticks / 120, rightDrift)
+    race.advance((48 - ticks) / 120, gas)
+    assert.ok(race.speed < straight.speed && Math.abs(race.offset) < asphalt)
+    return race.charge / (straight.speed - race.speed)
+  }
+
+  const shallow = efficiency(9)
+  assert.ok(shallow > efficiency(2) && shallow > efficiency(24))
+})
+
 test('steering before the same short press builds a sustained slide that keeps turning and charging after release', () => {
   const tap = flyingStart()
   const loaded = flyingStart()

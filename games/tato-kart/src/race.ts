@@ -221,8 +221,10 @@ export class Race {
       return
     }
 
-    // The tyres are still sliding and charging after the player lets go.
-    const gain = Math.sqrt(Math.min(1, angle / 0.4)) * this.speed * step * 0.017
+    // Slip work starts quadratically and saturates, while drag keeps growing.
+    // A controlled slide earns more nitro per unit of speed lost than either extreme.
+    const work = angle * angle
+    const gain = work / (work + 0.048 ** 2) * this.speed * step * 0.017
     this.charge = Math.min(2, this.charge + gain)
   }
 
