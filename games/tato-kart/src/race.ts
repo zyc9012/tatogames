@@ -11,6 +11,7 @@ const interval = 3
 const topSpeed = 180 / 3.6
 const boostSpeed = 245 / 3.6
 const driftSpeed = 55 / 3.6
+const normalSteering = 0.6
 
 export interface Input {
   gas: boolean
@@ -202,7 +203,7 @@ export class Race {
     const jets = this.drift.update(step, input, eligible, slip, this.steer, turnRate)
     if (jets) this.jets.offer(this.time + step, jets)
 
-    const rate = this.drift.side ? this.drift.rate : this.steer * turnRate
+    const rate = this.drift.side ? this.drift.rate : this.steer * turnRate * normalSteering
     const gripTime = this.drift.side ? this.drift.gripTime : 0.045 + this.impact * 0.4
     this.facing += rate * step
     this.heading += (this.facing - this.heading) * step / gripTime

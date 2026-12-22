@@ -80,14 +80,16 @@ test('the first bend turns the road, not the unsteered kart or its camera', () =
   assert.ok(Math.abs(race.offset) < asphalt)
 })
 
-test('releasing the wheel keeps the chosen line instead of aligning with the road', () => {
+test('ordinary steering turns 60% as far and keeps the chosen line on release', () => {
   const race = new Race()
   race.advance(4, gas)
   race.advance(0.15, { ...gas, steer: 1 })
   race.advance(0.4, gas)
   const direction = frameAt(race.distance).angle + race.yaw
   const start = beside(frameAt(race.distance), race.offset)
-  assert.ok(direction > 0.1)
+  // Net radians from the same 150 ms steering pulse at the original sensitivity.
+  const original = 0.20266333
+  assert.ok(Math.abs(direction / original - 0.6) < 1e-6)
 
   race.advance(0.45, gas)
   const end = beside(frameAt(race.distance), race.offset)
@@ -411,11 +413,15 @@ test('crossing a pad on the racing line gives a free boost but missing it does n
 test('a guardrail hit costs speed and directs the kart back in bounds', () => {
   const race = new Race()
   race.advance(5, gas)
-  const speed = race.speed
+  let approachSpeed = race.speed
 
-  for (let i = 0; i < 240 && !race.impact; i++) race.advance(1 / 120, { ...gas, steer: -1 })
+  // The kart crosses a boost pad on the way to the rail.
+  for (let i = 0; i < 240 && !race.impact; i++) {
+    approachSpeed = race.speed
+    race.advance(1 / 120, { ...gas, steer: -1 })
+  }
 
-  assert.ok(race.impact > 0 && race.speed < speed)
+  assert.ok(race.impact > 0 && race.speed < approachSpeed * 0.9)
   assert.ok(race.offset < -asphalt && race.offset >= -wall)
   assert.ok(race.heading > 0)
   assert.equal(race.boost, 0)
