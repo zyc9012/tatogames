@@ -436,7 +436,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   overflow-wrap: anywhere;
 }
 
-[data-hold="shoot"] { right: 0; bottom: 0; width: calc(var(--size) * 1.3); height: calc(var(--size) * 1.3); background: var(--sun); font-size: calc(var(--size) * .24); }
+[data-hold="shoot"] { right: 0; bottom: 0; width: calc(var(--size) * 1.3); height: calc(var(--size) * 1.3); background: var(--sun); font-size: calc(var(--size) * .212); }
 [data-hold="pass"] { right: calc(var(--size) * 1.42); bottom: 0; }
 [data-hold="shove"] { right: calc(var(--size) * .72); bottom: calc(var(--size) * 1.25); }
 .primed button[data-hold="shoot"] { background: var(--aqua); color: var(--ink); }
