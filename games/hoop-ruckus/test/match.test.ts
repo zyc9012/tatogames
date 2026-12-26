@@ -172,6 +172,42 @@ test('a shot in the air beats the buzzer, and a tie is settled by the next baske
   assert.equal(match.winner, 0)
 })
 
+test('the person keeps the same player through every pass, and gets the ball by calling for it', () => {
+  const { match, me } = practice()
+  const mate = match.mate(me)
+  give(match, me, 0, 0)
+  place(mate, 4, 1)
+
+  // After the pass, the stick still moves the passer.
+  match.advance(0.02, { ...idle, pass: true })
+  match.advance(0.7, { ...idle, z: -1 })
+  assert.equal(match.holder, mate)
+  assert.equal(match.control, me.index)
+  assert.ok(me.z < -1)
+
+  let returned = false
+  match.advance(0.02, { ...idle, pass: true })
+  for (let t = 0; t < 1.5 && !returned; t += 0.05) {
+    match.advance(0.05)
+    returned = match.holder === me
+  }
+  assert.ok(returned)
+  assert.equal(match.control, me.index)
+})
+
+test('a teammate brings the ball in when the person is nearer but does nothing', () => {
+  const { match, me } = practice()
+  const mate = match.mate(me)
+  match.holder = null
+  Object.assign(match.ball, { x: -8, y: 0.2, z: 0, vx: 0, vy: 0, vz: 0 })
+  match.claim = { side: 0, until: match.time + 4 }
+  place(me, -5, 0)
+  place(mate, -2, 1)
+  match.drain()
+  match.advance(2.5)
+  assert.equal(match.drain().find(cue => cue.type === 'catch')?.player, mate)
+})
+
 test('a tap between two simulated steps still counts', () => {
   const { match, me } = practice()
   place(me, 0, 0)

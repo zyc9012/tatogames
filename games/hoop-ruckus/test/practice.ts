@@ -8,7 +8,7 @@ export const shove: Input = { ...idle, shove: true }
 // A match past the tip-off, with everyone but the person's player out of the way.
 // Unless asked for the full stacks, each end keeps only its lowest hoop, so a basket counts once.
 export function practice(setup: Setup = {}, index: 0 | 1 = 0, stacked = false) {
-  const match = new Match({ seed: 7, ...setup })
+  const match = new Match({ seed: 7, pick: index, ...setup })
   match.advance(3 + step)
 
   if (!stacked) (match.hoops as Hoop[]).splice(0, 6, ...match.hoops.filter(hoop => !hoop.perch!.board))
@@ -17,7 +17,6 @@ export function practice(setup: Setup = {}, index: 0 | 1 = 0, stacked = false) {
   for (const player of match.players) {
     if (player !== me) sideline(player)
   }
-  match.control = index
   give(match, me, 0, 0)
   return { match, me, rival: match.players[2]! }
 }

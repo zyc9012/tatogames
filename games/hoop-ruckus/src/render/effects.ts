@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Mesh,
+  BackSide, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, ShapeGeometry, Shape, TorusGeometry, ConeGeometry,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -139,7 +139,11 @@ export function buildMarker() {
   for (const part of [...arcs, pointer]) part.renderOrder = 1
   ring.position.y = 0.025
 
-  const chevron = new Mesh(new ConeGeometry(0.13, 0.2, 4), new MeshBasicMaterial({ color: 0xffe04d }))
+  // A dark shell seen from the inside outlines the arrow against the yellow tiles.
+  const chevron = new Mesh(new ConeGeometry(0.17, 0.26, 4), new MeshBasicMaterial({ color: 0xffe04d }))
+  const outline = new Mesh(new ConeGeometry(0.25, 0.38, 4), new MeshBasicMaterial({ color: 0x14293d, side: BackSide }))
+  outline.position.y = 0.015
+  chevron.add(outline)
   chevron.rotation.x = Math.PI
   group.add(ring, chevron)
   return { group, ring, arcs, pointer, chevron }

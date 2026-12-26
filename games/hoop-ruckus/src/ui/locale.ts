@@ -6,7 +6,7 @@ const en = {
   start: 'Tip off', lobby: 'Back to games', help: 'How to play', close: 'Close',
   mute: 'Mute sound', unmute: 'Enable sound', pause: 'Pause match',
 
-  chooseTeam: 'Choose your team', previousTeam: 'Previous team', nextTeam: 'Next team',
+  chooseTeam: 'Choose your team', choosePlayer: 'Choose who you play', you: 'You', previousTeam: 'Previous team', nextTeam: 'Next team',
   teams: { puddle: 'Puddle Jumpers', deep: 'Deep Enders' } as Record<TeamId, string>,
   players: { juno: 'Juno', bram: 'Bram', sable: 'Sable', moss: 'Moss' } as Record<PlayerId, string>,
   roles: { juno: 'Quick guard', bram: 'Immovable big', sable: 'Deep shooter', moss: 'Bruiser' } as Record<PlayerId, string>,
@@ -20,7 +20,7 @@ const en = {
 
   move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', pass: 'Pass', spin: 'Spin',
   lift: 'Pick up', drop: 'Drop', grab: 'Grab', pull: 'Keep holding', climb: 'Climb', throw: 'Throw',
-  jump: 'Jump', change: 'Switch', shove: 'Shove', stick: 'Move with this stick',
+  jump: 'Jump', call: 'Call for it', shove: 'Shove', stick: 'Move with this stick',
   touchTip: 'Drag on the left to walk, all the way out to run',
 
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
@@ -40,12 +40,12 @@ const en = {
 
   goal: 'Outscore the other pair before the clock runs out. Your team shoots at the hoop on the right. The pool walls keep the ball in play, so there is no out of bounds and there are no fouls. A tie is settled by the next basket.',
   controls: 'Controls',
-  keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z switches player, L or C shoves.',
+  keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z calls for a pass, L or C shoves. You play the same person all match, and your teammate plays for themselves.',
   touchHelp: 'Touch: drag anywhere on the left to walk, and push the stick to its edge to run. The three buttons on the right show what they do at that moment.',
   scoring: 'Scoring',
   stackHelp: 'Three backboards climb the ladder at each end, and each has room for two hoops. A ball scores for every hoop it drops through, so a shot in at the top is worth the most. A walking dunk reaches the lowest board and a running one the middle.',
   shotHelp: 'Hold Shoot to jump and let go at the top, when the marker crosses the bright band. Shots from outside the arc are worth 3. Press Shoot on the run near the hoop to dunk.',
-  oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop.',
+  oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop, or call for the ball there and finish one yourself.',
   ruckus: 'Ruckus',
   shoveHelp: 'A shove on the run knocks the ball loose. From standing it only rocks a steady player back, but shove them again while they stumble and they lose it. Running into the wall floors anyone. Spin just as a shove arrives and the shover stumbles instead.',
   hoopsTitle: 'Stealing hoops',
@@ -67,7 +67,7 @@ const zh: typeof en = {
   start: '跳球开赛', lobby: '返回大厅', help: '玩法说明', close: '关闭',
   mute: '关闭声音', unmute: '开启声音', pause: '暂停比赛',
 
-  chooseTeam: '选择球队', previousTeam: '上一支球队', nextTeam: '下一支球队',
+  chooseTeam: '选择球队', choosePlayer: '选择你的球员', you: '你', previousTeam: '上一支球队', nextTeam: '下一支球队',
   teams: { puddle: '踩水队', deep: '深水队' },
   players: { juno: '朱诺', bram: '布拉姆', sable: '夜貂', moss: '阿苔' },
   roles: { juno: '快速后卫', bram: '铁塔中锋', sable: '远投手', moss: '硬汉前锋' },
@@ -81,7 +81,7 @@ const zh: typeof en = {
 
   move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', pass: '传球', spin: '转身',
   lift: '捡起', drop: '放下', grab: '抓筐', pull: '按住别放', climb: '上爬', throw: '投掷',
-  jump: '起跳', change: '换人', shove: '推人', stick: '拖动摇杆移动',
+  jump: '起跳', call: '要球', shove: '推人', stick: '拖动摇杆移动',
   touchTip: '在左侧拖动行走，推到边缘跑动',
 
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
@@ -101,12 +101,12 @@ const zh: typeof en = {
 
   goal: '在时间结束前得分超过对手。你的球队进攻右侧篮筐。泳池的墙会把球弹回场内，没有出界，也没有犯规。平局时，下一个进球定胜负。',
   controls: '操作',
-  keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 换人，L 或 C 推人。',
+  keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 要球，L 或 C 推人。整场比赛你只操控自己选的球员，队友会自行行动。',
   touchHelp: '触屏：在左侧任意位置拖动来行走，把摇杆推到边缘即可跑动。右侧三个按钮会显示当前的作用。',
   scoring: '得分',
   stackHelp: '两端的梯子上各有三块篮板，每块可以挂两个篮筐。球每穿过一个篮筐就得一次分，所以从最上面投进得分最多。走动中扣篮只能够到最低的篮板，跑动中能扣到中间那块。',
   shotHelp: '按住投篮起跳，标记经过亮色区域（最高点）时松开。三分线外命中得 3 分。跑动中靠近篮筐按投篮即可扣篮。',
-  oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。',
+  oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。你在篮下空位时要球，也能亲自完成。',
   ruckus: '混战',
   shoveHelp: '跑动中推人能把球撞掉。站着推只会让站稳的对手后退，但趁他踉跄时再推一次，球就会掉。把人推到墙上会直接撞倒。在对方推来的瞬间转身，踉跄的就是他。',
   hoopsTitle: '抢篮筐',

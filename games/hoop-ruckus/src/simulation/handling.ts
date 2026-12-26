@@ -39,11 +39,11 @@ export function shed(match: Match, hoop: Hoop) {
 }
 
 // What the pass button would do for a player without the ball.
-export function handOffer(match: Match, player: Player): 'drop' | 'lift' | 'grab' | 'change' {
+export function handOffer(match: Match, player: Player): 'drop' | 'lift' | 'grab' | 'call' {
   if (player.hoop) return 'drop'
   if (nearest(match, player)) return 'lift'
   return Math.abs(player.x - hoopOf(player).x * -1) < 1.3 && Math.abs(player.z) < 1.1 && match.stack(other(player.side)).length > 0
-    ? 'grab' : 'change'
+    ? 'grab' : 'call'
 }
 
 function nearest(match: Match, player: Player) {

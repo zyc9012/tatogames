@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 test('a damaged save keeps its valid settings, and only wins update the records', async t => {
   let raw = JSON.stringify({
-    sound: false, team: 'deep', level: 'impossible',
+    sound: false, team: 'deep', pick: 7, level: 'impossible',
     records: { chill: { wins: 3, margin: 9 }, scrappy: { wins: -1, margin: 'big' }, ruthless: null },
   })
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -26,6 +26,7 @@ test('a damaged save keeps its valid settings, and only wins update the records'
   const { profile, recordResult } = await import('../src/profile.ts')
   assert.equal(profile.sound, false)
   assert.equal(profile.team, 'deep')
+  assert.equal(profile.pick, 0)
   assert.equal(profile.level, 'chill')
   assert.deepEqual(profile.records.chill, { wins: 3, margin: 9 })
   assert.deepEqual(profile.records.scrappy, { wins: 0, margin: 0 })

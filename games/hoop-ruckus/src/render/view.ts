@@ -69,6 +69,8 @@ export class View {
   private height = 1
   private clock = 0
   private focus = 0
+  // Half the width of the picture at mid-court, in metres.
+  private span = 0
   private shake = 0
   private zoom = 0
   private cheer = 0.12
@@ -136,7 +138,7 @@ export class View {
   }
 
   // The chosen pair show off on the main menu.
-  home(seconds: number, team: TeamId, dt: number) {
+  home(seconds: number, team: TeamId, pick: 0 | 1, dt: number) {
     this.clock = seconds
     const aspect = this.width / this.height
     const portrait = aspect < 1
@@ -149,11 +151,19 @@ export class View {
         float.visible = false
         if (side !== team) return
 
-        const dribbling = i === 0
+        const dribbling = i === pick
         rig.pose(poseFor({ ...resting, clock: seconds + i * 1.7, holding: dribbling }), dt, 10)
         rig.place(dribbling ? 0.75 : -0.62, 0, dribbling ? 0.35 : -0.35, dribbling ? -0.42 : 0.3)
 
-        if (!dribbling) return
+        if (!dribbling) {
+          rig.reach('R', null, dt)
+          rig.reach('L', null, dt)
+          return
+        }
+        this.marker.group.position.set(0.75, 0, 0.35)
+        this.marker.ring.rotation.y = -0.42
+        this.marker.ring.scale.setScalar(1)
+        this.marker.chevron.position.y = roster[id].height * 1.02 + 0.62
         const beat = seconds * 1.75 % 1
         const s = 1 - Math.abs(1 - 2 * beat)
         const top = roster[id].height * 0.5
@@ -170,7 +180,9 @@ export class View {
 
     this.hang(display, dt)
     this.lido.water.update(null, seconds, 1)
-    this.marker.group.visible = this.mate.visible = this.trail.mesh.visible = false
+    this.marker.group.visible = true
+    for (const part of [...this.marker.arcs, this.marker.pointer]) part.material.color.set(0xffe04d)
+    this.mate.visible = this.trail.mesh.visible = false
     this.particles.mesh.visible = this.waves.group.visible = false
     this.lido.crowd.update(seconds, 0.12)
 
@@ -190,7 +202,7 @@ export class View {
 
   // Clears leftovers from the last match and faces the tip-off.
   begin(match: Match) {
-    this.focus = 0
+    this.focus = this.span = 0
     this.shake = this.zoom = 0
     this.cheer = 0.35
     this.hot = false
@@ -504,12 +516,22 @@ export class View {
     const me = match.players[match.control]!
     const { ball } = match
 
-    // Pan with the ball, held back so that neither end of the pool runs off the screen.
+    // The person's player stays on screen wherever the ball goes. The view widens as
+    // the two drift apart, and favors the player once they no longer both fit.
     const far = 18.8
-    const half = Math.max(portrait ? 4.9 : 6.4, far * Math.tan(MathUtils.degToRad(15.5)) * aspect)
+    const depth = (z: number) => (18.4 - 0.943 * z) / 19
+    const base = Math.max(portrait ? 4.9 : 6.4, far * Math.tan(MathUtils.degToRad(15.5)) * aspect)
+    const both = match.human ? (Math.abs(ball.x - me.x) / 2 + 1.6) / Math.min(depth(me.z), depth(ball.z)) : 0
+    const wide = MathUtils.clamp(both, base, base * (portrait ? 1.45 : 1.2))
+    this.span = this.span && dt ? this.span + (wide - this.span) * (1 - Math.exp(-2.6 * dt)) : wide
+
+    // Hold back so that neither end of the pool runs off the screen.
+    const half = this.span
     const limit = Math.max(0, halfPan - half)
-    const wanted = MathUtils.clamp(match.human ? ball.x * 0.62 + me.x * 0.38 : ball.x, -limit, limit)
-    this.focus += (wanted - this.focus) * (1 - Math.exp(-4.2 * dt))
+    const room = Math.max(0.5, half * depth(me.z) - 1)
+    const lean = match.human ? MathUtils.clamp(ball.x * 0.6 + me.x * 0.4, me.x - room * 0.8, me.x + room * 0.8) : ball.x
+    this.focus += (MathUtils.clamp(lean, -limit, limit) - this.focus) * (1 - Math.exp(-4.2 * dt))
+    if (match.human) this.focus = MathUtils.clamp(this.focus, me.x - room, me.x + room)
 
     this.zoom = Math.max(0, this.zoom - dt * 2.2)
     this.shake *= Math.exp(-7 * dt)

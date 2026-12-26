@@ -29,7 +29,7 @@ const applause = 2.6
 let language = preferredLanguage()
 let languageError = false
 let mode: Mode = 'home'
-let match = new Match({ home: profile.team, level: profile.level })
+let match = new Match({ home: profile.team, pick: profile.pick, level: profile.level })
 let newBest = false
 let ended = 0
 let last = 0
@@ -57,9 +57,14 @@ function choices() {
   element('team-name').textContent = t.teams[profile.team]
   document.body.dataset.team = profile.team
 
-  element('squad').replaceChildren(...teams[profile.team].map(id => {
+  element('squad').replaceChildren(...teams[profile.team].map((id, i) => {
     const traits = roster[id]
-    const item = document.createElement('li')
+    const item = document.createElement('button')
+    item.setAttribute('aria-pressed', String(i === profile.pick))
+    item.setAttribute('aria-label', `${t.players[id]}, ${t.roles[id]}`)
+    item.addEventListener('click', () => choosePlayer(i ? 1 : 0))
+    const you = document.createElement('small')
+    you.textContent = t.you
     const name = document.createElement('b')
     name.textContent = t.players[id]
     const role = document.createElement('span')
@@ -78,7 +83,7 @@ function choices() {
       bar.setAttribute('aria-label', t.rating(t[key], traits[key]))
       stats.append(stat, bar)
     }
-    item.append(name, role, skill, stats)
+    item.append(name, you, role, skill, stats)
     return item
   }))
 
@@ -125,7 +130,7 @@ function localize() {
 function draw(now: number, dt: number) {
   if (!view || context?.isContextLost()) return
   if (mode === 'home') {
-    view.home(now / 1000, profile.team, dt)
+    view.home(now / 1000, profile.team, profile.pick, dt)
     return
   }
   view.play(match, dt)
@@ -165,7 +170,8 @@ function tick(now: number) {
     for (const cue of match.drain()) {
       view?.react(cue, match)
       announce(cue, match, words[language])
-      play(cue)
+      // Only the person's own steps tick, or the count would be impossible to follow.
+      if (cue.type !== 'step' || cue.player?.index === match.control) play(cue)
     }
     draw(now, dt)
 
@@ -189,7 +195,7 @@ function tick(now: number) {
 function start() {
   if (!context || context.isContextLost()) return
 
-  match = new Match({ home: profile.team, level: profile.level, seed: Math.floor(Math.random() * 2 ** 32) })
+  match = new Match({ home: profile.team, pick: profile.pick, level: profile.level, seed: Math.floor(Math.random() * 2 ** 32) })
   ended = 0
   newBest = false
   clearHud()
@@ -214,6 +220,18 @@ function changeTeam() {
   save()
   choices()
   status()
+  draw(performance.now(), 1)
+}
+
+// Redrawing the card replaces its buttons, so put the focus back on the chosen one.
+function choosePlayer(pick: 0 | 1) {
+  if (mode !== 'home') return
+  const focused = element('squad').contains(document.activeElement)
+  profile.pick = pick
+  save()
+  choices()
+  status()
+  if (focused) element('squad').querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.focus()
   draw(performance.now(), 1)
 }
 
@@ -257,6 +275,9 @@ window.addEventListener('keydown', event => {
   if (mode === 'home' && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
     event.preventDefault()
     changeTeam()
+  } else if (mode === 'home' && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
+    event.preventDefault()
+    choosePlayer(profile.pick ? 0 : 1)
   } else if (event.code === 'Escape' || event.code === 'KeyP') {
     if (mode === 'paused') resume()
     else if (mode === 'play') pause()

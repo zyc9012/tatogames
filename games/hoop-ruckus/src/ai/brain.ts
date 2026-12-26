@@ -78,14 +78,31 @@ export class Brain {
 
     if (holder === me) return this.attack(dt)
     this.held = 0
+
+    // A pass on its way comes before everything else.
+    const passing = ball.flight === 'pass' && !ball.touched ? match.last : null
+    if (passing?.side === me.side && passing !== me) return this.receive()
     const job = this.hustle(dt)
     if (job) return job
 
-    const passing = ball.flight === 'pass' && !ball.touched ? match.last : null
     const side = holder?.side ?? passing?.side
     if (side === undefined) return this.chase(dt)
     if (side !== me.side) return this.defend(dt, holder ?? match.mate(passing!))
-    return passing && passing !== me ? this.receive() : this.support()
+    return this.support()
+  }
+
+  // Whether the teammate is the person playing. They may be busy with plans of
+  // their own, so their partner covers any job they are not already on top of.
+  private get partnered() {
+    const { match, me } = this
+    return match.human && match.mate(me).index === match.control
+  }
+
+  // Whether this player should bring the ball in after a basket.
+  private get fetching() {
+    const { match, me } = this
+    const gap = match.mate(me).distance(match.ball)
+    return this.partnered ? gap > 1.5 : me.distance(match.ball) + (me.index % 2 ? 0.01 : 0) < gap
   }
 
   // Runs onto a pass. A person's player does this too until they steer it.
@@ -125,6 +142,11 @@ export class Brain {
     const { random } = match
     if (this.held === 0) this.wanted = random.between(0.75, 1.25)
     this.held += dt
+
+    // The person gets the ball when they call for it, even out of a jump shot.
+    const mate = match.mate(me)
+    const able = me.action === 'free' || me.action === 'shoot' || me.action === 'jump'
+    if (this.partnered && match.calling && mate.standing && able) return { ...idle, pass: true }
     if (me.action === 'shoot') return { ...idle, shoot: me.t < this.releaseAt }
 
     const hoop = { x: heading(me.side) * hoopX, z: 0 }
@@ -158,14 +180,15 @@ export class Brain {
     const open = match.lane(me, hoop)
     if (dunkHoop(match, me) && range < dunkRange(me) - 0.1 && (open > 0.7 || random.next() < 0.3 + 0.15 * this.held)) return shoot()
 
-    const mate = match.mate(me)
     const space = mate.distance(this.nearest(mate))
     const near = hoopDistance(me.side, mate.x, mate.z)
     const own = expected(match, me)
     const busy = !mate.standing || mate.hoop !== null || mate.action === 'grab'
     const theirs = space < 1.2 || busy ? 0 : near < 3.2 ? 1.8 : expected(match, mate)
     const clear = match.lane(me, mate) > 0.7
-    if (clear && this.held > 0.4 && theirs > own + (gap < 1.3 ? 0 : 0.3) && random.next() < 0.3) return { ...run, pass: true }
+    // Look for the person first, so that they are never just watching.
+    const share = this.partnered ? 0.4 : 0
+    if (clear && this.held > 0.4 && theirs > 0 && theirs + share > own + (gap < 1.3 ? 0 : 0.3) && random.next() < 0.3 + share / 2) return { ...run, pass: true }
 
     // Take an open look, and a worse one the longer the possession drags on.
     if (gap > 1.15 && own > this.wanted - 0.1 * this.held) return shoot()
@@ -315,7 +338,7 @@ export class Brain {
     }
 
     // Someone still has to bring the ball in after a basket, and guard whoever has it.
-    if (claim?.side === me.side && me.distance(match.ball) < mate.distance(match.ball)) return null
+    if (claim?.side === me.side && this.fetching) return null
     const defending = holder !== null && holder.side !== me.side
     const tied = defending && this.onBall
 
@@ -330,7 +353,8 @@ export class Brain {
     const short = left <= 1
     const fallen = match.hoops.filter(hoop => hoop.loose && hoop.due <= 0 && hoop.y < 0.7)
       .sort((a, b) => me.distance(a) - me.distance(b))[0]
-    if (fallen && me.action === 'free' && !mate.hoop && me.distance(fallen) <= mate.distance(fallen) &&
+    const free = fallen && (this.partnered ? mate.distance(fallen) > 1.5 : me.distance(fallen) <= mate.distance(fallen))
+    if (fallen && free && me.action === 'free' && !mate.hoop &&
       me.distance(fallen) < (tied ? 1.4 : short ? 14 : 5.5)) return this.go(fallen, { pass: me.distance(fallen) < 0.7 })
 
     // Raid the other ladder now and then, and more keenly when running out of hoops.
@@ -379,8 +403,7 @@ export class Brain {
     // After conceding, one player collects the ball and the other heads up the court.
     if (claim) {
       if (claim.side === me.side) {
-        const first = me.distance(ball) + (me.index > mate.index ? 0.01 : 0) < mate.distance(ball)
-        return first ? this.go(this.meeting(me).point) : this.go({ x: heading(me.side) * 2, z: me.index % 2 ? 2.4 : -2.4 })
+        return this.fetching ? this.go(this.meeting(me).point) : this.go({ x: heading(me.side) * 2, z: me.index % 2 ? 2.4 : -2.4 })
       }
       return this.go({ x: heading(other(me.side)) * (hoopX - 3), z: me.index % 2 ? 1.2 : -1.2 })
     }
@@ -404,7 +427,7 @@ export class Brain {
 
     const mine = this.meeting(me)
     const theirs = this.meeting(mate)
-    const first = mine.t < theirs.t || (mine.t === theirs.t && me.index < mate.index)
+    const first = mine.t < theirs.t + (this.partnered ? 0.5 : 0) || (mine.t === theirs.t && me.index < mate.index)
 
     // Leave the floor so that the top of the jump meets the falling ball.
     const peak = me.traits.height * 1.27 + ballRadius + me.jumpSpeed ** 2 / (2 * gravity)

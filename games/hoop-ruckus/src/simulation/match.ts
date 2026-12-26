@@ -31,6 +31,8 @@ export interface Setup {
   seconds?: number
   // Without a person playing, all four are computer players.
   human?: boolean
+  // Which of the home pair the person plays, for the whole match.
+  pick?: 0 | 1
 }
 
 const clamp = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value))
@@ -55,8 +57,10 @@ export class Match {
   overtime = false
   winner: Side | null = null
 
-  // Index of the player the person controls.
-  control: number
+  // Index of the person's player. It never changes, whoever has the ball.
+  readonly control: number
+  // When the person last called for a pass.
+  called = -Infinity
   holder: Player | null = null
   last: Player | null = null
   shot: { by: Player; value: number; late: number; skill: SkillId | null } | null = null
@@ -81,7 +85,7 @@ export class Match {
   private stall = 0
   private cues: Cue[] = []
 
-  constructor({ home = 'puddle', level = 'scrappy', seed = 1, seconds = 150, human = true }: Setup = {}) {
+  constructor({ home = 'puddle', level = 'scrappy', seed = 1, seconds = 150, human = true, pick = 0 }: Setup = {}) {
     this.home = home
     this.human = human
     this.random = new Random(seed)
@@ -97,7 +101,7 @@ export class Match {
       Object.assign(guard!, { x: -heading(side) * 3.4, z: heading(side) * 1.7, facing: heading(side) * Math.PI / 2 })
     }
 
-    this.control = this.players[0]!.traits.height > this.players[1]!.traits.height ? 0 : 1
+    this.control = pick
     this.brains = this.players.map(player => new Brain(this, player, skills[player.side === 0 && human ? 'scrappy' : level]))
     this.before = this.players.map(() => none)
     for (const player of this.players) {
@@ -127,6 +131,11 @@ export class Match {
   // How high to shoot: the top hoop, or the boards if there is nothing to aim at.
   aim(side: Side) {
     return this.stack(side).at(-1)?.y ?? 3.6
+  }
+
+  // A call stands for a moment, in case the ball is still on its way to the teammate.
+  get calling() {
+    return this.time - this.called < 1.2
   }
 
   rivals(player: Player) {
@@ -253,7 +262,7 @@ export class Match {
           else if (offer === 'grab') {
             player.jump('jump')
             this.cue('jump', player)
-          } else if (mine) this.control = this.mate(player).index
+          } else if (mine) this.called = this.time
         }
         break
 
@@ -682,7 +691,6 @@ export class Match {
     this.claim = this.shot = this.oop = null
     this.holder = this.last = player
     player.dribble = 0
-    if (this.human && player.side === 0) this.control = player.index
     this.cue('catch', player)
   }
 

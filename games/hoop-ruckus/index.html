@@ -57,7 +57,7 @@
           </button>
           <div class="team-info" aria-live="polite" aria-atomic="true">
             <strong id="team-name"></strong>
-            <ul id="squad"></ul>
+            <div id="squad" role="group" data-label="choosePlayer" aria-keyshortcuts="ArrowUp ArrowDown"></div>
           </div>
           <button id="next-team" data-label="nextTeam" aria-keyshortcuts="ArrowRight">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 8 7-8 7"/></svg>
@@ -102,6 +102,7 @@
       <div id="call" aria-hidden="true"></div>
       <div id="count" aria-hidden="true"></div>
       <div id="gauge" aria-hidden="true" hidden><i></i><b></b></div>
+      <div id="finder" aria-hidden="true" hidden><i></i></div>
       <p id="announce" class="quiet" role="status"></p>
 
       <div class="hints" aria-hidden="true">

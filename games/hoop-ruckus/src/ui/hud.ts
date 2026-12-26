@@ -11,6 +11,7 @@ const clock = element('clock')
 const call = element('call')
 const count = element('count')
 const gauge = element('gauge')
+const finder = element('finder')
 const hints = {
   pass: document.querySelectorAll<HTMLElement>('[data-action="pass"]'),
   shoot: document.querySelectorAll<HTMLElement>('[data-action="shoot"]'),
@@ -31,7 +32,7 @@ export const time = (seconds: number) => {
 export function clearHud() {
   call.replaceChildren()
   count.textContent = ''
-  gauge.hidden = true
+  gauge.hidden = finder.hidden = true
   element('announce').textContent = ''
 }
 
@@ -55,7 +56,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
 
   switch (cue.type) {
     case 'shoot': {
-      if (!match.human || player?.side !== 0 || !match.shot) break
+      if (!match.human || player?.index !== match.control || !match.shot) break
       const { late } = match.shot
       if (Math.abs(late) < 0.04) flash(t.perfect, 'perfect')
       else if (Math.abs(late) > 0.1) flash(late < 0 ? t.early : t.late, 'hint')
@@ -81,7 +82,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'slam': flash(calls.slam, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'steal': flash(calls.steal, toneOf(match, player!.side)); break
     case 'skill': if (player!.traits.skill !== 'cannonball') flash(`${t.skills[player!.traits.skill]}!`, toneOf(match, player!.side)); break
-    case 'toss': if (match.human && player?.side === 0 && cue.power) flash(t.perfect, 'perfect'); break
+    case 'toss': if (match.human && player?.index === match.control && cue.power) flash(t.perfect, 'perfect'); break
     case 'loose': flash(calls.loose, 'hint'); break
     case 'hung': case 'stolen': {
       const team = cue.power === 0 ? match.home : rival(match.home)
@@ -131,6 +132,21 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
     for (const item of items) set(item, labels[action as keyof typeof labels])
   }
   document.body.classList.toggle('primed', holding && offer === 'skill')
+
+  // Calling only does something while the teammate has the ball.
+  const calling = !holding && me.action !== 'grab' && handOffer(match, me) === 'call'
+  const open = calling && match.holder === match.mate(me)
+  document.body.classList.toggle('callable', open)
+  document.body.classList.toggle('quiet-pass', calling && !open)
+
+  // The camera stays with the person, so point at the ball if it leaves the screen.
+  const at = project(match.ball.x, match.ball.y, match.ball.z)
+  const edge = Math.min(innerWidth - 26, Math.max(26, at.x))
+  finder.hidden = Math.abs(edge - at.x) < 14
+  if (!finder.hidden) {
+    finder.style.translate = `${Math.round(edge)}px ${Math.round(Math.min(innerHeight * 0.7, Math.max(innerHeight * 0.24, at.y)))}px`
+    finder.classList.toggle('left', at.x < edge)
+  }
 
   // A jump-shot gauge beside the shooter: the marker climbs through the bright band at the top of the jump.
   const shooting = match.human && (holding || me.hoop) && me.action === 'shoot'

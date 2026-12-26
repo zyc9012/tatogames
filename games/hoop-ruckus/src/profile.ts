@@ -6,6 +6,8 @@ interface Best { wins: number; margin: number }
 interface Profile {
   sound: boolean
   team: TeamId
+  // Which of the pair the person plays.
+  pick: 0 | 1
   level: Level
   records: Record<Level, Best>
 }
@@ -18,7 +20,7 @@ const count = (value: unknown): value is number => typeof value === 'number' && 
 
 function load(): Profile {
   const profile: Profile = {
-    sound: true, team: 'puddle', level: 'chill',
+    sound: true, team: 'puddle', pick: 0, level: 'chill',
     records: { chill: { wins: 0, margin: 0 }, scrappy: { wins: 0, margin: 0 }, ruthless: { wins: 0, margin: 0 } },
   }
 
@@ -26,7 +28,7 @@ function load(): Profile {
     const raw = localStorage.getItem(key)
     if (raw === null) return profile
 
-    const data: { sound?: unknown; team?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>> } | null = JSON.parse(raw)
+    const data: { sound?: unknown; team?: unknown; pick?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>> } | null = JSON.parse(raw)
     if (!data || typeof data !== 'object') {
       console.warn('Invalid Hoop Ruckus save; using a fresh profile.')
       return profile
@@ -35,6 +37,7 @@ function load(): Profile {
     // Keep every valid field, so one bad value doesn't cost the rest of the save.
     if (typeof data.sound === 'boolean') profile.sound = data.sound
     if (data.team === 'puddle' || data.team === 'deep') profile.team = data.team
+    if (data.pick === 0 || data.pick === 1) profile.pick = data.pick
     const level = levels.find(name => name === data.level)
     if (level) profile.level = level
 
