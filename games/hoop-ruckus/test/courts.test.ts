@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import type { Glasshouse } from '../src/maps/glasshouse/rules.ts'
 import type { Library } from '../src/maps/library/rules.ts'
+import { pendulum, type Loft } from '../src/maps/loft/rules.ts'
 import type { Playhouse } from '../src/maps/playhouse/rules.ts'
 import type { Pontoon } from '../src/maps/pontoon/rules.ts'
 import type { Roof } from '../src/maps/roof/rules.ts'
@@ -261,4 +262,33 @@ test('a trapdoor rattles, then throws whoever is on it up out of another one', (
   match.advance(0.5)
   assert.ok(me.soaring && me.distance(to) < 0.5)
   assert.ok(!rival.soaring && Math.abs(rival.x - from.x - 2) < 1e-6)
+})
+
+test('the bell warns, then shakes everyone who has their feet on the floor', () => {
+  const { match, me, rival } = visit('loft')
+  place(me, -7, 3)
+  place(rival, 7, 3)
+  match.clock = 60.5
+  match.advance(0.3)
+  assert.ok(types(match).includes('chime'))
+  rival.jump('jump')
+  match.advance(0.25)
+  assert.ok(types(match).includes('strike'))
+  assert.equal(me.action, 'stagger')
+  assert.ok(rival.standing && rival.y > 0.5)
+})
+
+test('the pendulum bowls over whoever is in its lane and leaves the rest alone', () => {
+  const { match, me, rival } = visit('loft')
+  // Just before the bottom of its swing, on the way to +x.
+  Object.assign(match.venue as Loft, { clock: 1 })
+  for (const [player, z] of [[me, pendulum.track], [rival, pendulum.track + 2]] as const) {
+    place(player, 0.8, z)
+    player.begin('attack')
+    player.t = -5
+  }
+  match.advance(0.4)
+  assert.ok(types(match).includes('hit'))
+  assert.equal(me.action, 'down')
+  assert.equal(rival.action, 'attack')
 })

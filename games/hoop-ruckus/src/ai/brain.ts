@@ -90,6 +90,7 @@ export class Brain {
     this.held = 0
     const pounce = this.pounce(dt)
     if (pounce) return pounce
+    if (me.action === 'free' && !me.hoop && match.venue.brace(me) && this.chance(14 * this.skill.contest, dt)) return { ...idle, shoot: true }
 
     // A pass on its way comes before everything else.
     const passing = ball.flight === 'pass' && !ball.touched ? match.last : null

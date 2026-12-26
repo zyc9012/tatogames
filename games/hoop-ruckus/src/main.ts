@@ -137,6 +137,14 @@ function localize() {
     }
   }
 
+  element('court-list').replaceChildren(...courts.flatMap(court => {
+    const name = document.createElement('dt')
+    name.textContent = t.courts[court]
+    const note = document.createElement('dd')
+    note.textContent = t.tricks[court]
+    return [name, note]
+  }))
+
   // Every skill, with whose it is and how to deal with it.
   element('skill-list').replaceChildren(...Object.values(roster).flatMap(({ id, skill }) => {
     const name = document.createElement('dt')

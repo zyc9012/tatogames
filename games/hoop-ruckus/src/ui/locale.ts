@@ -15,7 +15,7 @@ const en = {
   against: 'Rivals', venue: 'Court',
   courts: {
     lido: 'The Lido', pontoon: 'The Pontoon', roof: 'Washday Roof', roundhouse: 'The Roundhouse',
-    glasshouse: 'The Glasshouse', library: 'The Reading Room', playhouse: 'The Playhouse',
+    glasshouse: 'The Glasshouse', library: 'The Reading Room', playhouse: 'The Playhouse', loft: 'The Clock Loft',
   } as Record<CourtId, string>,
   tricks: {
     lido: 'The drain throws you sky high, and floods are slippery.',
@@ -25,6 +25,7 @@ const en = {
     glasshouse: 'Vines shut the hoops until you knock them off. Jump from a lily pad to fly.',
     library: 'Make too much noise and the lights go out, and your team cannot fight.',
     playhouse: 'Score from the spotlight for 2 extra points. Mind the trapdoors.',
+    loft: 'The bell strikes at 1:00 and 0:30, so jump! Keep out of the pendulum’s lane.',
   } as Record<CourtId, string>,
   players: {
     juno: 'Juno', bram: 'Bram', sable: 'Sable', moss: 'Moss', pip: 'Pip', dot: 'Dot', zia: 'Zia', otto: 'Otto',
@@ -62,7 +63,7 @@ const en = {
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
     dunk: 'Dunk!', oop: 'Alley-oop!', cannonball: 'Cannonball!', three: 'From deep!', basket: 'Bucket!',
-    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', stir: 'Wind getting up!', bell: 'The table is about to turn!', sprout: 'Vines on the hoops!', shush: 'Shhh! No fighting for you!', dark: 'Shhh! Lights out!', rattle: 'Trapdoor!', limelight: 'Showstopper!', slip: 'Slipped!', overtime: 'Next basket wins!',
+    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the wall!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', stir: 'Wind getting up!', bell: 'The table is about to turn!', sprout: 'Vines on the hoops!', shush: 'Shhh! No fighting for you!', dark: 'Shhh! Lights out!', rattle: 'Trapdoor!', limelight: 'Showstopper!', chime: 'Jump before it strikes!', slip: 'Slipped!', overtime: 'Next basket wins!',
   },
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
   hoops: (team: string, count: number) => `${team}: ${count} of 6 hoops`,
@@ -75,7 +76,7 @@ const en = {
   table: { player: 'Player', points: 'PTS', dunks: 'DNK', threes: '3PT', assists: 'AST', boards: 'REB', steals: 'STL', blocks: 'BLK' },
   full: { points: 'Points', dunks: 'Dunks', threes: 'Threes', assists: 'Assists', boards: 'Rebounds', steals: 'Steals', blocks: 'Blocks' },
 
-  goal: 'Outscore the other pair over two halves. Your team shoots at the hoop on the right. The pool walls keep the ball in play, so there is no out of bounds and there are no fouls. A tie is settled by the next basket.',
+  goal: 'Outscore the other pair over two halves. Your team shoots at the hoop on the right. The walls keep the ball in play, so there is no out of bounds and there are no fouls. A tie is settled by the next basket.',
   controls: 'Controls',
   keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z calls for a pass, L or C fights. You play the same person all match, and your teammate plays for themselves.',
   touchHelp: 'Touch: drag anywhere on the left to walk, and push the stick to its edge to run. The three buttons on the right show what they do at that moment.',
@@ -89,8 +90,8 @@ const en = {
   airHelp: 'Everyone can jump a second time in the air. Without the ball, press Jump again. With it, press Spin: near the hoops that becomes a dunk on a higher board, if your player can reach it.',
   hoopsTitle: 'Stealing hoops',
   hoopsHelp: 'Dunks work a hoop loose until it drops, and a board holding two gives way sooner. Stand by a fallen hoop and press Pass to pick it up, then hold and release Shoot to throw it onto your own ladder, just like a shot. To pull a hoop off the other ladder, hold Pass underneath it. Press Jump while hanging to climb to the next one up. A shove makes anyone let go. Six hoops exist, so you can take all of theirs, and a side with none cannot score.',
-  waterTitle: 'Water',
-  waterHelp: 'When the drain at mid-court starts to gurgle, stand clear or ride it. It throws anyone on it high into the air, and pressing Shoot up there with the ball dunks on the top board. The inlets in the far wall sometimes flood a patch of floor. Runners slip on it, so walk across.',
+  courtsTitle: 'Courts',
+  courtsHelp: 'Every court has tricks of its own, and most of them give a warning first. Whatever throws you high into the air, press Shoot up there with the ball to dunk on the top board.',
   skillsTitle: 'Skills',
   runUpHelp: 'Run three steps with the ball and press Shoot on the third to use your player’s own skill. The ring under them lights up with each step. Skills always go for the top hoop. Miss the moment and you take a normal shot instead.',
   skillNotes: {
@@ -132,7 +133,7 @@ const zh: typeof en = {
   against: '对手', venue: '球场',
   courts: {
     lido: '露天泳池', pontoon: '海港浮台', roof: '晾衣天台', roundhouse: '机车库',
-    glasshouse: '玻璃温室', library: '阅览室', playhouse: '老戏院',
+    glasshouse: '玻璃温室', library: '阅览室', playhouse: '老戏院', loft: '钟楼阁楼',
   },
   tricks: {
     lido: '排水口会把你喷上天，积水的地面很滑。',
@@ -142,6 +143,7 @@ const zh: typeof en = {
     glasshouse: '藤蔓会封住篮筐，把它打掉才行。在睡莲叶上起跳能飞得很高。',
     library: '太吵就会熄灯，而且惹事的球队不能动手。',
     playhouse: '站在聚光灯里得分，多加 2 分。小心活板门。',
+    loft: '剩 1:00 和 0:30 时会敲钟，快跳起来！别站在钟摆的路线上。',
   },
   players: {
     juno: '朱诺', bram: '布拉姆', sable: '夜貂', moss: '阿苔', pip: '皮普', dot: '多特', zia: '齐娅', otto: '奥托',
@@ -179,7 +181,7 @@ const zh: typeof en = {
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
     dunk: '扣篮！', oop: '空中接力！', cannonball: '炸弹扣篮！', three: '远投命中！', basket: '进球！',
-    block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', stir: '起风了！', bell: '转盘要转了！', sprout: '藤蔓爬上篮筐了！', shush: '嘘！你们不许动手！', dark: '嘘！熄灯了！', rattle: '活板门要开了！', limelight: '全场焦点！', slip: '滑倒了！', overtime: '下一球定胜负！',
+    block: '盖帽！', ankles: '晃倒了！', slam: '撞墙了！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', stir: '起风了！', bell: '转盘要转了！', sprout: '藤蔓爬上篮筐了！', shush: '嘘！你们不许动手！', dark: '嘘！熄灯了！', rattle: '活板门要开了！', limelight: '全场焦点！', chime: '要敲钟了，快跳！', slip: '滑倒了！', overtime: '下一球定胜负！',
   },
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
   hoops: (team, count) => `${team}：篮筐 ${count} / 6`,
@@ -192,7 +194,7 @@ const zh: typeof en = {
   table: { player: '球员', points: '得分', dunks: '扣篮', threes: '三分', assists: '助攻', boards: '篮板', steals: '抢断', blocks: '盖帽' },
   full: { points: '得分', dunks: '扣篮', threes: '三分球', assists: '助攻', boards: '篮板', steals: '抢断', blocks: '盖帽' },
 
-  goal: '比赛分上下两个半场，总分高的一方获胜。你的球队进攻右侧篮筐。泳池的墙会把球弹回场内，没有出界，也没有犯规。平局时，下一个进球定胜负。',
+  goal: '比赛分上下两个半场，总分高的一方获胜。你的球队进攻右侧篮筐。场边的墙会把球弹回场内，没有出界，也没有犯规。平局时，下一个进球定胜负。',
   controls: '操作',
   keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 要球，L 或 C 动手。整场比赛你只操控自己选的球员，队友会自行行动。',
   touchHelp: '触屏：在左侧任意位置拖动来行走，把摇杆推到边缘即可跑动。右侧三个按钮会显示当前的作用。',
@@ -206,8 +208,8 @@ const zh: typeof en = {
   airHelp: '每个人都能在空中再跳一次。没有球时再按一次起跳；持球时按转身。如果离篮筐够近、跳得够高，就会变成更高一块篮板上的扣篮。',
   hoopsTitle: '抢篮筐',
   hoopsHelp: '扣篮会让篮筐松动，直到掉落；挂了两个篮筐的篮板掉得更快。站在掉落的篮筐旁按传球捡起，再像投篮一样按住并松开投篮键，把它扔上自己的梯子。想拽下对方的篮筐，就在它下方按住传球。悬挂时按起跳可爬到上面一个。被推就会松手。全场共六个篮筐，可以全部抢走，而一个都没有的球队无法得分。',
-  waterTitle: '水',
-  waterHelp: '中场排水口开始咕噜作响时，要么躲开，要么借力。它会把上面的人高高喷起，此时持球按投篮可直接扣进最高的篮板。远处池壁的进水口有时会放水，淹湿一片地面。跑过去会滑倒，走过去就没事。',
+  courtsTitle: '球场',
+  courtsHelp: '每个球场都有自己的机关，大多会先给出提示。不管被什么弹上高空，只要持球，在空中按投篮就能扣进最高的篮板。',
   skillsTitle: '绝招',
   runUpHelp: '持球跑三步，在第三步落地时按投篮，就能使出球员的绝招。脚下的圆环每跑一步亮一段。绝招总是瞄准最高的篮筐。错过时机则只是普通投篮。',
   skillNotes: {

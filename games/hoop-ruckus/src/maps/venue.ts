@@ -58,6 +58,8 @@ export class Venue {
   wait(_player: Player, _input: Input) { return false }
   screened(_from: Spot, _to: Spot) { return false }
   prize(_player: Player): Spot | null { return null }
+  // Whether a jump right now would spare them a shaking.
+  brace(_player: Player) { return false }
   // Whether jumping from here goes much higher than usual.
   springs(_player: Player) { return false }
 }

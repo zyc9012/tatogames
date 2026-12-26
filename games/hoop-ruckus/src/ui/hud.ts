@@ -118,7 +118,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
       break
     }
     case 'gurgle': flash(calls.drain, 'hint'); break
-    case 'stir': case 'bell': case 'rattle': flash(calls[cue.type], 'hint'); break
+    case 'stir': case 'bell': case 'rattle': case 'chime': flash(calls[cue.type], 'hint'); break
     case 'limelight': flash(calls.limelight, 'perfect'); break
     case 'shush': flash(match.human && cue.power === 0 ? calls.shush : calls.dark, 'perfect'); break
     // Both ends sprout together, and once is enough.
