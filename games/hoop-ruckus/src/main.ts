@@ -3,14 +3,16 @@ import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platfor
 import { id, title } from '../game.json'
 import type { Level } from './ai/brain.ts'
 import { captain, enter, fixture, todays, week, win, type Cup } from './cup.ts'
-import { profile, recordCup, recordResult, save, storageError } from './profile.ts'
+import { keys, profile, recordCup, recordResult, save, storageError } from './profile.ts'
 import { View, type Cast } from './render/view.ts'
 import { Match, plans, type Setup } from './simulation/match.ts'
 import { homes, roster, teams, type CourtId, type TeamId } from './simulation/roster.ts'
 import { enableSound, play, playGroove } from './sound.ts'
 import { assign, controls, gamepads, release } from './ui/controls.ts'
-import type { Device } from './ui/devices.ts'
-import { announce, badge, clearHud, showResults, updateHud } from './ui/hud.ts'
+import { boardOf, type Device } from './ui/devices.ts'
+import { announce, badge, clearHud, dealCards, showResults, updateHud } from './ui/hud.ts'
+import { keyScreen, listKeys } from './ui/keyboard.ts'
+import { actionOf, capFor, learnLayout, nameKey, walking, type Action, type Board } from './ui/keys.ts'
 import { words } from './ui/locale.ts'
 import { alone, pairUp, people, sit, type Seats } from './ui/party.ts'
 import { isFriend, showBench, showPrizes, showWeek } from './ui/week.ts'
@@ -63,13 +65,32 @@ let ended = 0
 let last = 0
 let animation = 0
 
+// Whether a dialog covers the page and takes every key for itself.
+const busy = () => document.querySelector('dialog[open]') !== null
+
+const keyboard = keyScreen({
+  words: () => words[language],
+  keys,
+  keep(changed) {
+    for (const board of Object.keys(changed) as Board[]) {
+      const layout = changed[board]
+      if (layout) profile.keys = { ...profile.keys, [board]: layout }
+      else delete profile.keys[board]
+    }
+    save()
+    showKeys()
+    status()
+  },
+})
+
 const advance = controls({
   playing: () => mode === 'play',
+  keys,
   plan: changePlan,
   // Pauses a match, and otherwise does what the big button does.
   menu: () => {
     if (mode === 'play') pause()
-    else if (!help.open && !party.open) proceed()
+    else if (!busy()) proceed()
   },
 })
 
@@ -121,6 +142,27 @@ const around = (): Device[] => [
 
 const joined = () => people(seats, profile.pick, profile.event === 'cup')
 
+// Esc always pauses, and so does P until somebody needs it for something else.
+const pauses = (code: string) => code === 'Escape' || (code === 'KeyP' && !joined().some(({ device }) => {
+  const board = boardOf(device)
+  return board && actionOf(keys()[board], code)
+}))
+
+// Writes the keys in use wherever the page names one.
+function showKeys() {
+  const t = words[language]
+  const [first] = joined()
+  const layout = keys()[boardOf(first!.device) ?? 'solo']
+  for (const cap of document.querySelectorAll<HTMLElement>('[data-key]')) cap.textContent = capFor(layout, cap.dataset.key as Action, t)
+
+  listKeys(element('key-list'), layout, t)
+  dealCards(playing, keys(), t)
+  const spare = pauses('KeyP')
+  document.querySelector('.shortcuts')!.textContent = t.shortcuts(spare ? `${nameKey('KeyP', t)} / Esc` : 'Esc')
+  button('pause').setAttribute('aria-keyshortcuts', spare ? 'P Escape' : 'Escape')
+  invite()
+}
+
 // Who plays with what, in the dialog and on the button that opens it.
 function invite() {
   const t = words[language]
@@ -156,7 +198,8 @@ function invite() {
     who.append(name, role)
 
     const select = document.createElement('select')
-    const names = (one: Device) => one.startsWith('pad') ? t.gamepad(Number(one.slice(3)) + 1) : t.devices[one as keyof typeof t.devices]
+    const names = (one: Device) => one === 'left' || one === 'right' ? t.keysOf(walking(keys()[one], t))
+      : one === 'solo' || one === 'touch' ? t.devices[one] : t.gamepad(Number(one.slice(3)) + 1)
     if (seat) select.append(new Option(t.devices.none, '', false, !device))
     else if (all.length === 1) select.append(new Option(t.devices.solo, 'solo', false, device === 'solo'))
     // A gamepad that has gone quiet stays on the list for as long as somebody holds it.
@@ -164,7 +207,7 @@ function invite() {
     select.disabled = seat === 0 && all.length === 1
     select.addEventListener('change', () => {
       seats = sit(seats, seat, (select.value || null) as Device | null, around())
-      invite()
+      showKeys()
       element('seats').querySelectorAll('select')[seat]?.focus()
     })
     row.append(mark, who, select)
@@ -285,6 +328,8 @@ function localize() {
   list('skill-list', Object.values(roster).map(({ id, skill }) => [`${t.skills[skill]} · ${t.players[id]}`, t.skillNotes[skill]]))
 
   choices()
+  showKeys()
+  keyboard.render()
   status()
   summary()
 }
@@ -321,6 +366,7 @@ function show(next: Mode) {
   button('play-on').hidden = next !== 'interval'
   element('prizes').hidden = next !== 'prize'
   button('claim').hidden = next !== 'finish' || !running()?.prize
+  button('rekey').hidden = next !== 'paused'
   button('retry').hidden = next === 'interval' || next === 'prize' || (next === 'finish' && beaten !== null)
   button('retry').classList.toggle('primary', next === 'finish')
   button('menu').classList.toggle('primary', next === 'finish' && beaten !== null && !running())
@@ -365,7 +411,7 @@ function tick(now: number) {
         return
       }
     }
-  } else if (now - last >= 1000 / 45 && !help.open && !party.open) {
+  } else if (now - last >= 1000 / 45 && !busy()) {
     last = now
     draw(now, dt)
   }
@@ -434,7 +480,8 @@ function start() {
   match.orders[0] = profile.plan
   ended = 0
   newBest = false
-  clearHud(playing, words[language])
+  clearHud()
+  dealCards(playing, keys(), words[language])
   view?.begin(match)
   enableSound(profile.sound)
   show('play')
@@ -452,7 +499,7 @@ function playOn() {
   }
   match.startSecondHalf()
   ended = 0
-  clearHud(playing, words[language])
+  clearHud()
   view?.begin(match)
   enableSound(profile.sound)
   show('play')
@@ -607,10 +654,14 @@ button('resume').addEventListener('click', resume)
 button('play-on').addEventListener('click', playOn)
 button('plan').addEventListener('click', () => changePlan(Math.max(0, playing.indexOf('touch'))))
 button('crowd').addEventListener('click', () => party.showModal())
+for (const opener of document.querySelectorAll('.change-keys')) {
+  // Opens on whichever keys are in use.
+  opener.addEventListener('click', () => keyboard.open(joined().map(({ device }) => boardOf(device)).find(Boolean) ?? 'solo'))
+}
 for (const preset of document.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
   preset.addEventListener('click', () => {
     seats = preset.dataset.preset === 'alone' ? alone : pairUp(preset.dataset.preset === 'versus', around())
-    invite()
+    showKeys()
   })
 }
 
@@ -622,11 +673,11 @@ window.addEventListener('gamepaddisconnected', event => {
     padLost = true
     pause()
   } else if (mode === 'home') seats = seats.includes(lost) ? sit(seats, seats.indexOf(lost), seats[0] === lost ? 'left' : null, around()) : seats
-  invite()
+  showKeys()
 })
 
 window.addEventListener('keydown', event => {
-  if (help.open || party.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
+  if (busy() || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
 
   // Arrow keys inside a list pick from the list.
   if (event.target instanceof HTMLSelectElement) return
@@ -637,7 +688,7 @@ window.addEventListener('keydown', event => {
   } else if (mode === 'home' && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
     event.preventDefault()
     choosePlayer(profile.pick ? 0 : 1)
-  } else if (event.code === 'Escape' || event.code === 'KeyP') {
+  } else if (pauses(event.code)) {
     if (mode === 'paused') resume()
     else if (mode === 'play') pause()
     else if (mode === 'finish' || mode === 'prize') home()
@@ -677,4 +728,8 @@ new ResizeObserver(() => {
 localize()
 show('home')
 void visit()
+void learnLayout().then(() => {
+  showKeys()
+  keyboard.render()
+})
 rememberGame(id)

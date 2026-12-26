@@ -6,7 +6,8 @@ import { stance } from '../simulation/attacks.ts'
 import { offered } from '../simulation/shooting.ts'
 import { themes } from '../render/themes.ts'
 import type { TeamId } from '../simulation/roster.ts'
-import { keycaps, padCaps, type Device } from './devices.ts'
+import { boardOf, padCaps, type Device } from './devices.ts'
+import { capFor, type Keys } from './keys.ts'
 import type { Words } from './locale.ts'
 
 const element = (id: string) => document.getElementById(id)!
@@ -65,15 +66,18 @@ export const time = (seconds: number) => {
 // Whether more than one person is playing, which gives each of them a tag and a card.
 let shared = false
 
-// Clears the last match away, and lays out a tag and a card for each of several people.
-export function clearHud(devices: readonly Device[], t: Words) {
+// Clears the last match away.
+export function clearHud() {
   call.replaceChildren()
   count.textContent = ''
   finder.hidden = true
   for (const gauge of gauges) gauge.hidden = true
   for (const label of orders) Object.assign(label, { shown: null, until: 0 })
   element('announce').textContent = ''
+}
 
+// Lays out a tag and a card for each of several people, with the keys they play with.
+export function dealCards(devices: readonly Device[], keys: Keys, t: Words) {
   shared = devices.length > 1
   document.body.classList.toggle('shared', shared)
   tags.replaceChildren(...(shared ? devices : []).map((_, i) => {
@@ -89,13 +93,17 @@ export function clearHud(devices: readonly Device[], t: Words) {
     card.hidden = device === 'touch'
     const name = document.createElement('b')
     name.textContent = t.person(i + 1)
-    const keys = keycaps[device]
-    card.append(name, ...(keys ?? padCaps).map(key => {
+    const board = boardOf(device)
+    const caps = board ? (['pass', 'shoot', 'shove', 'run'] as const).map(action => capFor(keys[board], action, t)) : padCaps
+    card.append(name, ...caps.map((key, k) => {
       const item = document.createElement('span')
       const cap = document.createElement('kbd')
-      if (keys) cap.textContent = key
+      if (board) cap.textContent = key
       else cap.className = `pad ${key}`
-      item.append(cap, document.createElement('span'))
+      const text = document.createElement('span')
+      // The first three change their job all the time, but running stays what it is.
+      if (k > 2) text.textContent = t.sprint
+      item.append(cap, text)
       return item
     }))
     return card
@@ -290,7 +298,7 @@ function shareCard(match: Match, person: Player, i: number, t: Words, project: P
   const card = cards.children[i]!
   const items = card.querySelectorAll('span > span')
   const list = [labels.pass, labels.shoot, labels.shove]
-  items.forEach((item, k) => set(item, list[k]!))
+  list.forEach((text, k) => set(items[k]!, text))
   card.classList.toggle('primed', primed)
   card.classList.toggle('callable', open)
   card.classList.toggle('quiet-pass', quiet)

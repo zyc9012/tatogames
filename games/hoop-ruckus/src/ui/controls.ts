@@ -1,6 +1,7 @@
 import type { Match } from '../simulation/match.ts'
 import { idle, type Input } from '../simulation/player.ts'
-import { actionOf, padOf, readPad, type Device, type PadState } from './devices.ts'
+import { boardOf, padOf, readPad, type Device, type PadState } from './devices.ts'
+import { actionOf, type Keys } from './keys.ts'
 
 const buttons = document.querySelectorAll<HTMLButtonElement>('[data-hold]')
 const pad = document.querySelector<HTMLElement>('#stick')!
@@ -91,6 +92,7 @@ export function release() {
 
 export interface Handlers {
   playing: () => boolean
+  keys: () => Keys
   // The person at this place in the list wants something else from their teammate.
   plan: (person: number) => void
   // Somebody pressed the menu button on a gamepad.
@@ -113,7 +115,7 @@ function watchMenus({ menu }: Handlers) {
 }
 
 export function controls(handlers: Handlers) {
-  const { playing, plan } = handlers
+  const { playing, keys, plan } = handlers
   useTouch(matchMedia('(pointer: coarse)').matches)
 
   window.addEventListener('pointerdown', event => {
@@ -123,7 +125,8 @@ export function controls(handlers: Handlers) {
   window.addEventListener('keydown', event => {
     if (!playing() || event.ctrlKey || event.metaKey || event.altKey) return
     everyone.forEach((hands, person) => {
-      const action = actionOf(hands.device, event.code)
+      const board = boardOf(hands.device)
+      const action = board && actionOf(keys()[board], event.code)
       if (!action) return
       event.preventDefault()
       if (event.repeat) return
@@ -144,7 +147,10 @@ export function controls(handlers: Handlers) {
     for (const hands of everyone) {
       const before = hands.held.size
       for (const code of up) hands.held.delete(code)
-      if (hands.held.size < before) sync(hands, event.timeStamp)
+      if (hands.held.size === before) continue
+      // Some browsers click a focused button when the space bar comes up.
+      event.preventDefault()
+      sync(hands, event.timeStamp)
     }
   })
 

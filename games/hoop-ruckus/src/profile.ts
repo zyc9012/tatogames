@@ -2,6 +2,7 @@ import type { Level } from './ai/brain.ts'
 import { levels, restore, type Cup } from './cup.ts'
 import { plans, type Plan } from './simulation/match.ts'
 import { homes, teams, type CourtId, type TeamId } from './simulation/roster.ts'
+import { restoreKeys, usual, type Keys } from './ui/keys.ts'
 
 interface Best { wins: number; margin: number }
 
@@ -20,6 +21,8 @@ interface Profile {
   event: 'match' | 'cup'
   cup: Cup | null
   cups: Record<Level, number>
+  // Only the keys somebody has changed, so that everyone else gets any better ones later.
+  keys: Partial<Keys>
 }
 
 const key = 'hoop-ruckus.v1'
@@ -33,13 +36,14 @@ function load(): Profile {
     sound: true, team: 'puddle', rival: 'deep', court: 'lido', pick: 0, plan: 'free', level: 'chill',
     records: { chill: { wins: 0, margin: 0 }, scrappy: { wins: 0, margin: 0 }, ruthless: { wins: 0, margin: 0 } },
     event: 'match', cup: null, cups: { chill: 0, scrappy: 0, ruthless: 0 },
+    keys: {},
   }
 
   try {
     const raw = localStorage.getItem(key)
     if (raw === null) return profile
 
-    const data: { sound?: unknown; team?: unknown; rival?: unknown; court?: unknown; pick?: unknown; plan?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>>; event?: unknown; cup?: unknown; cups?: Partial<Record<Level, unknown>> } | null = JSON.parse(raw)
+    const data: { sound?: unknown; team?: unknown; rival?: unknown; court?: unknown; pick?: unknown; plan?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>>; event?: unknown; cup?: unknown; cups?: Partial<Record<Level, unknown>>; keys?: unknown } | null = JSON.parse(raw)
     if (!data || typeof data !== 'object') {
       console.warn('Invalid Hoop Ruckus save; using a fresh profile.')
       return profile
@@ -67,6 +71,8 @@ function load(): Profile {
     if (data.event === 'cup') profile.event = 'cup'
     profile.cup = restore(data.cup)
     if (data.cup && !profile.cup) console.warn('Invalid Hoop Ruckus cup; the rest of the save is kept.')
+    profile.keys = restoreKeys(data.keys)
+    if (data.keys && Object.keys(data.keys).length !== Object.keys(profile.keys).length) console.warn('Invalid Hoop Ruckus keys; using the usual ones.')
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error
     storageError = error instanceof DOMException
@@ -77,6 +83,7 @@ function load(): Profile {
 }
 
 export const profile = load()
+export const keys = (): Keys => ({ ...usual, ...profile.keys })
 
 export function save() {
   try {

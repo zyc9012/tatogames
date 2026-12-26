@@ -110,11 +110,12 @@
 
     <footer>
       <div class="keys">
-        <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><span data-text="move"></span></span>
-        <span><kbd>Shift</kbd><span data-text="run"></span></span>
-        <span><kbd>J</kbd><span data-text="pass"></span></span>
-        <span><kbd>K</kbd><span data-text="shoot"></span></span>
-        <span><kbd>L</kbd><span data-text="fight"></span></span>
+        <span><kbd data-key="left"></kbd><kbd data-key="up"></kbd><kbd data-key="down"></kbd><kbd data-key="right"></kbd><span data-text="move"></span></span>
+        <span><kbd data-key="run"></kbd><span data-text="run"></span></span>
+        <span><kbd data-key="pass"></kbd><span data-text="pass"></span></span>
+        <span><kbd data-key="shoot"></kbd><span data-text="shoot"></span></span>
+        <span><kbd data-key="shove"></kbd><span data-text="fight"></span></span>
+        <button class="change-keys" data-text="changeKeys" aria-haspopup="dialog"></button>
       </div>
       <p class="touch-tip" data-text="touchTip"></p>
     </footer>
@@ -143,11 +144,11 @@
 
       <div id="cards" aria-hidden="true"></div>
       <div class="hints" aria-hidden="true">
-        <span><kbd>Shift</kbd><span data-text="sprint"></span></span>
-        <span><kbd>J</kbd><span data-action="pass"></span></span>
-        <span><kbd>K</kbd><span data-action="shoot"></span></span>
-        <span><kbd>L</kbd><span data-action="shove"></span></span>
-        <span class="plan"><kbd>Q</kbd><span data-text="plan"></span><b data-plan></b></span>
+        <span><kbd data-key="run"></kbd><span data-text="sprint"></span></span>
+        <span><kbd data-key="pass"></kbd><span data-action="pass"></span></span>
+        <span><kbd data-key="shoot"></kbd><span data-action="shoot"></span></span>
+        <span><kbd data-key="shove"></kbd><span data-action="shove"></span></span>
+        <span class="plan"><kbd data-key="plan"></kbd><span data-text="plan"></span><b data-plan></b></span>
       </div>
 
       <div id="touch">
@@ -183,6 +184,7 @@
       <button id="claim" class="primary" data-text="choosePrize"></button>
       <button id="play-on" class="primary" data-text="playOn"></button>
       <button id="retry" aria-keyshortcuts="R"></button>
+      <button id="rekey" class="change-keys" data-text="changeKeys" aria-haspopup="dialog"></button>
       <button id="menu" data-text="menu"></button>
     </section>
 
@@ -200,6 +202,23 @@
         <button data-preset="versus" data-text="versus"></button>
       </div>
       <ul id="seats"></ul>
+      <button class="change-keys" data-text="changeKeys" aria-haspopup="dialog"></button>
+    </dialog>
+
+    <dialog id="keyboard" class="panel" aria-labelledby="keyboard-title">
+      <form method="dialog">
+        <h2 id="keyboard-title" data-text="keysTitle"></h2>
+        <button class="tool" data-label="close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
+      </form>
+      <div class="switch presets" role="group" data-label="keysTitle">
+        <button data-board="solo" data-text="alone"></button>
+        <button data-board="left" data-text="sharing"></button>
+      </div>
+      <p id="keys-note" role="status"></p>
+      <div id="boards"></div>
+      <button id="usual-keys" data-text="usualKeys"></button>
     </dialog>
 
     <dialog id="help" class="panel" aria-labelledby="instructions">
@@ -212,6 +231,8 @@
 
       <p data-text="goal"></p>
       <h3 data-text="controls"></h3>
+      <div id="key-list"></div>
+      <button class="change-keys" data-text="changeKeys" aria-haspopup="dialog"></button>
       <p data-text="keysHelp"></p>
       <p data-text="touchHelp"></p>
       <p data-text="padHelp"></p>
@@ -240,7 +261,7 @@
       <h3 data-text="skillsTitle"></h3>
       <p data-text="runUpHelp"></p>
       <dl id="skill-list"></dl>
-      <p class="shortcuts" data-text="shortcuts"></p>
+      <p class="shortcuts"></p>
     </dialog>
 
     <p id="notice" role="alert"></p>

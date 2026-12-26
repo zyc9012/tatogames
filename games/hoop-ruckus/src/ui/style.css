@@ -11,6 +11,7 @@
   --lime: #b7f04a;
   --aqua: #8ff5ff;
   --panel: #12324af0;
+  --sheet: #173f5b;
   --edge: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right));
   --top: max(3dvh, env(safe-area-inset-top));
   --bottom: max(3.2dvh, env(safe-area-inset-bottom));
@@ -306,7 +307,9 @@ body:not([data-mode="home"]) footer { display: none; }
   text-shadow: 0 1px 4px var(--ink);
 }
 
-.keys, .hints { display: flex; gap: 1.4em; }
+.keys, .hints { display: flex; align-items: center; gap: 1.4em; }
+/* Never as far left as the card. */
+.keys { flex-wrap: wrap; justify-content: flex-end; row-gap: .4em; max-width: 57vw; }
 .keys > span, .hints > span { display: flex; align-items: center; gap: .3em; }
 
 kbd {
@@ -673,7 +676,7 @@ kbd.pad.right::after { left: 75%; top: 50%; }
 /* Paused, results and help */
 .panel {
   color: #fff8e8;
-  background: #173f5b;
+  background: var(--sheet);
   border: 0;
   border-radius: 1.4em;
   box-shadow: 0 .35em 0 #0b1f30, 0 1em 4em #06182799;
@@ -729,6 +732,38 @@ tbody tr { border-top: 1px solid #ffffff24; }
 
 dialog.panel { width: min(93vw, 36em); max-height: 88dvh; overflow-y: auto; }
 #party { width: min(93vw, 32em); }
+/* Choosing keys */
+#keyboard { width: min(93vw, 46em); max-height: 95dvh; padding: 1.2em 1.5em; font-size: clamp(.8rem, 2.25dvh, 1rem); }
+#keys-note { position: sticky; z-index: 1; top: -1.2em; min-height: 3.5em; margin-top: .3em; padding: .4em 0; line-height: 1.35; background: var(--sheet); }
+#keys-note.asking { font-weight: 800; color: var(--aqua); }
+#boards.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.4em; }
+#boards h3 { margin-top: 0; }
+#boards ul { margin: 0; padding: 0; list-style: none; }
+#boards:not(.two) ul { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: 1fr; gap: 0 2.4em; }
+#boards li { display: flex; align-items: center; justify-content: space-between; gap: .8em; min-height: 2.6em; padding: .2em 0; border-top: 1px solid #ffffff24; font-weight: 700; }
+#boards li > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3em .4em; }
+#boards.two li { min-height: 2.45em; }
+.cap {
+  min-width: 2.5em;
+  min-height: 2.1em;
+  padding: 0 .6em;
+  border-radius: .5em;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--cream);
+  box-shadow: 0 2px 0 #0b1f3099;
+}
+
+.cap.add { color: inherit; background: none; border: 2px dashed #ffffff59; box-shadow: none; }
+.cap.waiting { color: var(--ink); background: var(--aqua); border-style: solid; border-color: var(--aqua); }
+#usual-keys, dialog > .change-keys { min-height: 2.5em; margin-top: .9em; padding: 0 1.1em; border-radius: .8em; background: #ffffff1f; }
+.keys .change-keys { padding: .25em .8em; border-radius: .7em; text-shadow: none; background: var(--panel); }
+#key-list { display: flex; flex-wrap: wrap; gap: .5em 1.3em; margin-top: .6em; font-weight: 700; }
+#key-list span { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; }
+
+/* Nobody has keys to change on a phone, but the help still offers it for a keyboard later. */
+.touch:not(.shared) #rekey { display: none; }
+
 .presets { margin-top: .8em; background: #0f2a3f; }
 .presets button { padding: 0 .2em; }
 #seats { margin: .8em 0 0; padding: 0; list-style: none; }
@@ -771,7 +806,11 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   h1:lang(zh) { font-size: 4.7em; }
   .brand p { margin: .7em 0 0; }
   #skill-note { display: none; }
-  #party { padding: 1.1em; font-size: .88rem; }
+  #party, #keyboard { padding: 1.1em; font-size: .88rem; }
+  #keyboard { max-height: 92dvh; }
+  #boards.two { grid-template-columns: 1fr; gap: 1em; }
+  #boards:not(.two) ul { display: block; }
+  #keys-note { top: -1.1em; }
   #offers { grid-template-columns: 1fr; gap: .6em; }
   #offers li { display: grid; grid-template-columns: auto 1fr; gap: 0 .9em; justify-items: start; text-align: left; padding: .7em .8em; }
   #offers svg { grid-row: 1 / 3; align-self: center; width: 2.7em; height: 2.7em; }
@@ -780,7 +819,8 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   #offers div { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
   .launch { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(var(--bottom) + 2.7rem); max-width: 30em; margin: 0 auto; }
   .keys, .touch-tip { left: 0; right: 0; justify-content: center; text-align: center; font-size: .74rem; }
-  .keys { gap: .9em; }
+  .keys { gap: .9em; row-gap: .5em; max-width: none; }
+  body:not(.touch) .launch { bottom: calc(var(--bottom) + 4rem); }
 
   #hud { font-size: clamp(.68rem, 2.9vw, 1rem); }
   .board { top: calc(var(--top) + 3.3rem); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); width: calc(100vw - 2 * var(--edge)); }
