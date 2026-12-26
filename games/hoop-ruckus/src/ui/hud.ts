@@ -1,0 +1,173 @@
+import type { Cue, Match } from '../simulation/match.ts'
+import type { Player, Stats } from '../simulation/player.ts'
+import { rival } from '../simulation/roster.ts'
+import type { Words } from './locale.ts'
+
+const element = (id: string) => document.getElementById(id)!
+const sides = [document.querySelector<HTMLElement>('.side.home')!, document.querySelector<HTMLElement>('.side.away')!] as const
+const clock = element('clock')
+const call = element('call')
+const count = element('count')
+const gauge = element('gauge')
+const hints = {
+  pass: document.querySelectorAll<HTMLElement>('[data-action="pass"]'),
+  shoot: document.querySelectorAll<HTMLElement>('[data-action="shoot"]'),
+  shove: document.querySelectorAll<HTMLElement>('[data-action="shove"]'),
+}
+
+const columns = ['points', 'dunks', 'threes', 'assists', 'boards', 'steals', 'blocks'] as const satisfies readonly (keyof Stats)[]
+
+function set(target: Element, text: string) {
+  if (target.textContent !== text) target.textContent = text
+}
+
+export const time = (seconds: number) => {
+  const whole = Math.ceil(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
+export function clearHud() {
+  call.replaceChildren()
+  count.textContent = ''
+  gauge.hidden = true
+  element('announce').textContent = ''
+}
+
+function flash(text: string, tone: string) {
+  const line = document.createElement('span')
+  line.textContent = text
+  line.className = tone
+  line.addEventListener('animationend', () => line.remove())
+  call.append(line)
+  // Two lines at most, so a flurry of play never covers the court.
+  while (call.childElementCount > 2) call.firstElementChild!.remove()
+}
+
+// Which side of the match a call is good news for sets its color and its shape.
+const toneOf = (match: Match, side: number) => !match.human || side === 0 ? 'ours' : 'theirs'
+
+// Shows a short call for the plays worth shouting about.
+export function announce(cue: Cue, match: Match, t: Words) {
+  const { calls } = t
+  const { player } = cue
+
+  switch (cue.type) {
+    case 'shoot': {
+      if (!match.human || player?.side !== 0 || !match.shot) break
+      const { late } = match.shot
+      if (Math.abs(late) < 0.04) flash(t.perfect, 'perfect')
+      else if (Math.abs(late) > 0.1) flash(late < 0 ? t.early : t.late, 'hint')
+      break
+    }
+    case 'dunk': flash(`${cue.power ? calls.oop : calls.dunk} +2`, toneOf(match, player!.side)); break
+    case 'cannonball': flash(`${calls.cannonball} +3`, `${toneOf(match, player!.side)} big`); break
+    case 'score': {
+      const side = cue.power
+      if (player?.action !== 'hang') flash(`${cue.points === 3 ? calls.three : calls.basket} +${cue.points}`, toneOf(match, side))
+      const team = side === 0 ? match.home : rival(match.home)
+      element('announce').textContent = t.scored(player ? t.players[player.traits.id] : t.teams[team], cue.points, ...match.score)
+      break
+    }
+    case 'block': flash(calls.block, toneOf(match, player!.side)); break
+    case 'ankles': flash(calls.ankles, toneOf(match, player!.side)); break
+    case 'slam': flash(calls.slam, toneOf(match, player!.side === 0 ? 1 : 0)); break
+    case 'steal': flash(calls.steal, toneOf(match, player!.side)); break
+    case 'charged': if (match.human && cue.power === 0) flash(calls.charged, 'perfect'); break
+    case 'overtime': flash(calls.overtime, 'perfect big'); break
+  }
+}
+
+export function updateHud(match: Match, t: Words, project: (x: number, y: number, z: number) => { x: number; y: number }, inRange: (player: Player) => 'shoot' | 'dunk' | 'cannonball') {
+  match.score.forEach((points, i) => {
+    const side = sides[i]!
+    const team = i === 0 ? match.home : rival(match.home)
+    side.dataset.team = team
+    set(side.querySelector('.name')!, t.teams[team])
+    set(side.querySelector('.score')!, String(points))
+
+    const percent = Math.floor(match.charge[i]! * 100)
+    const meter = side.querySelector<HTMLElement>('.meter')!
+    if (meter.getAttribute('aria-valuenow') !== String(percent)) {
+      meter.setAttribute('aria-valuenow', String(percent))
+      meter.setAttribute('aria-label', t.meter(t.teams[team], percent))
+      meter.style.setProperty('--fill', `${percent}%`)
+      meter.classList.toggle('full', percent === 100)
+    }
+  })
+
+  set(clock, match.overtime ? t.overtime : time(match.clock))
+  clock.classList.toggle('last', !match.overtime && match.clock <= 10)
+  clock.classList.toggle('overtime', match.overtime)
+
+  const left = Math.ceil(-match.time)
+  set(count, match.time < 0 ? String(left) : match.time < 0.7 ? t.go : '')
+
+  // The three action buttons do different jobs with and without the ball.
+  const me = match.players[match.control]!
+  const holding = match.holder === me
+  const labels = holding
+    ? { pass: t.pass, shoot: t[inRange(me)], shove: t.spin }
+    : { pass: t.change, shoot: t.jump, shove: t.shove }
+  for (const [action, items] of Object.entries(hints)) {
+    for (const item of items) set(item, labels[action as keyof typeof labels])
+  }
+  document.body.classList.toggle('charged', holding && labels.shoot === t.cannonball)
+
+  // A jump-shot gauge beside the shooter: the marker climbs through the bright band at the top of the jump.
+  const shooting = match.human && holding && me.action === 'shoot'
+  gauge.hidden = !shooting
+  if (!shooting) return
+  const { x, y } = project(me.x, me.y + me.traits.height * 0.75, me.z)
+  gauge.style.translate = `${Math.round(x)}px ${Math.round(y)}px`
+  gauge.style.setProperty('--at', String(Math.min(1, me.t / (me.apex * 1.75))))
+  gauge.style.setProperty('--from', String((me.apex - 0.04) / (me.apex * 1.75)))
+  gauge.style.setProperty('--band', String(0.08 / (me.apex * 1.75)))
+}
+
+// Everything a player did, weighed roughly by how much each play is worth.
+const impact = ({ points, assists, boards, steals, blocks }: Stats) => points + assists * 1.5 + boards + steals * 1.2 + blocks * 1.8
+
+export function showResults(match: Match, t: Words, newBest: boolean) {
+  const [homeTeam, home, away, awayTeam] = document.querySelectorAll('.final span, .final b')
+  set(homeTeam!, t.teams[match.home])
+  set(home!, String(match.score[0]))
+  set(away!, String(match.score[1]))
+  set(awayTeam!, t.teams[rival(match.home)])
+  set(element('margin'), newBest ? t.newBest : '')
+
+  const table = document.querySelector('#results table')!
+  const heads = document.createElement('tr')
+  heads.append(...(['player', ...columns] as const).map(name => {
+    const cell = document.createElement('th')
+    cell.scope = 'col'
+    cell.textContent = t.table[name]
+    if (name !== 'player') cell.title = t.full[name]
+    return cell
+  }))
+  table.querySelector('thead')!.replaceChildren(heads)
+
+  const star = match.players.reduce((a, b) => impact(b.stats) > impact(a.stats) ? b : a)
+  table.querySelector('tbody')!.replaceChildren(...match.players.map(player => {
+    const row = document.createElement('tr')
+    row.dataset.team = player.side === 0 ? match.home : rival(match.home)
+    const name = document.createElement('th')
+    name.scope = 'row'
+    name.textContent = t.players[player.traits.id]
+    if (player === star) {
+      const badge = document.createElement('span')
+      badge.className = 'star'
+      badge.textContent = '★'
+      badge.title = t.best
+      badge.setAttribute('role', 'img')
+      badge.setAttribute('aria-label', t.best)
+      name.append(badge)
+    }
+
+    row.append(name, ...columns.map(column => {
+      const cell = document.createElement('td')
+      cell.textContent = String(player.stats[column])
+      return cell
+    }))
+    return row
+  }))
+}

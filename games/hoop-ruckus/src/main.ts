@@ -1,0 +1,299 @@
+import { preferredLanguage, rememberGame, setLanguage } from '@tatogames/platform'
+
+import { id, title } from '../game.json'
+import type { Level } from './ai/brain.ts'
+import { profile, recordResult, save, storageError } from './profile.ts'
+import { View } from './render/view.ts'
+import { Match } from './simulation/match.ts'
+import { roster, rival, teams } from './simulation/roster.ts'
+import { offered } from './simulation/shooting.ts'
+import { enableSound, play, playGroove } from './sound.ts'
+import { controls, release } from './ui/controls.ts'
+import { announce, clearHud, showResults, updateHud } from './ui/hud.ts'
+import { words } from './ui/locale.ts'
+
+type Mode = 'home' | 'play' | 'paused' | 'finish'
+
+const element = (id: string) => document.getElementById(id)!
+const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!
+const help = document.querySelector('dialog')!
+const languages = document.querySelectorAll<HTMLButtonElement>('.languages button')
+const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
+const canvas = document.querySelector('canvas')!
+const context = canvas.getContext('webgl2', { antialias: true })
+const view = context ? new View(canvas, context) : null
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+// Seconds of celebration between the buzzer and the results.
+const applause = 2.6
+
+let language = preferredLanguage()
+let languageError = false
+let mode: Mode = 'home'
+let match = new Match({ home: profile.team, level: profile.level })
+let newBest = false
+let ended = 0
+let last = 0
+let animation = 0
+
+const advance = controls(() => mode === 'play')
+
+function status() {
+  const t = words[language]
+  const sound = button('sound')
+  sound.title = profile.sound ? t.mute : t.unmute
+  sound.setAttribute('aria-label', sound.title)
+  sound.setAttribute('aria-pressed', String(profile.sound))
+
+  const unavailable = !context || context.isContextLost()
+  for (const control of ['start', 'resume', 'retry']) button(control).disabled = unavailable
+
+  let notice = languageError || storageError ? t.storage : ''
+  if (unavailable) notice = context ? t.interrupted : t.webgl
+  element('notice').textContent = notice
+}
+
+function choices() {
+  const t = words[language]
+  element('team-name').textContent = t.teams[profile.team]
+  document.body.dataset.team = profile.team
+
+  element('squad').replaceChildren(...teams[profile.team].map(id => {
+    const traits = roster[id]
+    const item = document.createElement('li')
+    const name = document.createElement('b')
+    name.textContent = t.players[id]
+    const role = document.createElement('span')
+    role.textContent = t.roles[id]
+    const stats = document.createElement('div')
+    stats.className = 'stats'
+
+    for (const key of ['speed', 'power', 'touch'] as const) {
+      const stat = document.createElement('span')
+      stat.textContent = t[key]
+      const bar = document.createElement('i')
+      bar.style.setProperty('--value', String(traits[key]))
+      bar.setAttribute('role', 'img')
+      bar.setAttribute('aria-label', t.rating(t[key], traits[key]))
+      stats.append(stat, bar)
+    }
+    item.append(name, role, stats)
+    return item
+  }))
+
+  for (const choice of levels) {
+    const level = choice.dataset.level as Level
+    choice.textContent = t.levels[level]
+    choice.setAttribute('aria-pressed', String(level === profile.level))
+  }
+  const { wins, margin } = profile.records[profile.level]
+  element('record').textContent = t.record(wins, margin)
+}
+
+function summary() {
+  const t = words[language]
+  if (mode === 'paused') element('headline').textContent = t.paused
+  if (mode !== 'finish') return
+  element('headline').textContent = match.winner === 0 ? t.won : t.lost
+  showResults(match, t, newBest)
+}
+
+function localize() {
+  const t = words[language]
+  document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
+  document.title = title[language]
+  document.querySelector('h1')!.setAttribute('aria-label', title[language])
+  canvas.setAttribute('aria-label', title[language])
+  for (const choice of languages) choice.setAttribute('aria-pressed', String(choice.lang.startsWith(language)))
+
+  for (const [key, value] of Object.entries(t)) {
+    if (typeof value !== 'string') continue
+
+    for (const item of document.querySelectorAll(`[data-text="${key}"]`)) item.textContent = value
+    for (const item of document.querySelectorAll(`[data-label="${key}"]`)) {
+      item.setAttribute('aria-label', value)
+      if (item.matches('button, a')) item.setAttribute('title', value)
+    }
+  }
+
+  choices()
+  status()
+  summary()
+}
+
+function draw(now: number, dt: number) {
+  if (!view || context?.isContextLost()) return
+  if (mode === 'home') {
+    view.home(now / 1000, profile.team, dt)
+    return
+  }
+  view.play(match, dt)
+  updateHud(match, words[language], (x, y, z) => view.project(x, y, z), player => offered(match, player))
+}
+
+function show(next: Mode) {
+  cancelAnimationFrame(animation)
+  release()
+  mode = next
+  document.body.dataset.mode = mode
+
+  element('home').hidden = next !== 'home'
+  element('hud').hidden = next !== 'play'
+  element('sheet').hidden = next === 'home' || next === 'play'
+  element('results').hidden = next !== 'finish'
+  button('resume').hidden = next !== 'paused'
+  button('retry').classList.toggle('primary', next === 'finish')
+
+  status()
+  summary()
+  last = performance.now()
+  draw(last, 0)
+  playGroove(next === 'play' && profile.sound)
+
+  if (view && (next === 'play' || (next === 'home' && !reducedMotion.matches))) animation = requestAnimationFrame(tick)
+}
+
+function tick(now: number) {
+  // The first frame can carry a timestamp from just before the mode changed.
+  const dt = Math.min(0.1, Math.max(0, now - last) / 1000)
+
+  if (mode === 'play') {
+    advance(match, last, Math.max(last, now))
+    last = Math.max(last, now)
+
+    for (const cue of match.drain()) {
+      view?.react(cue, match)
+      announce(cue, match, words[language])
+      play(cue)
+    }
+    draw(now, dt)
+
+    if (match.winner !== null) {
+      ended += dt
+      if (ended > applause) {
+        newBest = match.winner === 0 && recordResult(profile.level, match.score[0] - match.score[1])
+        choices()
+        show('finish')
+        return
+      }
+    }
+  } else if (now - last >= 1000 / 45 && !help.open) {
+    last = now
+    draw(now, dt)
+  }
+
+  animation = requestAnimationFrame(tick)
+}
+
+function start() {
+  if (!context || context.isContextLost()) return
+
+  match = new Match({ home: profile.team, level: profile.level, seed: Math.floor(Math.random() * 2 ** 32) })
+  ended = 0
+  newBest = false
+  clearHud()
+  view?.begin(match)
+  enableSound(profile.sound)
+  show('play')
+}
+
+function pause() {
+  if (mode === 'play') show('paused')
+}
+
+function resume() {
+  if (mode !== 'paused' || !context || context.isContextLost()) return
+  enableSound(profile.sound)
+  show('play')
+}
+
+function changeTeam() {
+  if (mode !== 'home') return
+  profile.team = rival(profile.team)
+  save()
+  choices()
+  status()
+  draw(performance.now(), 1)
+}
+
+for (const choice of languages) {
+  choice.addEventListener('click', () => {
+    language = choice.lang === 'en' ? 'en' : 'zh'
+    languageError = !setLanguage(language)
+    localize()
+  })
+}
+
+for (const choice of levels) {
+  choice.addEventListener('click', () => {
+    profile.level = choice.dataset.level as Level
+    save()
+    choices()
+    status()
+  })
+}
+
+button('sound').addEventListener('click', () => {
+  profile.sound = !profile.sound
+  enableSound(profile.sound)
+  playGroove(mode === 'play' && profile.sound)
+  save()
+  status()
+})
+
+button('guide').addEventListener('click', () => help.showModal())
+button('prev-team').addEventListener('click', changeTeam)
+button('next-team').addEventListener('click', changeTeam)
+button('start').addEventListener('click', start)
+button('retry').addEventListener('click', start)
+button('menu').addEventListener('click', () => show('home'))
+button('pause').addEventListener('click', pause)
+button('resume').addEventListener('click', resume)
+
+window.addEventListener('keydown', event => {
+  if (help.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
+
+  if (mode === 'home' && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
+    event.preventDefault()
+    changeTeam()
+  } else if (event.code === 'Escape' || event.code === 'KeyP') {
+    if (mode === 'paused') resume()
+    else if (mode === 'play') pause()
+    else if (mode === 'finish') show('home')
+  } else if (event.code === 'KeyR' && (mode === 'paused' || mode === 'finish')) {
+    start()
+  } else if ((event.code === 'Enter' || event.code === 'Space') &&
+    !(event.target instanceof Element && event.target.closest('button, a'))) {
+    // During play the space bar shoots, which the controls handle.
+    if (mode === 'play') return
+    event.preventDefault()
+    if (mode === 'paused') resume()
+    else start()
+  }
+})
+
+// Pausing drops held inputs, and the next frame starts with a fresh clock.
+window.addEventListener('blur', pause)
+window.addEventListener('pagehide', pause)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
+})
+
+canvas.addEventListener('webglcontextlost', () => {
+  pause()
+  status()
+})
+
+canvas.addEventListener('webglcontextrestored', () => {
+  status()
+  draw(performance.now(), 0)
+})
+
+new ResizeObserver(() => {
+  view?.resize()
+  draw(performance.now(), 0)
+}).observe(canvas)
+
+localize()
+show('home')
+rememberGame(id)

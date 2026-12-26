@@ -1,0 +1,207 @@
+import { ballRadius, type Point } from './ball.ts'
+import { heading, hoopX, type Side } from './court.ts'
+import type { Traits } from './roster.ts'
+
+export type Action =
+  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'shove' | 'spin' | 'stagger' | 'down' | 'rise'
+
+export interface Input { x: number; z: number; shoot: boolean; pass: boolean; shove: boolean }
+export const idle: Input = { x: 0, z: 0, shoot: false, pass: false, shove: false }
+
+// Players fall faster than the ball, which keeps jumps short and snappy.
+export const gravity = 18
+export const playerRadius = 0.34
+
+// Seconds each grounded action lasts before control returns.
+export const lasts = { pass: 0.2, shove: 0.42, spin: 0.38, stagger: 0.55, down: 0.95, rise: 0.36, hang: 0.34 }
+
+// How much of a player's speed they can steer with, and how quickly (m/s²).
+const control: Record<Action, readonly [number, number]> = {
+  free: [1, 42], pass: [0.75, 30], spin: [1.18, 46], jump: [0.6, 7], shoot: [0.35, 6],
+  dunk: [0, 0], hang: [0, 0], shove: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
+}
+
+export interface Stats {
+  points: number
+  dunks: number
+  threes: number
+  assists: number
+  boards: number
+  steals: number
+  blocks: number
+}
+
+// One leap at the rim. Cannonballs start further out and cannot be stopped.
+export interface Leap {
+  from: { x: number; z: number }
+  to: { x: number; z: number }
+  seconds: number
+  cannonball: boolean
+  // An alley-oop leaves the ground without the ball and meets it on the way.
+  oop: boolean
+}
+
+export const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+
+export class Player {
+  readonly index: number
+  readonly side: Side
+  readonly traits: Traits
+  // Scales top speed. Easier opponents run a little slower.
+  pace = 1
+
+  x = 0
+  y = 0
+  z = 0
+  vx = 0
+  vy = 0
+  vz = 0
+  // Heading in radians: 0 faces +z (the camera) and π/2 faces +x.
+  facing = 0
+
+  action: Action = 'free'
+  // Seconds since the action began.
+  t = 0
+  leap: Leap | null = null
+
+  // 1 dribbles with the right hand, -1 with the left. A crossover slides between them.
+  hand = 1
+  toHand = 1
+  // One bounce per unit, starting at the hand.
+  dribble = 0
+
+  // Seconds until the next shove or spin.
+  cooldown = 0
+  // Seconds left in which an inbounding player cannot be shoved.
+  shield = 0
+  // A shove connects, and a jump contests a shot, at most once.
+  struck = false
+  // Speed in m/s when the last shove began. Running starts hit harder.
+  runUp = 0
+
+  stats: Stats = { points: 0, dunks: 0, threes: 0, assists: 0, boards: 0, steals: 0, blocks: 0 }
+
+  constructor(index: number, side: Side, traits: Traits) {
+    this.index = index
+    this.side = side
+    this.traits = traits
+  }
+
+  get topSpeed() {
+    return (5 + 0.32 * this.traits.speed) * this.pace
+  }
+
+  get jumpSpeed() {
+    return 5.5 + 0.28 * this.traits.hops
+  }
+
+  // Seconds from take-off to the top of a jump, the ideal release for a shot.
+  get apex() {
+    return this.jumpSpeed / gravity
+  }
+
+  // The highest ball this player can touch right now.
+  get reach() {
+    return this.y + this.traits.height * (this.action === 'jump' ? 1.27 : 1.05) + ballRadius
+  }
+
+  get standing() {
+    return this.action !== 'stagger' && this.action !== 'down' && this.action !== 'rise'
+  }
+
+  distance(to: { x: number; z: number }) {
+    return Math.hypot(to.x - this.x, to.z - this.z)
+  }
+
+  bearing(to: { x: number; z: number }) {
+    return Math.atan2(to.x - this.x, to.z - this.z)
+  }
+
+  // Signed angle between the player's heading and a point.
+  offAxis(to: { x: number; z: number }) {
+    return turn(this.facing, this.bearing(to))
+  }
+
+  begin(action: Action) {
+    this.action = action
+    this.t = 0
+    this.struck = false
+    if (action !== 'dunk') this.leap = null
+  }
+
+  jump(action: 'jump' | 'shoot') {
+    this.begin(action)
+    this.vy = this.jumpSpeed
+  }
+
+  // Applies steering, gravity and turning. Leaps follow their own path in the match.
+  move(input: Input, dt: number, holding: boolean, focus: { x: number; z: number }) {
+    const [grip, response] = control[this.action]
+    const push = Math.hypot(input.x, input.z)
+    const scale = push > 1 ? 1 / push : 1
+    const top = this.topSpeed * grip * (holding ? 0.94 : 1)
+
+    const ax = input.x * scale * top - this.vx
+    const az = input.z * scale * top - this.vz
+    const change = Math.hypot(ax, az)
+    if (change > 0) {
+      const share = Math.min(1, response * dt / change)
+      this.vx += ax * share
+      this.vz += az * share
+    }
+
+    this.x += this.vx * dt
+    this.z += this.vz * dt
+
+    // Run in the direction of travel, square up for a shot, and otherwise watch the play.
+    let aim = this.facing
+    if (this.action === 'shoot') aim = this.bearing({ x: heading(this.side) * hoopX, z: 0 })
+    else if (this.action === 'free' || this.action === 'jump') {
+      aim = push > 0.1 ? Math.atan2(input.x, input.z) : this.bearing(focus)
+    }
+    this.facing += turn(this.facing, aim) * (1 - Math.exp(-15 * dt))
+  }
+
+  // Returns true on the step the player lands.
+  fall(dt: number) {
+    if (this.y <= 0 && this.vy <= 0) return false
+    this.y += this.vy * dt - gravity * dt * dt / 2
+    this.vy -= gravity * dt
+    if (this.y > 0) return false
+
+    this.y = 0
+    this.vy = 0
+    return true
+  }
+
+  // Where the ball sits while this player has it.
+  carry(): Point {
+    const sin = Math.sin(this.facing)
+    const cos = Math.cos(this.facing)
+    const { height } = this.traits
+    const place = (side: number, up: number, forward: number) => ({
+      x: this.x + sin * forward - cos * side,
+      y: this.y + up,
+      z: this.z + cos * forward + sin * side,
+    })
+
+    if (this.action === 'shoot') {
+      const lift = Math.min(1, this.t / 0.13)
+      return place(0.09, height * (0.62 + 0.52 * lift), 0.34 - 0.12 * lift)
+    }
+
+    if (this.action === 'dunk' && this.leap) {
+      // Cocked behind the head, then thrown forward and down through the rim.
+      const swing = Math.min(1, Math.max(0, (this.t / this.leap.seconds - 0.62) / 0.38))
+      return place(0.16 * (1 - swing), height * (1.06 + 0.07 * Math.sin(swing * Math.PI)), -0.1 + 0.72 * swing)
+    }
+
+    if (this.action === 'spin') return place(0.1, height * 0.55, 0.32)
+    if (this.y > 0) return place(0.05, height * 0.86, 0.3)
+
+    // The ball speeds up on the way down and leaves the floor just as fast.
+    const s = 1 - Math.abs(1 - 2 * this.dribble)
+    const top = height * 0.5
+    return place(0.36 * this.hand, top - (top - ballRadius) * (0.55 * s + 0.45 * s * s), 0.32)
+  }
+}

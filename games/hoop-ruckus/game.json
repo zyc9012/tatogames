@@ -1,0 +1,18 @@
+{
+  "id": "hoop-ruckus",
+  "title": {
+    "zh": "闹翻篮场",
+    "en": "Hoop Ruckus"
+  },
+  "description": {
+    "zh": "在抽干的海滨泳池里打二对二街球：推人、转身、炸弹扣篮。",
+    "en": "Shove, spin and cannonball-dunk through 2-on-2 streetball in a drained seaside pool."
+  },
+  "category": "arcade",
+  "controls": [
+    "keyboard",
+    "touch"
+  ],
+  "icon": "icon.svg",
+  "published": false
+}

@@ -1,0 +1,302 @@
+import { ballRadius } from '../simulation/ball.ts'
+import { halfWidth, heading, hoopDistance, hoopX, other } from '../simulation/court.ts'
+import type { Match } from '../simulation/match.ts'
+import { gravity, idle, type Input, type Player } from '../simulation/player.ts'
+import { cannonballRange, dunkRange, expected } from '../simulation/shooting.ts'
+
+export type Level = 'chill' | 'scrappy' | 'ruthless'
+interface Spot { x: number; z: number }
+
+export interface Skill {
+  // Seconds before answering a rival's jump.
+  reaction: number
+  // Standard deviation of the release, in seconds from the top of the jump.
+  timing: number
+  // Shoves and spins per second while a rival is within arm's reach.
+  shove: number
+  dodge: number
+  // Chance to go up with a shooter or for a rebound.
+  contest: number
+  // Metres given to a handler outside, and the chance to step up and press instead.
+  sag: number
+  press: number
+  // Scales top speed.
+  pace: number
+}
+
+export const skills: Record<Level, Skill> = {
+  chill: { reaction: 0.4, timing: 0.12, shove: 0.3, dodge: 0.12, contest: 0.35, sag: 2.2, press: 0.2, pace: 0.88 },
+  scrappy: { reaction: 0.26, timing: 0.08, shove: 0.7, dodge: 0.3, contest: 0.6, sag: 1.8, press: 0.35, pace: 0.96 },
+  ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, pace: 1 },
+}
+
+// Places to get open, as metres from the hoop and radians off the court's long axis.
+const spots = [[1.8, 0.9], [1.8, -0.9], [4.3, 1], [4.3, -1], [6.7, 0.6], [6.7, -0.6], [6.8, 0]] as const
+
+// Plays one player through the same buttons a person uses.
+export class Brain {
+  private match: Match
+  private me: Player
+  private skill: Skill
+
+  // Seconds until the next decision, and until the next change of position off the ball.
+  private wait = 0
+  private roam = 0
+  private spot: Spot = { x: 0, z: 0 }
+
+  // Seconds spent holding the ball, and the expected points worth shooting for this time.
+  private held = 0
+  private wanted = 1
+  private releaseAt = 0
+  // Seconds since a rival went up, and whether this player has answered yet.
+  private alert = 0
+  private answered = false
+  private onBall = false
+  private pressing = false
+
+  constructor(match: Match, me: Player, skill: Skill) {
+    this.match = match
+    this.me = me
+    this.skill = skill
+  }
+
+  think(dt: number): Input {
+    const { match, me } = this
+    const { ball, holder } = match
+    this.wait -= dt
+    this.roam -= dt
+
+    if (holder === me) return this.attack(dt)
+    this.held = 0
+
+    const passing = ball.flight === 'pass' && !ball.touched ? match.last : null
+    const side = holder?.side ?? passing?.side
+    if (side === undefined) return this.chase(dt)
+    if (side !== me.side) return this.defend(dt, holder ?? match.mate(passing!))
+    return passing && passing !== me ? this.receive() : this.support()
+  }
+
+  // Runs onto a pass. A person's player does this too until they steer it.
+  receive(): Input {
+    const { ball } = this.match
+    for (let t = 0; t < 1.2; t += 0.05) {
+      const point = ball.at(t)
+      if (point.y < this.me.traits.height && this.me.distance(point) < this.me.topSpeed * t + 0.4) return this.go(point)
+    }
+    return this.go(ball.at(0.4))
+  }
+
+  private chance(perSecond: number, dt: number) {
+    return this.match.random.next() < perSecond * dt
+  }
+
+  // Runs flat out, easing off over the last half metre.
+  private go(to: Spot, press: Partial<Input> = {}): Input {
+    const distance = this.me.distance(to)
+    const effort = distance < 0.12 ? 0 : Math.min(1, distance / 0.5) / distance
+    return { ...idle, x: (to.x - this.me.x) * effort, z: (to.z - this.me.z) * effort, ...press }
+  }
+
+  private nearest(to: Player) {
+    return this.match.rivals(to).reduce((a, b) => to.distance(a) < to.distance(b) ? a : b)
+  }
+
+  private attack(dt: number): Input {
+    const { match, me, skill } = this
+    const { random } = match
+    if (this.held === 0) this.wanted = random.between(0.75, 1.25)
+    this.held += dt
+    if (me.action === 'shoot') return { ...idle, shoot: me.t < this.releaseAt }
+
+    const hoop = { x: heading(me.side) * hoopX, z: 0 }
+    const range = me.distance(hoop)
+    const guard = this.nearest(me)
+    const gap = guard.standing ? me.distance(guard) : 9
+    const run = this.drive(hoop)
+    if (me.action !== 'free') return run
+
+    const threatened = gap < 1.3 && !guard.cooldown && Math.abs(guard.offAxis(me)) < 1
+    if (threatened && !me.cooldown && this.chance(skill.dodge, dt)) return { ...run, shove: true }
+    if (this.wait > 0) return run
+    this.wait = 0.12
+
+    const shoot = () => {
+      this.releaseAt = me.apex + random.normal() * skill.timing
+      return { ...run, shoot: true }
+    }
+
+    // Finish at the rim, and don't sit on a full meter.
+    const open = match.lane(me, hoop)
+    if (match.charge[me.side] >= 1 && range < cannonballRange - 0.3) return shoot()
+    if (range < dunkRange(me) - 0.1 && (open > 0.7 || random.next() < 0.3 + 0.15 * this.held)) return shoot()
+
+    const mate = match.mate(me)
+    const space = mate.distance(this.nearest(mate))
+    const near = hoopDistance(me.side, mate.x, mate.z)
+    const own = expected(match, me)
+    const theirs = space < 1.2 || !mate.standing ? 0 : near < 3.2 ? 1.8 : expected(match, mate)
+    const clear = match.lane(me, mate) > 0.7
+    if (clear && this.held > 0.4 && theirs > own + (gap < 1.3 ? 0 : 0.3) && random.next() < 0.3) return { ...run, pass: true }
+
+    // Take an open look, and a worse one the longer the possession drags on.
+    if (gap > 1.15 && own > this.wanted - 0.1 * this.held) return shoot()
+    if (this.held > 6 && range < 7.5) return shoot()
+    return run
+  }
+
+  // Heads for a point while sliding around anyone standing in the way.
+  private drive(to: Spot): Input {
+    const { me } = this
+    const distance = Math.max(0.01, me.distance(to))
+    const ux = (to.x - me.x) / distance
+    const uz = (to.z - me.z) / distance
+    let x = ux
+    let z = uz
+
+    for (const rival of this.match.rivals(me)) {
+      const near = me.distance(rival)
+      if (!rival.standing || near > 2.6 || near > distance) continue
+
+      const ahead = ((rival.x - me.x) * ux + (rival.z - me.z) * uz) / near
+      if (ahead < 0) continue
+
+      // Go past on the side the rival leaves open, unless that leads into a wall.
+      // (-uz, ux) points to the runner's side, so its sign picks which way to slide.
+      let side = (rival.x - me.x) * uz - (rival.z - me.z) * ux > 0 ? 1 : -1
+      if (Math.abs(me.z) > halfWidth - 1.1) side = me.z * ux > 0 ? -1 : 1
+      const weight = (2.6 - near) / 2.6 * 1.1 * ahead
+      x -= uz * side * weight
+      z += ux * side * weight
+    }
+
+    const length = Math.hypot(x, z) || 1
+    return { ...idle, x: x / length, z: z / length }
+  }
+
+  // Finds open space while a teammate has the ball.
+  private support(): Input {
+    const { match, me } = this
+    const from = match.holder ?? match.last ?? me
+    const guard = me.distance(this.nearest(me))
+
+    if (this.roam <= 0 || (guard < 0.9 && this.roam < 0.6)) {
+      this.roam = match.random.between(1, 1.9)
+      let best = -Infinity
+
+      for (const [range, angle] of spots) {
+        const x = heading(me.side) * (hoopX - range * Math.cos(angle))
+        const z = range * Math.sin(angle)
+        const space = Math.min(...match.rivals(me).map(rival => rival.distance({ x, z })))
+        const apart = Math.hypot(from.x - x, from.z - z)
+        const value = Math.min(3, space) * 0.6 + Math.min(1.6, match.lane(from, { x, z })) * 0.5 -
+          Math.max(0, 3 - apart) * 0.6 - me.distance({ x, z }) * 0.05 + match.random.next() * 0.7
+
+        if (value <= best) continue
+        best = value
+        this.spot = { x, z }
+      }
+    }
+
+    return this.go(this.spot)
+  }
+
+  private defend(dt: number, handler: Player): Input {
+    const { match, me, skill } = this
+    const { random } = match
+    const mate = match.mate(me)
+    const goal = { x: heading(handler.side) * hoopX, z: 0 }
+    const range = handler.distance(goal)
+
+    // Stay between the ball and the hoop. Outside, mostly give ground and sometimes press.
+    if (this.roam <= 0) {
+      this.roam = random.between(0.8, 1.5)
+      this.pressing = random.next() < skill.press
+    }
+    const gap = Math.min(range * 0.5, range < 4 || this.pressing ? 0.8 : skill.sag)
+    const front = {
+      x: handler.x + (goal.x - handler.x) / Math.max(range, 0.01) * gap,
+      z: handler.z + (goal.z - handler.z) / Math.max(range, 0.01) * gap,
+    }
+
+    // The closer defender takes the ball. Favor whoever already has it, so they don't swap back and forth.
+    const lead = mate.distance(front) - me.distance(front) + (this.onBall ? 0.7 : -0.7)
+    this.onBall = !mate.standing || lead > 0 || (Math.abs(lead) < 0.7 && me.index < mate.index && !this.onBall && lead > -0.05)
+
+    const rising = handler.action === 'shoot' || handler.action === 'dunk'
+    if (!rising) {
+      this.alert = 0
+      this.answered = false
+    } else {
+      this.alert += dt
+      const close = me.distance(handler) < (handler.action === 'dunk' ? 2 : 1.35) || (handler.action === 'dunk' && me.distance(goal) < 1.5)
+      if (this.alert > skill.reaction && !this.answered) {
+        this.answered = true
+        if (close && random.next() < skill.contest) return this.go(handler, { shoot: true })
+      }
+    }
+
+    const inReach = me.distance(handler) < 1.05 && Math.abs(me.offAxis(handler)) < 0.9
+    if (inReach && !me.cooldown && !handler.shield && handler.action !== 'spin' && this.chance(skill.shove, dt)) {
+      return this.go(handler, { shove: true })
+    }
+    if (this.onBall) return this.go(front)
+
+    // Off the ball, shade between the other rival and the hoop, or help when the lane is open.
+    const mark = match.mate(handler)
+    if (range < 5 && match.lane(handler, goal) > 0.9) {
+      return this.go({ x: goal.x + (handler.x - goal.x) * 0.45, z: goal.z + (handler.z - goal.z) * 0.45 })
+    }
+    return this.go({
+      x: mark.x + (goal.x - mark.x) * 0.32 + (handler.x - mark.x) * 0.14,
+      z: mark.z + (goal.z - mark.z) * 0.32 + (handler.z - mark.z) * 0.14,
+    })
+  }
+
+  // Seconds until this player could get a hand to the free ball, and where.
+  private meeting(player: Player) {
+    const { ball } = this.match
+    for (let t = 0; t < 2; t += 0.1) {
+      const point = ball.at(t)
+      if (point.y < player.traits.height * 1.05 + ballRadius && player.distance(point) < player.topSpeed * t + 0.45) return { t, point }
+    }
+    return { t: 2 + player.distance(ball) / 10, point: { x: ball.x, z: ball.z } }
+  }
+
+  private chase(dt: number): Input {
+    const { match, me, skill } = this
+    const { ball, claim } = match
+    const mate = match.mate(me)
+
+    // After conceding, one player collects the ball and the other heads up the court.
+    if (claim) {
+      if (claim.side === me.side) {
+        const first = me.distance(ball) + (me.index > mate.index ? 0.01 : 0) < mate.distance(ball)
+        return first ? this.go(this.meeting(me).point) : this.go({ x: heading(me.side) * 2, z: me.index % 2 ? 2.4 : -2.4 })
+      }
+      return this.go({ x: heading(other(me.side)) * (hoopX - 3), z: me.index % 2 ? 1.2 : -1.2 })
+    }
+
+    // Box out in front of the rim while a shot is in the air.
+    if (ball.flight === 'shot' && !ball.touched) {
+      const end = Math.sign(ball.vx) || 1
+      return this.go({ x: end * (hoopX - 1.3), z: me.index % 2 ? 1.1 : -1.1 })
+    }
+
+    const mine = this.meeting(me)
+    const theirs = this.meeting(mate)
+    const first = mine.t < theirs.t || (mine.t === theirs.t && me.index < mate.index)
+
+    // Leave the floor so that the top of the jump meets the falling ball.
+    const peak = me.traits.height * 1.27 + ballRadius + me.jumpSpeed ** 2 / (2 * gravity)
+    const falling = ball.vy < 0 && ball.y > me.traits.height * 1.05 + ballRadius && ball.at(me.apex).y < peak - 0.1
+    if (falling && me.distance(ball.at(me.apex)) < 0.8 && this.chance(2 + 14 * skill.contest, dt)) return this.go(ball, { shoot: true })
+
+    const rival = this.nearest(me)
+    if (rival.standing && !rival.shield && !me.cooldown && me.distance(rival) < 1 && me.distance(ball) > 0.9 &&
+      Math.abs(me.offAxis(rival)) < 0.9 && this.chance(skill.shove * 0.6, dt)) return this.go(rival, { shove: true })
+
+    if (first || mine.t < 0.7) return this.go(mine.point)
+    const back = heading(other(me.side)) * hoopX
+    return this.go({ x: ball.x + (back - ball.x) * 0.4, z: ball.z * 0.5 })
+  }
+}

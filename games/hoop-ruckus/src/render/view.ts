@@ -1,0 +1,433 @@
+import {
+  DirectionalLight, Fog, HemisphereLight, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera,
+  PMREMGenerator, Quaternion, Scene, Vector3, WebGLRenderer, type Mesh,
+} from 'three'
+
+import { buildLido } from '../maps/lido/scene.ts'
+import { sunDirection } from '../maps/lido/sky.ts'
+import { ballRadius } from '../simulation/ball.ts'
+import { heading, hoopX } from '../simulation/court.ts'
+import type { Cue, Match } from '../simulation/match.ts'
+import { lasts, type Player } from '../simulation/player.ts'
+import { roster, teams, type PlayerId, type TeamId } from '../simulation/roster.ts'
+import { buildBall } from './ball.ts'
+import { buildFloat, buildMarker, buildMateMarker, Particles, Shockwaves, Trail } from './effects.ts'
+import { buildFigure } from './figure.ts'
+import { kitTexture } from './kit.ts'
+import { poseFor, type Motion } from './poses.ts'
+import { Rig } from './rig.ts'
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const kitColors = { puddle: [0xff5a43, 0xffc93c, 0xfff2d9], deep: [0x4636b4, 0xb7f04a, 0x8f7df2] } as const
+const water = [0x8fe9ee, 0xc9f8f6, 0x4fc3d0, 0xffffff]
+const dust = [0xf3e4c8, 0xe6d3b0]
+
+// How far from mid-court the edge of the picture may reach, in metres.
+const halfPan = 12.6
+const teamOf = (id: PlayerId): TeamId => teams.puddle.includes(id) ? 'puddle' : 'deep'
+
+const spot = new Vector3()
+const axis = new Vector3()
+const turn = new Quaternion()
+
+const resting: Motion = {
+  action: 'free', t: 0, length: 1, speed: 0, stride: 0, clock: 0, airborne: false, rising: false,
+  holding: false, guarding: false, cannonball: false, mood: 'none', passed: 9,
+}
+
+// Cosmetic state per player that the simulation has no use for.
+interface Actor {
+  rig: Rig
+  stride: number
+  passed: number
+  joy: number
+  float: Mesh
+}
+
+export class View {
+  private renderer: WebGLRenderer
+  private scene = new Scene()
+  private camera = new PerspectiveCamera(31, 1, 0.3, 320)
+  private sun = new DirectionalLight(0xffdcaa, 3.3)
+  private lido = buildLido()
+  private actors: Record<PlayerId, Actor>
+  private ball = buildBall()
+
+  private particles = new Particles()
+  private waves = new Shockwaves()
+  private trail = new Trail()
+  private marker = buildMarker()
+  private mate = buildMateMarker()
+
+  private width = 1
+  private height = 1
+  private clock = 0
+  private focus = 0
+  private shake = 0
+  private zoom = 0
+  private cheer = 0.12
+  private hot = false
+
+  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+    this.renderer = new WebGLRenderer({ canvas, context, antialias: true })
+    this.renderer.toneMapping = NeutralToneMapping
+    this.renderer.toneMappingExposure = 1.02
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = PCFShadowMap
+
+    // Light everything with the same sunset the player sees.
+    const light = new Scene()
+    light.add(this.lido.sky)
+    const pmrem = new PMREMGenerator(this.renderer)
+    this.scene.environment = pmrem.fromScene(light, 0, 1, 400).texture
+    this.scene.environmentIntensity = 0.62
+    pmrem.dispose()
+    this.lido.group.add(this.lido.sky)
+
+    this.scene.fog = new Fog(0xf2b79a, 45, 190)
+    this.sun.position.copy(sunDirection).multiplyScalar(30)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(2048, 2048)
+    this.sun.shadow.bias = -0.0005
+    this.sun.shadow.normalBias = 0.03
+    Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11, near: 5, far: 60 })
+    this.scene.add(this.sun, this.sun.target, new HemisphereLight(0xffe9d2, 0x5fb3b8, 0.75))
+
+    const kits = { puddle: kitTexture('puddle'), deep: kitTexture('deep') }
+    const cast = (id: PlayerId): Actor => {
+      const rig = new Rig(buildFigure(roster[id], kits[teamOf(id)]))
+      const float = buildFloat()
+      float.visible = false
+      this.scene.add(rig.figure.root, float)
+      return { rig, stride: 0, passed: 9, joy: 0, float }
+    }
+    this.actors = { juno: cast('juno'), bram: cast('bram'), sable: cast('sable'), moss: cast('moss') }
+
+    this.scene.add(this.lido.group, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.marker.group, this.mate)
+    this.resize()
+  }
+
+  resize() {
+    const { clientWidth: width, clientHeight: height } = this.renderer.domElement
+    if (!width || !height) return
+
+    this.width = width
+    this.height = height
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(3_200_000 / (width * height))))
+    this.renderer.setSize(width, height, false)
+    this.camera.aspect = width / height
+  }
+
+  private draw() {
+    this.camera.updateProjectionMatrix()
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  // Where a point on the court appears, in CSS pixels.
+  project(x: number, y: number, z: number) {
+    spot.set(x, y, z).project(this.camera)
+    return { x: (spot.x + 1) / 2 * this.width, y: (1 - spot.y) / 2 * this.height }
+  }
+
+  // The chosen pair show off on the main menu.
+  home(seconds: number, team: TeamId, dt: number) {
+    this.clock = seconds
+    const aspect = this.width / this.height
+    const portrait = aspect < 1
+    const sway = reduceMotion.matches ? 0 : Math.sin(seconds * 0.35) * 0.12
+
+    for (const side of Object.keys(teams) as TeamId[]) {
+      teams[side].forEach((id, i) => {
+        const { rig, float } = this.actors[id]
+        rig.figure.root.visible = side === team
+        float.visible = false
+        if (side !== team) return
+
+        const dribbling = i === 0
+        rig.pose(poseFor({ ...resting, clock: seconds + i * 1.7, holding: dribbling }), dt, 10)
+        rig.place(dribbling ? 0.75 : -0.62, 0, dribbling ? 0.35 : -0.35, dribbling ? -0.42 : 0.3)
+
+        if (!dribbling) return
+        const beat = seconds * 1.75 % 1
+        const s = 1 - Math.abs(1 - 2 * beat)
+        const top = roster[id].height * 0.5
+        const facing = -0.42
+        this.ball.position.set(
+          0.75 + Math.sin(facing) * 0.34 - Math.cos(facing) * 0.4, top - (top - ballRadius) * (0.55 * s + 0.45 * s * s),
+          0.35 + Math.cos(facing) * 0.34 + Math.sin(facing) * 0.4,
+        )
+        this.ball.rotation.set(seconds * 2.4, 0, 0.4)
+        rig.reach('R', { x: this.ball.position.x, y: Math.max(this.ball.position.y + ballRadius, top * 0.84), z: this.ball.position.z }, dt)
+        rig.reach('L', null, dt)
+      })
+    }
+
+    this.marker.group.visible = this.mate.visible = this.trail.mesh.visible = false
+    this.particles.mesh.visible = this.waves.group.visible = false
+    this.lido.crowd.update(seconds, 0.12)
+
+    const halfView = portrait ? Math.max(0.24, 0.2 / aspect) : Math.max(0.235, 0.33 / aspect)
+    this.camera.fov = 2 * MathUtils.radToDeg(Math.atan(halfView))
+    this.camera.position.set(Math.sin(sway) * 7.4, 1.5, Math.cos(sway) * 7.4)
+    this.camera.lookAt(0, 1.22, 0)
+    this.camera.setViewOffset(this.width, this.height, portrait ? 0 : -this.width * 0.2, this.height * (portrait ? 0.1 : -0.01), this.width, this.height)
+    this.aimSun(0)
+    this.draw()
+  }
+
+  private aimSun(x: number) {
+    this.sun.target.position.set(x, 0, -1)
+    this.sun.position.copy(sunDirection).multiplyScalar(30).add(this.sun.target.position)
+  }
+
+  // Clears leftovers from the last match and faces the tip-off.
+  begin(match: Match) {
+    this.focus = 0
+    this.shake = this.zoom = 0
+    this.cheer = 0.35
+    this.hot = false
+    this.particles.clear()
+    for (const player of match.players) {
+      const actor = this.actors[player.traits.id]
+      Object.assign(actor, { stride: 0, passed: 9, joy: 0 })
+      actor.rig.figure.root.visible = true
+      actor.rig.snap(poseFor(resting))
+    }
+  }
+
+  // Answers one event from the simulation with effects.
+  react(cue: Cue, match: Match) {
+    const { particles, waves } = this
+    const floor = { x: cue.x, y: 0.06, z: cue.z }
+    const team = cue.player ? teamOf(cue.player.traits.id) : match.home
+
+    switch (cue.type) {
+      case 'tip':
+        particles.burst({ x: 0, y: 0.1, z: 0 }, 46, water, { size: 0.075, up: 8.5, out: 0.9, life: 0.95, weight: 12 })
+        waves.add(0, 0, 1.5, 0xc9f8f6)
+        break
+      case 'land':
+        particles.burst(floor, cue.power > 1 ? 12 : 5, dust, { size: 0.075, up: 0.7, out: 1.7, life: 0.45, weight: -0.4 })
+        break
+      case 'bounce':
+        if (cue.power > 4) particles.burst(floor, 4, dust, { size: 0.045, up: 0.5, out: 0.9, life: 0.3, weight: -0.3 })
+        break
+      case 'lunge': case 'spin':
+        particles.burst(floor, 6, dust, { size: 0.07, up: 0.6, out: 1.4, life: 0.4, weight: -0.4 })
+        break
+      case 'hit':
+        particles.burst({ ...floor, y: 1.1 }, 12, [0xffe04d, 0xfff6d8, 0xff8a3d], { size: 0.065, up: 2.6, out: 3.6, life: 0.4 })
+        this.shake = Math.max(this.shake, cue.power * 0.013)
+        break
+      case 'slam':
+        particles.burst({ ...floor, y: 0.8 }, 26, [...water, 0x2fb5b0], { size: 0.085, up: 3.4, out: 2.8, life: 0.7 })
+        waves.add(cue.x, cue.z, 1.3, 0xc9f8f6)
+        this.shake = Math.max(this.shake, 0.14)
+        break
+      case 'block':
+        particles.burst(this.ball.position, 14, [0xffffff, 0xffe04d], { size: 0.06, up: 2, out: 3.4, life: 0.4 })
+        this.shake = Math.max(this.shake, 0.09)
+        this.cheer = Math.max(this.cheer, 0.75)
+        break
+      case 'ankles':
+        waves.add(cue.x, cue.z, 1.2, 0xffe04d)
+        this.cheer = Math.max(this.cheer, 0.7)
+        break
+      case 'shoot':
+        this.hot = cue.power === 1
+        break
+      case 'swish': this.lido.hoops[cue.x > 0 ? 0 : 1].hit(1); break
+      case 'rim': case 'board': this.lido.hoops[cue.x > 0 ? 0 : 1].rattle(cue.power); break
+      case 'leap':
+        waves.add(cue.x, cue.z, cue.power ? 1.7 : 0.8, cue.power ? 0x8fe9ee : 0xfff6d8)
+        particles.burst(floor, cue.power ? 24 : 8, cue.power ? water : dust, { size: 0.08, up: cue.power ? 3.5 : 0.8, out: 2, life: 0.6, weight: cue.power ? 9 : -0.3 })
+        this.hot = cue.power === 1
+        break
+      case 'dunk':
+        this.lido.hoops[cue.player!.side].hit(2)
+        this.shake = Math.max(this.shake, 0.16)
+        this.zoom = 1
+        break
+      case 'cannonball':
+        this.lido.hoops[cue.player!.side].hit(2.6)
+        for (const [up, out] of [[8, 3.2], [5, 5.5], [2.6, 7.5]] as const) particles.burst({ ...floor, y: 0.3 }, 34, water, { size: 0.12, up, out, life: 1, weight: 13 })
+        waves.add(cue.x, cue.z, 4.6, 0x8fe9ee, 0.7)
+        waves.add(cue.x, cue.z, 3, 0xffffff, 0.5)
+        this.shake = 0.36
+        this.zoom = 1.5
+        break
+      case 'score': {
+        this.cheer = 1
+        this.lido.hoops[cue.power as 0 | 1].hit(0.8)
+        const hoop = { x: heading(cue.power as 0 | 1) * hoopX, y: 2.7, z: 0 }
+        particles.burst(hoop, 16, kitColors[cue.power === 0 ? match.home : match.home === 'puddle' ? 'deep' : 'puddle'], { size: 0.06, up: 2.4, out: 2.2, life: 0.8 })
+        for (const player of match.players) if (player.side === cue.power) this.actors[player.traits.id].joy = 1.15
+        break
+      }
+      case 'pass': case 'lob':
+        this.actors[cue.player!.traits.id].passed = 0
+        break
+      case 'charged':
+        particles.burst({ x: cue.x, y: 1, z: cue.z }, 14, kitColors[team], { size: 0.06, up: 4, out: 1.6, life: 0.7 })
+        break
+      case 'buzzer': this.cheer = 1; break
+    }
+  }
+
+  play(match: Match, dt: number) {
+    this.clock += dt
+    const { lag } = match
+    const { holder } = match
+
+    for (const player of match.players) this.animate(player, match, dt, lag)
+
+    // The free ball is drawn where it will be by now, which hides the simulation's fixed steps.
+    const { ball } = match
+    const drift = holder ? 0 : lag
+    const before = spot.copy(this.ball.position)
+    this.ball.position.set(ball.x + ball.vx * drift, Math.max(ballRadius, ball.y + ball.vy * drift), ball.z + ball.vz * drift)
+    axis.set(this.ball.position.z - before.z, 0, before.x - this.ball.position.x)
+    const rolled = axis.length()
+    if (rolled > 1e-5 && rolled < 1) {
+      // Shots carry backspin. Everything else rolls the way it is going.
+      const way = !holder && ball.flight === 'shot' && !ball.touched ? -0.75 : 1
+      this.ball.quaternion.premultiply(turn.setFromAxisAngle(axis.normalize(), way * rolled / ballRadius * 0.6))
+    }
+
+    const flying = !holder && ball.flight === 'shot' && !ball.touched
+    const cannonball = match.players.some(player => player.leap?.cannonball)
+    if (!flying && !cannonball) this.hot = false
+    this.trail.update(dt, this.hot ? this.ball.position : null, cannonball ? 0x8fe9ee : 0xffd23d)
+
+    this.markers(match, lag)
+    this.particles.mesh.visible = this.waves.group.visible = true
+    this.particles.update(dt)
+    this.waves.update(dt)
+    for (const hoop of this.lido.hoops) hoop.update(dt)
+
+    this.cheer += ((match.winner !== null ? 0.9 : 0.12) - this.cheer) * (1 - Math.exp(-1.1 * dt))
+    this.lido.crowd.update(this.clock, this.cheer)
+    this.follow(match, dt)
+    this.draw()
+  }
+
+  private animate(player: Player, match: Match, dt: number, lag: number) {
+    const actor = this.actors[player.traits.id]
+    const { rig } = actor
+    const { holder } = match
+    const holding = holder === player
+    const speed = Math.hypot(player.vx, player.vz)
+    const grounded = player.y < 0.02
+
+    if (grounded) actor.stride = (actor.stride + speed * dt * 3.5 / player.traits.height) % (Math.PI * 2)
+    actor.passed += dt
+    actor.joy = Math.max(0, actor.joy - dt)
+
+    let mood: Motion['mood'] = 'none'
+    if (match.winner !== null) mood = match.winner === player.side ? 'joy' : 'gloom'
+    else if (actor.joy > 0 && speed < 1) mood = 'joy'
+
+    const length = player.leap?.seconds ?? (player.action in lasts ? lasts[player.action as keyof typeof lasts] : 1)
+    rig.pose(poseFor({
+      action: player.action, t: player.t + lag, length, speed, stride: actor.stride, clock: this.clock + player.index * 2.3,
+      airborne: !grounded, rising: player.vy > 0, holding, guarding: holder !== null && holder.side !== player.side,
+      cannonball: player.leap?.cannonball ?? false, mood, passed: actor.passed,
+    }), dt, player.action === 'shove' ? 42 : 22)
+
+    const x = player.x + player.vx * lag
+    const z = player.z + player.vz * lag
+    rig.place(x, player.y, z, player.facing)
+    this.hands(rig, player, match, dt)
+
+    actor.float.visible = player.shield > 0
+    if (actor.float.visible) {
+      actor.float.position.set(x, player.y + player.traits.height * 0.47, z)
+      actor.float.rotation.set(0.1 * Math.sin(this.clock * 5), this.clock * 2, 0)
+      const fade = Math.min(1, player.shield * 5)
+      actor.float.scale.setScalar((0.8 + 0.2 * player.traits.height / 1.9) * fade)
+    }
+  }
+
+  // Puts the hands on the ball: over it to dribble, either side to hold or catch it.
+  private hands(rig: Rig, player: Player, match: Match, dt: number) {
+    const { ball, holder } = match
+    const sin = Math.sin(player.facing)
+    const cos = Math.cos(player.facing)
+
+    if (holder === player && player.action !== 'hang') {
+      const dribbling = player.y < 0.02 && (player.action === 'free' || player.action === 'pass')
+      if (dribbling) {
+        const top = { x: ball.x, y: Math.max(ball.y + ballRadius * 0.95, player.traits.height * 0.42), z: ball.z }
+        rig.reach('R', player.hand > 0 ? top : null, dt)
+        rig.reach('L', player.hand > 0 ? null : top, dt)
+        return
+      }
+      if (player.action === 'dunk') {
+        rig.reach('R', { x: ball.x - sin * 0.05, y: ball.y + ballRadius * 0.4, z: ball.z - cos * 0.05 }, dt, 40)
+        rig.reach('L', null, dt)
+        return
+      }
+      this.cradle(rig, ball, sin, cos, dt)
+      return
+    }
+
+    // Get both hands up for a pass on its way.
+    const incoming = holder === null && ball.flight === 'pass' && !ball.touched && match.last?.side === player.side && match.last !== player
+    if (incoming && player.distance(ball) < 1.9 && ball.y < player.reach + 0.3) this.cradle(rig, ball, sin, cos, dt)
+    else {
+      rig.reach('R', null, dt)
+      rig.reach('L', null, dt)
+    }
+  }
+
+  private cradle(rig: Rig, ball: { x: number; y: number; z: number }, sin: number, cos: number, dt: number) {
+    const grip = ballRadius * 0.86
+    rig.reach('R', { x: ball.x - cos * grip, y: ball.y - 0.03, z: ball.z + sin * grip }, dt, 40)
+    rig.reach('L', { x: ball.x + cos * grip, y: ball.y - 0.03, z: ball.z - sin * grip }, dt, 40)
+  }
+
+  private markers(match: Match, lag: number) {
+    const { group, ring, chevron } = this.marker
+    const me = match.players[match.control]!
+    const mate = match.mate(me)
+    const shown = match.human && match.winner === null
+    group.visible = this.mate.visible = shown
+    if (!shown) return
+
+    const charged = match.charge[me.side] >= 1
+    const pulse = reduceMotion.matches ? 1 : 1 + 0.06 * Math.sin(this.clock * (charged ? 12 : 5))
+    group.position.set(me.x + me.vx * lag, 0, me.z + me.vz * lag)
+    ring.rotation.y = me.facing
+    ring.scale.setScalar(pulse)
+    ring.material.color.set(charged ? 0x8ff5ff : 0xffe04d)
+    chevron.position.y = me.y + me.traits.height * 1.02 + 0.5 + (reduceMotion.matches ? 0 : 0.05 * Math.sin(this.clock * 5))
+    this.mate.position.set(mate.x + mate.vx * lag, 0.024, mate.z + mate.vz * lag)
+  }
+
+  private follow(match: Match, dt: number) {
+    const aspect = this.width / this.height
+    const portrait = aspect < 1
+    const me = match.players[match.control]!
+    const { ball } = match
+
+    // Pan with the ball, held back so that neither end of the pool runs off the screen.
+    const far = 18.8
+    const half = Math.max(portrait ? 4.9 : 6.4, far * Math.tan(MathUtils.degToRad(15.5)) * aspect)
+    const limit = Math.max(0, halfPan - half)
+    const wanted = MathUtils.clamp(match.human ? ball.x * 0.62 + me.x * 0.38 : ball.x, -limit, limit)
+    this.focus += (wanted - this.focus) * (1 - Math.exp(-4.2 * dt))
+
+    this.zoom = Math.max(0, this.zoom - dt * 2.2)
+    this.shake *= Math.exp(-7 * dt)
+    const close = reduceMotion.matches ? 0 : Math.sin(Math.min(1, this.zoom) * Math.PI / 2) * 0.1
+    const jolt = reduceMotion.matches ? 0 : this.shake
+
+    this.camera.fov = MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(MathUtils.degToRad(15.5)), half / far / aspect) * (1 - close)))
+    this.camera.position.set(
+      this.focus + jolt * Math.sin(this.clock * 71), 7.5 + jolt * Math.sin(this.clock * 83 + 1), 17.2,
+    )
+    this.camera.lookAt(this.focus, 1.2, -0.7)
+    this.camera.setViewOffset(this.width, this.height, 0, this.height * (portrait ? 0.14 : 0), this.width, this.height)
+    this.aimSun(this.focus * 0.5)
+  }
+}

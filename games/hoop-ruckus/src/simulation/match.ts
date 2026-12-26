@@ -1,0 +1,644 @@
+import { Brain, skills, type Level } from '../ai/brain.ts'
+import { Ball, ballRadius } from './ball.ts'
+import { halfLength, halfWidth, heading, hoopX, other, rimHeight, type Side } from './court.ts'
+import { leapAt, pass, plan, release, shoot, shove, spin } from './moves.ts'
+import { idle, lasts, Player, playerRadius, type Input } from './player.ts'
+import { Random } from './random.ts'
+import { rival, roster, teams, type TeamId } from './roster.ts'
+
+export const step = 1 / 120
+export const countdown = 3
+
+export type CueType =
+  'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'land' | 'pass' | 'lob' | 'catch' |
+  'shoot' | 'leap' | 'swish' | 'score' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
+  'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'charged' | 'overtime' | 'buzzer'
+
+// Something the view, sound or HUD may react to. `power` depends on the type:
+// an impact speed, or 1 for a perfect release and for a Cannonball take-off.
+export interface Cue { type: CueType; x: number; y: number; z: number; power: number; player: Player | null; points: number }
+
+export interface Setup {
+  home?: TeamId
+  level?: Level
+  seed?: number
+  seconds?: number
+  // Without a person playing, all four are computer players.
+  human?: boolean
+}
+
+const clamp = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value))
+
+type Press = Pick<Input, 'shoot' | 'pass' | 'shove'>
+const none: Press = { shoot: false, pass: false, shove: false }
+
+export class Match {
+  readonly players: readonly Player[]
+  readonly ball = new Ball()
+  readonly random: Random
+  readonly human: boolean
+  readonly home: TeamId
+
+  readonly score: [number, number] = [0, 0]
+  // Ruckus meters, from 0 to 1.
+  readonly charge: [number, number] = [0, 0]
+
+  // Seconds of play, negative during the countdown.
+  time = -countdown
+  clock: number
+  overtime = false
+  winner: Side | null = null
+
+  // Index of the player the person controls.
+  control: number
+  holder: Player | null = null
+  last: Player | null = null
+  shot: { by: Player; value: number; late: number } | null = null
+  oop: { player: Player; at: number } | null = null
+  // After a basket only the side that conceded may pick the ball up.
+  claim: { side: Side; until: number } | null = null
+
+  // The last teammate to complete a pass, for assists.
+  private feed: { from: Player; to: Player; until: number } | null = null
+  private brains: Brain[]
+  private before: Press[]
+  private taps: Press = { ...none }
+  private seen: Press = none
+  private tossed = false
+
+  // Real seconds not yet simulated, and the share of a step owed in slow motion.
+  private real = 0
+  private owed = 0
+  // Real seconds left of a freeze that sells an impact.
+  private stall = 0
+  private cues: Cue[] = []
+
+  constructor({ home = 'puddle', level = 'scrappy', seed = 1, seconds = 150, human = true }: Setup = {}) {
+    this.home = home
+    this.human = human
+    this.random = new Random(seed)
+    this.clock = seconds
+
+    this.players = [...teams[home], ...teams[rival(home)]].map((id, i) => new Player(i, i < 2 ? 0 : 1, roster[id]))
+
+    for (const side of [0, 1] as const) {
+      const pair = this.players.filter(player => player.side === side)
+      const [jumper, guard] = pair[0]!.traits.height > pair[1]!.traits.height ? pair : pair.reverse()
+      Object.assign(jumper!, { x: -heading(side) * 0.85, z: 0, facing: heading(side) * Math.PI / 2 })
+      Object.assign(guard!, { x: -heading(side) * 3.4, z: heading(side) * 1.7, facing: heading(side) * Math.PI / 2 })
+    }
+
+    this.control = this.players[0]!.traits.height > this.players[1]!.traits.height ? 0 : 1
+    this.brains = this.players.map(player => new Brain(this, player, skills[player.side === 0 && human ? 'scrappy' : level]))
+    this.before = this.players.map(() => none)
+    for (const player of this.players) {
+      if (player.side === 1) player.pace = skills[level].pace
+    }
+  }
+
+  get live() {
+    return this.time >= 0 && this.winner === null
+  }
+
+  // Half speed while a Cannonball is on the way up.
+  get slow() {
+    return this.players.some(p => p.leap?.cannonball && p.t < p.leap.seconds * 0.7)
+  }
+
+  // Seconds the drawn frame is ahead of the last simulated step.
+  get lag() {
+    return this.stall > 0 ? 0 : this.owed * step + this.real * (this.slow ? 0.5 : 1)
+  }
+
+  rivals(player: Player) {
+    return this.players.filter(p => p.side !== player.side)
+  }
+
+  mate(player: Player) {
+    return this.players.find(p => p.side === player.side && p !== player)!
+  }
+
+  // Distance of the closest standing rival from the line between two players.
+  lane(from: Player, to: { x: number; z: number }) {
+    const dx = to.x - from.x
+    const dz = to.z - from.z
+    const length = dx * dx + dz * dz || 1
+
+    return Math.min(9, ...this.rivals(from).filter(p => p.standing).map(p => {
+      const along = Math.min(0.92, Math.max(0.08, ((p.x - from.x) * dx + (p.z - from.z) * dz) / length))
+      return Math.hypot(p.x - from.x - dx * along, p.z - from.z - dz * along)
+    }))
+  }
+
+  cue(type: CueType, at: { x: number; y: number; z: number }, power = 0, points = 0) {
+    this.cues.push({ type, x: at.x, y: at.y, z: at.z, power, points, player: at instanceof Player ? at : null })
+  }
+
+  drain() {
+    return this.cues.splice(0)
+  }
+
+  // Runs whole steps of real time, so results never depend on the display's refresh rate.
+  advance(seconds: number, input: Input = idle) {
+    // Remember a tap that starts and ends before the next simulated step.
+    for (const key of ['shoot', 'pass', 'shove'] as const) this.taps[key] ||= input[key] && !this.seen[key]
+    this.seen = input
+
+    this.real += seconds
+    while (this.real >= step - 1e-9) {
+      this.real -= step
+      if (this.stall > 0) {
+        this.stall -= step
+        continue
+      }
+
+      this.owed += this.slow ? 0.5 : 1
+      if (this.owed < 1) continue
+      this.owed -= 1
+      this.tick(input)
+    }
+  }
+
+  private tick(input: Input) {
+    const second = Math.ceil(-this.time)
+    this.time += step
+    if (this.time < 0) {
+      if (Math.ceil(-this.time) !== second || this.time < step * 1.5 - countdown) this.cue('count', this.ball, Math.ceil(-this.time))
+      this.taps = { ...none }
+      return
+    }
+
+    if (!this.tossed) this.toss()
+
+    for (const player of this.players) this.act(player, input)
+    this.separate()
+    this.contact()
+    this.moveBall()
+    this.runClock()
+  }
+
+  // A jet from the drain at mid-court pops the ball up between the two jumpers.
+  private toss() {
+    this.tossed = true
+    this.ball.vy = 8.2
+    this.ball.release('loose')
+    this.cue('tip', this.ball)
+  }
+
+  private act(player: Player, human: Input) {
+    const mine = this.human && player.index === this.control
+    let input = idle
+    let pressed = none
+
+    if (this.winner !== null) {
+      this.taps = { ...none }
+    } else if (mine) {
+      const receiving = this.ball.flight === 'pass' && !this.holder && this.last === this.mate(player)
+      input = receiving && Math.hypot(human.x, human.z) < 0.1 ? this.brains[player.index]!.receive() : human
+      pressed = this.taps
+      this.taps = { ...none }
+    } else {
+      const before = this.before[player.index]!
+      input = this.brains[player.index]!.think(step)
+      pressed = {
+        shoot: input.shoot && !before.shoot,
+        pass: input.pass && !before.pass,
+        shove: input.shove && !before.shove,
+      }
+    }
+    this.before[player.index] = input
+
+    player.t += step
+    player.cooldown = Math.max(0, player.cooldown - step)
+    player.shield = Math.max(0, player.shield - step)
+    const holding = this.holder === player
+
+    switch (player.action) {
+      case 'free':
+        if (holding && pressed.shoot) shoot(this, player, input)
+        else if (holding && pressed.pass) pass(this, player)
+        else if (holding && pressed.shove && !player.cooldown) spin(this, player, input)
+        else if (holding) break
+        else if (pressed.shoot) {
+          player.jump('jump')
+          this.cue('jump', player)
+        } else if (pressed.shove && !player.cooldown) shove(this, player)
+        else if (pressed.pass && mine) this.control = this.mate(player).index
+        break
+
+      case 'jump':
+        if (holding && pressed.pass) pass(this, player)
+        break
+
+      case 'shoot':
+        if (holding && pressed.pass) {
+          player.action = 'jump'
+          pass(this, player)
+        } else if (holding && (player.t > 0.1 && !input.shoot || player.t > player.apex * 1.75)) release(this, player)
+        break
+
+      case 'dunk':
+        this.fly(player)
+        return
+
+      case 'hang':
+        if (player.t < lasts.hang) return
+        player.begin('jump')
+        player.struck = true
+        break
+
+      case 'down':
+        if (player.t >= lasts.down) player.begin('rise')
+        break
+
+      default:
+        if (player.t >= lasts[player.action]) player.begin('free')
+    }
+
+    player.move(input, step, holding, holding ? { x: heading(player.side) * hoopX, z: 0 } : this.ball)
+    if (player.fall(step)) {
+      if (player.action === 'jump' || player.action === 'shoot') player.begin('free')
+      this.cue('land', player, player.standing ? 1 : 2)
+    }
+    this.bound(player)
+  }
+
+  // Follows a dunk to the rim. An alley-oop picks the ball up on the way.
+  private fly(player: Player) {
+    const leap = player.leap!
+    const share = Math.min(1, player.t / leap.seconds)
+    Object.assign(player, leapAt(player, leap, share))
+    player.vx = (leap.to.x - leap.from.x) / leap.seconds
+    player.vz = (leap.to.z - leap.from.z) / leap.seconds
+    player.facing = player.bearing({ x: heading(player.side) * hoopX, z: 0 })
+
+    if (leap.oop && this.holder === null && share > 0.55) {
+      const hands = player.carry()
+      const { ball } = this
+      if (Math.hypot(ball.x - hands.x, ball.y - hands.y, ball.z - hands.z) < 0.8) this.take(player)
+    }
+
+    if (share < 1) return
+    if (this.holder !== player) {
+      player.begin('jump')
+      player.vy = 0
+      return
+    }
+
+    this.drop(player)
+    this.ball.sink(heading(player.side))
+
+    player.stats.dunks++
+    player.begin('hang')
+    player.vx = player.vy = player.vz = 0
+    this.fill(player.side, 0.05)
+    this.stall = leap.cannonball ? 0.13 : 0.07
+    this.cue(leap.cannonball ? 'cannonball' : 'dunk', player, leap.oop ? 1 : 0)
+    if (leap.cannonball) this.shockwave(player)
+    this.basket(player.side, leap.cannonball ? 3 : 2, player)
+  }
+
+  // A Cannonball landing bowls over every rival under the hoop.
+  private shockwave(player: Player) {
+    for (const rival of this.rivals(player)) {
+      const distance = rival.distance(player)
+      if (distance > 3 || !rival.standing) continue
+
+      const angle = player.bearing(rival)
+      rival.vx = Math.sin(angle) * (7 - distance)
+      rival.vz = Math.cos(angle) * (7 - distance)
+      rival.vy = 3
+      rival.begin('down')
+      this.cue('hit', rival, 7)
+    }
+  }
+
+  private bound(player: Player) {
+    const x = halfLength - playerRadius
+    const z = halfWidth - playerRadius
+    let impact = 0
+
+    if (Math.abs(player.x) > x) {
+      player.x = Math.sign(player.x) * x
+      if (player.vx * player.x > 0) {
+        impact = Math.abs(player.vx)
+        player.vx *= -0.3
+      }
+    }
+    if (Math.abs(player.z) > z) {
+      player.z = Math.sign(player.z) * z
+      if (player.vz * player.z > 0) {
+        impact = Math.max(impact, Math.abs(player.vz))
+        player.vz *= -0.3
+      }
+    }
+
+    // Being shoved into the tiles puts even a steady player on the floor.
+    if (impact < 2.6 || player.standing || player.action === 'rise') return
+    player.begin('down')
+    player.t = -0.3
+    this.fill(other(player.side), 0.06)
+    this.cue('slam', player, impact)
+  }
+
+  private separate() {
+    for (const a of this.players) {
+      for (const b of this.players) {
+        if (b.index <= a.index || !a.standing || !b.standing || Math.abs(a.y - b.y) > 1.2) continue
+        if (a.action === 'dunk' || b.action === 'dunk') continue
+
+        const distance = a.distance(b)
+        const overlap = playerRadius * 2 - distance
+        if (overlap <= 0) continue
+
+        // Heavier players give less ground. Two on the same spot part along the court.
+        const nx = distance > 1e-6 ? (b.x - a.x) / distance : 1
+        const nz = distance > 1e-6 ? (b.z - a.z) / distance : 0
+        const share = (1 + b.traits.power) / (2 + a.traits.power + b.traits.power)
+        a.x -= nx * overlap * share
+        a.z -= nz * overlap * share
+        b.x += nx * overlap * (1 - share)
+        b.z += nz * overlap * (1 - share)
+
+        // Rivals also kill each other's momentum, so a set defender stops a drive.
+        if (a.side !== b.side) {
+          const into = Math.max(0, a.vx * nx + a.vz * nz)
+          const back = Math.min(0, b.vx * nx + b.vz * nz)
+          a.vx -= nx * into * share
+          a.vz -= nz * into * share
+          b.vx -= nx * back * (1 - share)
+          b.vz -= nz * back * (1 - share)
+        }
+        this.bound(a)
+        this.bound(b)
+      }
+    }
+  }
+
+  // Collects every shove that lands this step before applying any, so that two
+  // players who shove each other both feel it.
+  private contact() {
+    const hits: [Player, Player][] = []
+
+    for (const player of this.players) {
+      if (player.action !== 'shove' || player.struck || player.t < 0.04 || player.t > 0.22) continue
+
+      for (const rival of this.rivals(player)) {
+        if (!rival.standing || rival.shield > 0 || rival.y > 0.6 || rival.leap?.cannonball) continue
+        if (player.distance(rival) > 1 || Math.abs(player.offAxis(rival)) > 1) continue
+        hits.push([player, rival])
+        player.struck = true
+        break
+      }
+    }
+
+    for (const [player, rival] of hits) {
+      if (rival.action === 'spin') this.dodge(player, rival)
+      else this.knock(player, rival)
+    }
+  }
+
+  private dodge(player: Player, rival: Player) {
+    player.begin('stagger')
+    player.t = -0.25
+    this.fill(rival.side, 0.14)
+    this.cue('ankles', rival)
+  }
+
+  private knock(player: Player, rival: Player) {
+    const angle = player.bearing(rival)
+    const force = 3.6 + 0.7 * player.traits.power - 0.4 * rival.traits.power + 0.35 * player.runUp
+    const floored = force > 6.4 || rival.y > 0.05
+
+    if (this.holder === rival) {
+      this.drop(rival)
+      this.ball.vx = Math.sin(angle) * 2.4 + this.random.between(-1.6, 1.6)
+      this.ball.vz = Math.cos(angle) * 2.4 + this.random.between(-1.6, 1.6)
+      this.ball.vy = 3.4
+      player.stats.steals++
+      this.fill(player.side, 0.04)
+      this.cue('strip', rival)
+    }
+
+    rival.vx = Math.sin(angle) * Math.max(2.4, force)
+    rival.vz = Math.cos(angle) * Math.max(2.4, force)
+    if (floored) rival.vy = 2.4
+    rival.begin(floored ? 'down' : 'stagger')
+
+    player.vx *= 0.3
+    player.vz *= 0.3
+    this.fill(player.side, 0.05)
+    this.stall = floored ? 0.07 : 0.045
+    this.cue('hit', rival, force)
+  }
+
+  private moveBall() {
+    const { ball, holder } = this
+    this.contest()
+
+    if (this.holder) {
+      this.dribble(this.holder)
+      const hands = this.holder.carry()
+      ball.x = clamp(hands.x, halfLength - ballRadius)
+      ball.y = hands.y
+      ball.z = clamp(hands.z, halfWidth - ballRadius)
+      ball.vx = this.holder.vx
+      ball.vy = 0
+      ball.vz = this.holder.vz
+      return
+    }
+    // The ball left someone's hands this step and starts flying on the next one.
+    if (holder) return
+
+    if (this.oop && this.time >= this.oop.at) {
+      const { player } = this.oop
+      this.oop = null
+      if (player.action === 'free') {
+        player.begin('dunk')
+        player.leap = { ...plan(player, false), oop: true }
+        this.cue('leap', player)
+      }
+    }
+
+    const scored = ball.step(step, (surface, speed) => {
+      this.cue(surface === 'floor' ? 'bounce' : surface, ball, speed)
+      if (surface === 'floor') this.shot = null
+    })
+
+    if (scored !== null && !this.claim) {
+      const by = this.shot?.by.side === scored ? this.shot.by : null
+      const points = by ? this.shot!.value : 2
+      if (by && points === 3) by.stats.threes++
+      if (!ball.touched) this.cue('swish', ball)
+      this.basket(scored, points, by)
+    }
+
+    if (this.claim && this.time > this.claim.until) this.claim = null
+    this.reachForBall()
+  }
+
+  private dribble(player: Player) {
+    if (player.y > 0 || player.action === 'shoot' || player.action === 'spin') {
+      player.dribble = 0
+      return
+    }
+
+    const before = player.dribble
+    const speed = Math.hypot(player.vx, player.vz)
+    player.dribble = (before + step * (1.7 + 0.13 * speed)) % 1
+    if (before < 0.5 && player.dribble >= 0.5) this.cue('bounce', this.ball, 3)
+
+    // Keep the ball on the side away from the nearest defender. A crossover only
+    // starts while the ball is low, and once started it always finishes.
+    const threat = this.rivals(player).reduce((a, b) => player.distance(a) < player.distance(b) ? a : b)
+    const lateral = Math.sin(player.offAxis(threat)) * player.distance(threat)
+    if (player.hand === player.toHand && before > 0.3 && before < 0.5 &&
+      player.distance(threat) < 2.4 && Math.abs(lateral) > 0.3) player.toHand = lateral > 0 ? 1 : -1
+
+    const change = step * 9
+    player.hand = Math.abs(player.toHand - player.hand) <= change
+      ? player.toHand
+      : player.hand + Math.sign(player.toHand - player.hand) * change
+  }
+
+  // Jumping defenders get one chance to swat a shot or a dunk.
+  private contest() {
+    const { ball } = this
+    const shooter = this.holder ?? (ball.flight === 'shot' && ball.age < 0.3 && !ball.touched ? this.last : null)
+    if (!shooter || shooter.leap?.cannonball) return
+
+    const dunking = shooter.action === 'dunk'
+    if (this.holder && shooter.action !== 'shoot' && !(dunking && shooter.t > shooter.leap!.seconds * 0.35)) return
+
+    for (const rival of this.rivals(shooter)) {
+      if (rival.action !== 'jump' || rival.struck || rival.y < 0.3 || rival.reach < ball.y) continue
+      if (Math.hypot(rival.x - ball.x, rival.z - ball.z) > (dunking ? 1.05 : 0.8)) continue
+
+      rival.struck = true
+      const chance = 0.5 + 0.07 * (rival.traits.hops - shooter.traits.hops) +
+        0.35 * (rival.traits.height - shooter.traits.height) + (dunking ? 0.05 * (rival.traits.power - shooter.traits.power) - 0.08 : 0)
+      if (this.random.next() > chance) continue
+
+      if (this.holder) {
+        this.drop(shooter)
+        shooter.begin('jump')
+        shooter.struck = true
+      }
+      const angle = rival.bearing(shooter) + this.random.between(-0.7, 0.7)
+      Object.assign(ball, { vx: Math.sin(angle) * 4.2, vy: 1.4, vz: Math.cos(angle) * 4.2 })
+      ball.release('loose')
+      this.shot = null
+      this.last = rival
+      rival.stats.blocks++
+      this.fill(rival.side, 0.12)
+      this.stall = 0.07
+      this.cue('block', rival)
+      return
+    }
+  }
+
+  private reachForBall() {
+    const { ball } = this
+    // Nobody may touch the tip-off on its way up or a shot on its way to the rim.
+    if (this.last === null && ball.vy > 0) return
+    if (ball.flight === 'shot' && !ball.touched) return
+
+    let best: Player | null = null
+    let near = Infinity
+    for (const player of this.players) {
+      if (player.action !== 'free' && player.action !== 'jump') continue
+      if (this.claim && player.side !== this.claim.side) continue
+      if (player === this.last && ball.age < 0.35) continue
+
+      const receiving = ball.flight === 'pass' && player.side === this.last?.side
+      const span = receiving ? 0.85 : ball.flight === 'pass' ? 0.5 : 0.64
+      const distance = player.distance(ball)
+      if (distance > span || ball.y > player.reach || distance >= near) continue
+      near = distance
+      best = player
+    }
+
+    if (best) this.take(best)
+  }
+
+  private take(player: Player) {
+    const { ball, last, shot } = this
+    this.feed = null
+
+    if (ball.flight === 'pass' && !ball.touched && last && last !== player) {
+      if (last.side === player.side) this.feed = { from: last, to: player, until: this.time + 4 }
+      else {
+        player.stats.steals++
+        this.fill(player.side, 0.07)
+        this.cue('steal', player)
+      }
+    } else if (shot) {
+      player.stats.boards++
+      this.fill(player.side, 0.04)
+      this.cue('rebound', player)
+    }
+
+    if (this.claim) player.shield = 1.6
+    this.claim = this.shot = this.oop = null
+    this.holder = this.last = player
+    player.dribble = 0
+    if (this.human && player.side === 0) this.control = player.index
+    this.cue('catch', player)
+  }
+
+  // Leaves the ball in the air where the player was holding it.
+  drop(player: Player) {
+    this.holder = null
+    this.last = player
+    this.ball.release('loose')
+  }
+
+  private basket(side: Side, points: number, by: Player | null) {
+    this.score[side] += points
+    if (by) {
+      by.stats.points += points
+      if (points === 3) this.fill(side, 0.08)
+    }
+
+    if (by && this.feed?.to === by && this.time < this.feed.until) {
+      this.feed.from.stats.assists++
+      this.fill(side, 0.1)
+    }
+
+    this.fill(other(side), 0.05)
+    this.feed = this.shot = null
+    this.claim = { side: other(side), until: this.time + 4 }
+    const at = by ?? { x: heading(side) * hoopX, y: rimHeight, z: 0 }
+    this.cue('score', at, side, points)
+    if (this.overtime || this.clock <= 0) this.finish()
+  }
+
+  private fill(side: Side, amount: number) {
+    const before = this.charge[side]
+    this.charge[side] = Math.min(1, before + amount)
+    if (before < 1 && this.charge[side] === 1) this.cue('charged', this.ball, side)
+  }
+
+  private runClock() {
+    // The clock waits while a side collects the ball after conceding.
+    if (this.winner !== null || this.overtime || this.claim) return
+    this.clock = Math.max(0, this.clock - step)
+    if (this.clock > 0) return
+
+    // A shot or a dunk already on its way still counts at the buzzer.
+    const flying = this.ball.flight === 'shot' && this.shot && !this.holder
+    if (flying || this.holder?.action === 'dunk' || this.holder?.action === 'shoot') return
+    this.finish()
+  }
+
+  private finish() {
+    if (this.score[0] === this.score[1]) {
+      this.overtime = true
+      this.cue('overtime', this.ball)
+      return
+    }
+
+    this.winner = this.score[0] > this.score[1] ? 0 : 1
+    this.cue('buzzer', this.ball)
+  }
+}

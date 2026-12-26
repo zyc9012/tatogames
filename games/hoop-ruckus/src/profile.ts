@@ -1,0 +1,78 @@
+import type { Level } from './ai/brain.ts'
+import type { TeamId } from './simulation/roster.ts'
+
+interface Best { wins: number; margin: number }
+
+interface Profile {
+  sound: boolean
+  team: TeamId
+  level: Level
+  records: Record<Level, Best>
+}
+
+const key = 'hoop-ruckus.v1'
+const levels: readonly Level[] = ['chill', 'scrappy', 'ruthless']
+export let storageError = false
+
+const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+
+function load(): Profile {
+  const profile: Profile = {
+    sound: true, team: 'puddle', level: 'chill',
+    records: { chill: { wins: 0, margin: 0 }, scrappy: { wins: 0, margin: 0 }, ruthless: { wins: 0, margin: 0 } },
+  }
+
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw === null) return profile
+
+    const data: { sound?: unknown; team?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>> } | null = JSON.parse(raw)
+    if (!data || typeof data !== 'object') {
+      console.warn('Invalid Hoop Ruckus save; using a fresh profile.')
+      return profile
+    }
+
+    // Keep every valid field, so one bad value doesn't cost the rest of the save.
+    if (typeof data.sound === 'boolean') profile.sound = data.sound
+    if (data.team === 'puddle' || data.team === 'deep') profile.team = data.team
+    const level = levels.find(name => name === data.level)
+    if (level) profile.level = level
+
+    for (const name of levels) {
+      const best = data.records?.[name]
+      if (count(best?.wins) && count(best.margin)) profile.records[name] = { wins: best.wins, margin: best.margin }
+      else console.warn(`Invalid Hoop Ruckus record for ${name}.`)
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error
+    storageError = error instanceof DOMException
+    console.warn('Could not read Hoop Ruckus progress', error)
+  }
+
+  return profile
+}
+
+export const profile = load()
+
+export function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(profile))
+    storageError = false
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error
+    console.warn('Could not save Hoop Ruckus progress', error)
+    storageError = true
+  }
+}
+
+// Counts a finished match and returns whether a win set a new best margin.
+export function recordResult(level: Level, margin: number) {
+  if (margin <= 0) return false
+
+  const best = profile.records[level]
+  const better = margin > best.margin
+  best.wins++
+  best.margin = Math.max(best.margin, margin)
+  save()
+  return better
+}

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#17647a">
+
+    <title>Hoop Ruckus</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./src/ui/style.css">
+  </head>
+
+  <body data-mode="home">
+    <canvas id="world"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+
+    <header>
+      <a class="tool" href="../../" data-label="lobby">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+      </a>
+
+      <div class="tools">
+        <div class="languages" role="group" aria-label="Language / 语言">
+          <button lang="zh-CN" aria-label="简体中文">中文</button>
+          <button lang="en" aria-label="English">EN</button>
+        </div>
+
+        <button class="tool" id="guide" data-label="help" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.500 2.600c-1.300.7-1.500 1.200-1.500 2.100M12 17h.01"/>
+          </svg>
+        </button>
+
+        <button class="tool" id="sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="on" d="M16 8q3 4 0 8m3-11q6 7 0 14"/>
+            <path class="off" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+
+        <button class="tool" id="pause" data-label="pause" aria-keyshortcuts="P Escape">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="5" stroke-linecap="butt" d="M7.500 4v16m9-16v16"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="home">
+      <div class="brand">
+        <h1><span data-text="first"></span><span data-text="second"></span></h1>
+        <p data-text="tagline"></p>
+      </div>
+
+      <section class="launch">
+        <div class="team" role="group" data-label="chooseTeam">
+          <button id="prev-team" data-label="previousTeam" aria-keyshortcuts="ArrowLeft">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5-8 7 8 7"/></svg>
+          </button>
+          <div class="team-info" aria-live="polite" aria-atomic="true">
+            <strong id="team-name"></strong>
+            <ul id="squad"></ul>
+          </div>
+          <button id="next-team" data-label="nextTeam" aria-keyshortcuts="ArrowRight">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 8 7-8 7"/></svg>
+          </button>
+        </div>
+
+        <div class="levels" role="group" data-label="chooseLevel">
+          <button data-level="chill"></button>
+          <button data-level="scrappy"></button>
+          <button data-level="ruthless"></button>
+        </div>
+
+        <button id="start" class="primary" disabled><span data-text="start"></span></button>
+        <p id="record"></p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="keys">
+        <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><span data-text="move"></span></span>
+        <span><kbd>J</kbd><span data-text="pass"></span></span>
+        <span><kbd>K</kbd><span data-text="shoot"></span></span>
+        <span><kbd>L</kbd><span data-text="shove"></span></span>
+      </div>
+      <p class="touch-tip" data-text="touchTip"></p>
+    </footer>
+
+    <div id="hud" hidden>
+      <div class="board">
+        <div class="side home">
+          <span class="name"></span><b class="score">0</b>
+          <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        </div>
+        <div id="clock" role="timer">2:30</div>
+        <div class="side away">
+          <b class="score">0</b><span class="name"></span>
+          <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        </div>
+      </div>
+
+      <div id="call" aria-hidden="true"></div>
+      <div id="count" aria-hidden="true"></div>
+      <div id="gauge" aria-hidden="true" hidden><i></i><b></b></div>
+      <p id="announce" class="quiet" role="status"></p>
+
+      <div class="hints" aria-hidden="true">
+        <span><kbd>J</kbd><span data-action="pass"></span></span>
+        <span><kbd>K</kbd><span data-action="shoot"></span></span>
+        <span><kbd>L</kbd><span data-action="shove"></span></span>
+      </div>
+
+      <div id="touch">
+        <div id="stick" role="group" data-label="stick"><div class="base"><i></i></div></div>
+        <div class="buttons">
+          <button data-hold="pass" data-action="pass"></button>
+          <button data-hold="shove" data-action="shove"></button>
+          <button data-hold="shoot" data-action="shoot"></button>
+        </div>
+      </div>
+    </div>
+
+    <section id="sheet" class="panel" hidden>
+      <h2 id="headline" role="status"></h2>
+
+      <div id="results" hidden>
+        <div class="final"><span></span><b></b><i aria-hidden="true">–</i><b></b><span></span></div>
+        <p id="margin"></p>
+        <table><thead></thead><tbody></tbody></table>
+      </div>
+
+      <button id="resume" class="primary" data-text="resume"></button>
+      <button id="retry" aria-keyshortcuts="R" data-text="retry"></button>
+      <button id="menu" data-text="menu"></button>
+    </section>
+
+    <dialog class="panel" aria-labelledby="instructions">
+      <form method="dialog">
+        <h2 id="instructions" data-text="help"></h2>
+        <button class="tool" data-label="close" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
+      </form>
+
+      <p data-text="goal"></p>
+      <h3 data-text="controls"></h3>
+      <p data-text="keysHelp"></p>
+      <p data-text="touchHelp"></p>
+      <h3 data-text="scoring"></h3>
+      <p data-text="shotHelp"></p>
+      <p data-text="oopHelp"></p>
+      <h3 data-text="ruckus"></h3>
+      <p data-text="shoveHelp"></p>
+      <p data-text="meterHelp"></p>
+      <p class="shortcuts" data-text="shortcuts"></p>
+    </dialog>
+
+    <p id="notice" role="alert"></p>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
