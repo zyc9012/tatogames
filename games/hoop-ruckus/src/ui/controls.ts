@@ -1,20 +1,16 @@
 import type { Match } from '../simulation/match.ts'
 import { idle, type Input } from '../simulation/player.ts'
-import { actionOf, padOf, readPad, type Action, type Device, type PadState } from './devices.ts'
-import { DoubleTap } from './double-tap.ts'
+import { actionOf, padOf, readPad, type Device, type PadState } from './devices.ts'
 
 const buttons = document.querySelectorAll<HTMLButtonElement>('[data-hold]')
 const pad = document.querySelector<HTMLElement>('#stick')!
 const base = pad.querySelector<HTMLElement>('.base')!
 const knob = base.querySelector('i')!
 
-const isWay = (action: string) => action === 'left' || action === 'right' || action === 'up' || action === 'down'
-
 // One person's hands: whatever they hold down on their own keys, screen or gamepad.
 class Hands {
   readonly device: Device
   readonly held = new Map<string | number, string>()
-  readonly taps = new DoubleTap()
   stick = { x: 0, z: 0, run: false }
   pads: PadState[] = []
   // What the match was last told.
@@ -42,11 +38,10 @@ class Hands {
     }
 
     const { stick, pads } = this
-    if (!active.some(isWay) && !pads.some(state => state.ways.length)) this.taps.stop()
     const lead = pads.find(state => state.x || state.z)
-    const press = (key: 'shoot' | 'pass' | 'shove') => active.includes(key) || pads.some(state => state[key])
+    const press = (key: 'run' | 'shoot' | 'pass' | 'shove') => active.includes(key) || pads.some(state => state[key])
     return {
-      x: x || stick.x || (lead?.x ?? 0), z: z || stick.z || (lead?.z ?? 0), run: this.taps.running || stick.run || (lead?.run ?? false),
+      x: x || stick.x || (lead?.x ?? 0), z: z || stick.z || (lead?.z ?? 0), run: stick.run || press('run'),
       shoot: press('shoot'), pass: press('pass'), shove: press('shove'),
     }
   }
@@ -137,14 +132,20 @@ export function controls(handlers: Handlers) {
         return
       }
       hands.held.set(event.code, action)
-      if (isWay(action)) hands.taps.press(action, event.timeStamp)
       if (hands.touches) useTouch(false)
       sync(hands, event.timeStamp)
     })
   })
 
   window.addEventListener('keyup', event => {
-    for (const hands of everyone) if (hands.held.delete(event.code)) sync(hands, event.timeStamp)
+    // With both Shift keys down, Windows only reports the last one to come up. Once
+    // neither is held any more, nobody may be left running.
+    const up = event.shiftKey ? [event.code] : [event.code, 'ShiftLeft', 'ShiftRight']
+    for (const hands of everyone) {
+      const before = hands.held.size
+      for (const code of up) hands.held.delete(code)
+      if (hands.held.size < before) sync(hands, event.timeStamp)
+    }
   })
 
   // The stick appears under the thumb and follows it from there.
@@ -232,9 +233,7 @@ export function controls(handlers: Handlers) {
       if (!mine.length && !hands.pads.length) return
 
       const before = hands.pads
-      const were = new Set(before.flatMap(state => state.ways))
-      hands.pads = mine.map((one, i) => readPad(one, before[i]?.run ?? false))
-      for (const way of hands.pads.flatMap(state => state.ways)) if (!were.has(way)) hands.taps.press(way satisfies Action, now)
+      hands.pads = mine.map((one, i) => readPad(one, before[i]?.edge ?? false))
       if (hands.pads.some((state, i) => state.plan && !before[i]?.plan)) plan(person)
       if (hands.pads.some(state => state.shoot || state.pass || state.shove || state.x || state.z) && hands.touches) useTouch(false)
       sync(hands, now)
