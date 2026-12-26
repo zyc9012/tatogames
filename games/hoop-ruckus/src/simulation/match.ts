@@ -20,7 +20,7 @@ export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'hop' | 'land' | 'stomp' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'sneeze' | 'bag' | 'encore' | 'toll' | 'scorch' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
-  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'sprout' | 'torn' | 'shush' | 'lights' | 'topple' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
+  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'sprout' | 'torn' | 'shush' | 'lights' | 'topple' | 'rattle' | 'trap' | 'vanish' | 'limelight' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
@@ -875,6 +875,7 @@ export class Match {
 
     const at = { x: heading(side) * hoopX, y: hoop.y, z: 0 }
     this.cue(first ? 'score' : 'stack', at, side, total, tally.hoops, tally.by)
+    if (first && bonus) this.cue('limelight', at, side)
   }
 
   // Ends a drop once the ball lands or is caught, so that every hoop counts at the buzzer.

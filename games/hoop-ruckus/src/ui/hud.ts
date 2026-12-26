@@ -71,6 +71,9 @@ function flash(text: string, tone: string) {
 // Which side of the match a call is good news for sets its color and its shape.
 const toneOf = (match: Match, side: number) => !match.human || side === 0 ? 'ours' : 'theirs'
 
+// The dunk that is about to score, until its points are known.
+let slam: { call: string; size: string } | null = null
+
 // Shows a short call for the plays worth shouting about.
 export function announce(cue: Cue, match: Match, t: Words) {
   const { calls } = t
@@ -84,11 +87,13 @@ export function announce(cue: Cue, match: Match, t: Words) {
       else if (Math.abs(late) > 0.1) flash(late < 0 ? t.early : t.late, 'hint')
       break
     }
-    case 'dunk': flash(`${cue.power ? calls.oop : calls.dunk} +2`, toneOf(match, player!.side)); break
-    case 'cannonball': flash(`${calls.cannonball} +2`, `${toneOf(match, player!.side)} big`); break
+    case 'dunk': slam = { call: cue.power ? calls.oop : calls.dunk, size: '' }; break
+    case 'cannonball': slam = { call: calls.cannonball, size: ' big' }; break
     case 'score': {
       const side = cue.power
-      if (player?.action !== 'hang') flash(`${cue.points === 3 ? calls.three : calls.basket} +${cue.points}`, toneOf(match, side))
+      const dunk = player?.action === 'hang' ? slam : null
+      slam = null
+      flash(`${dunk?.call ?? (cue.points === 3 ? calls.three : calls.basket)} +${cue.points}`, `${toneOf(match, side)}${dunk?.size ?? ''}`)
       const team = side === 0 ? match.home : match.away
       element('announce').textContent = t.scored(player ? t.players[player.traits.id] : t.teams[team], cue.points, ...match.score)
       break
@@ -113,7 +118,8 @@ export function announce(cue: Cue, match: Match, t: Words) {
       break
     }
     case 'gurgle': flash(calls.drain, 'hint'); break
-    case 'stir': case 'bell': flash(calls[cue.type], 'hint'); break
+    case 'stir': case 'bell': case 'rattle': flash(calls[cue.type], 'hint'); break
+    case 'limelight': flash(calls.limelight, 'perfect'); break
     case 'shush': flash(match.human && cue.power === 0 ? calls.shush : calls.dark, 'perfect'); break
     // Both ends sprout together, and once is enough.
     case 'sprout': if (cue.x > 0) flash(calls.sprout, 'hint'); break

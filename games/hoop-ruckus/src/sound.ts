@@ -251,6 +251,10 @@ export function play(cue: Cue) {
     case 'shush': hiss(out, 'highpass', 4200, 5200, now, 0.75, 0.55); tone(out, 'sine', 120, 60, now + 0.5, 0.2, 0.4); break
     case 'lights': tone(out, 'square', 90, 90, now, 0.05, 0.16); tone(out, 'triangle', 660, 880, now + 0.06, 0.24, 0.1); break
     case 'topple': for (let i = 0; i < 7; i++) tone(out, 'triangle', 210 - i * 14, 90, now + i * 0.055 + (i % 2) * 0.02, 0.1, 0.32); hiss(out, 'lowpass', 1100, 300, now + 0.1, 0.4, 0.4); break
+    case 'rattle': for (let i = 0; i < 10; i++) { tone(out, 'triangle', 190 + i % 2 * 50, 110, now + i * 0.13, 0.06, 0.26); hiss(out, 'bandpass', 900, 700, now + i * 0.13, 0.04, 0.16) } break
+    case 'trap': tone(out, 'sine', 130, 48, now, 0.22, 0.6); hiss(out, 'lowpass', 900, 200, now, 0.16, 0.5); break
+    case 'vanish': hiss(out, 'bandpass', 2200, 400, now, 0.35, 0.4); tone(out, 'sine', 880, 180, now, 0.3, 0.16); break
+    case 'limelight': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.07, 0.26, 0.15)); roar(0.32, 1.5); break
     case 'gurgle': for (let i = 0; i < 9; i++) tone(out, 'sine', 120 + i % 3 * 45, 260 + i % 4 * 60, now + i * 0.16, 0.12, 0.2); break
     case 'geyser': hiss(out, 'bandpass', 420, 2800, now, 1.2, 0.7, 0.5); tone(out, 'sine', 70, 40, now, 0.5, 0.6); break
     case 'launch': tone(out, 'sine', 260, 1040, now, 0.42, 0.18); break

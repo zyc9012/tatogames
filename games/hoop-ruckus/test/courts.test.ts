@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import type { Glasshouse } from '../src/maps/glasshouse/rules.ts'
 import type { Library } from '../src/maps/library/rules.ts'
+import type { Playhouse } from '../src/maps/playhouse/rules.ts'
 import type { Pontoon } from '../src/maps/pontoon/rules.ts'
 import type { Roof } from '../src/maps/roof/rules.ts'
 import type { Roundhouse } from '../src/maps/roundhouse/rules.ts'
@@ -223,4 +224,41 @@ test('a tower of books stops a walker, and comes down when somebody runs into it
     assert.equal(types(match).includes('topple'), run)
     assert.equal(me.x > pile!.x - 0.4, run)
   }
+})
+
+test('a basket thrown from the spotlight is worth two more', () => {
+  for (const lit of [false, true]) {
+    let points = 0
+    for (let seed = 1; seed <= 12 && !points; seed++) {
+      const { match, me } = practice({ court: 'playhouse', seed, home: 'deep' }, 0, true)
+      const light = { x: lit ? 5.5 : -5, z: 0 }
+      const house = match.venue as Playhouse
+      Object.assign(house.light, light)
+      Object.assign(house, { aim: light, rest: 60, left: 60 })
+      give(match, me, 5.5, 0)
+      match.advance(me.apex, shoot)
+      match.advance(2)
+      points = match.score[0]
+      if (points) assert.equal(types(match).includes('limelight'), lit)
+    }
+    assert.equal(points, lit ? 4 : 2)
+  }
+})
+
+test('a trapdoor rattles, then throws whoever is on it up out of another one', () => {
+  const { match, me, rival } = visit('playhouse')
+  const house = match.venue as Playhouse
+  Object.assign(house, { state: 'shut', left: 0.01 })
+  match.advance(0.1)
+  assert.ok(types(match).includes('rattle'))
+
+  const from = house.doors[house.entry]!
+  const to = house.doors[house.exit]!
+  place(me, from.x, from.z)
+  Object.assign(rival, { x: from.x + 2, z: from.z })
+  match.advance(1)
+  assert.equal(me.y, 0)
+  match.advance(0.5)
+  assert.ok(me.soaring && me.distance(to) < 0.5)
+  assert.ok(!rival.soaring && Math.abs(rival.x - from.x - 2) < 1e-6)
 })
