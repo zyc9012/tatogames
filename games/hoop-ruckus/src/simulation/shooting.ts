@@ -1,3 +1,4 @@
+import { allowance } from './ball.ts'
 import type { Match } from './match.ts'
 import { hoopDistance, shotValue } from './court.ts'
 import { slotHeight, worth, type Hoop } from './hoops.ts'
@@ -74,7 +75,7 @@ export function spread(match: Match, shooter: Player, late: number, hoop: Hoop |
   const off = Math.abs(late)
   const timing = off < 0.04 ? 0.52 : 0.78 + 3.6 * off
   const running = 1 + 0.02 * Math.hypot(shooter.vx, shooter.vz)
-  return looseness(shooter) * climb(hoop) * timing * running * (1 + 1.15 * contest(match, shooter))
+  return looseness(shooter) * climb(hoop) * timing * running * (1 + 1.15 * contest(match, shooter)) * (1 + 0.6 * match.venue.murk)
 }
 
 // Chance that a two-dimensional normal miss stays inside the forgiving part of the rim.
@@ -87,5 +88,9 @@ export function expected(match: Match, shooter: Player, high: boolean, late = 0.
   const hoop = match.target(shooter.side, high)
   if (!hoop) return 0
   const hoops = match.stack(shooter.side).filter(({ y }) => y <= hoop.y).length
-  return odds(spread(match, shooter, late, hoop)) * worth(shotValue(shooter.side, shooter.x, shooter.z), hoops)
+  // A thrower only makes up for part of the wind, and the rest carries the ball off line.
+  const seconds = 0.76 + 0.08 * hoopDistance(shooter.side, shooter.x, shooter.z)
+  const drift = Math.hypot(match.venue.wind.x, match.venue.wind.z) * (1 - allowance) * seconds * seconds / 2
+  const points = worth(shotValue(shooter.side, shooter.x, shooter.z), hoops) + match.venue.bonus(shooter)
+  return odds(Math.hypot(spread(match, shooter, late, hoop), drift)) * points
 }

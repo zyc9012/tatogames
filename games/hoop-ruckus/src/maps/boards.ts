@@ -70,6 +70,19 @@ export function buildLadder(end: 1 | -1, { face: white, bracket, rail: metal, fr
   return mesh
 }
 
+// Posts outside the court, with arms that hold a ladder out over the floor.
+export function addStand(scenery: Assembly, end: 1 | -1, color: number, out = 11.8, top = 5.2) {
+  scenery.at()
+  const rail = hoopX + face + 0.24
+  for (const z of [-0.95, 0.95]) {
+    scenery.add(tube, color, { x: end * out, y: top / 2, z, w: 0.11, h: top, d: 0.11 })
+    for (const y of [2.35, 3.4, 4.45]) {
+      if (y < top) scenery.add(tube, color, { x: end * (rail + out) / 2, y, z, w: 0.055, h: out - rail, d: 0.055, roll: Math.PI / 2 })
+    }
+  }
+  scenery.add(slab, color, { x: end * out, y: 0.12, w: 0.7, h: 0.24, d: 2.5 })
+}
+
 function netGeometry() {
   // Strings cross to the next strand at every knot, which gives diamonds that narrow downwards.
   const strands = 12

@@ -4,4 +4,5 @@ import type { Stage } from './stage.ts'
 // Each court's scene is its own chunk, fetched when somebody picks it.
 export const scenes: Record<CourtId, () => Promise<{ build: () => Stage }>> = {
   lido: () => import('./lido/scene.ts'),
+  pontoon: () => import('./pontoon/scene.ts'),
 }

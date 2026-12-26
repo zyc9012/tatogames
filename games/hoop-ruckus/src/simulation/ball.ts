@@ -4,6 +4,9 @@ import type { Hoop } from './hoops.ts'
 export const ballRadius = 0.17
 export const ballGravity = 10.5
 
+// How much of the wind a thrower makes up for.
+export const allowance = 0.62
+
 export type Flight = 'loose' | 'pass' | 'shot'
 // 'skim' is a planned skip off the floor in the middle of a shot.
 export type Surface = 'floor' | 'wall' | 'rim' | 'board' | 'skim'
@@ -38,6 +41,9 @@ export class Ball {
   private left = 0
   private route: Leg[] = []
 
+  // Air pushing on it in free flight, in m/s². The court owns this.
+  wind = { x: 0, z: 0 }
+
   // Seconds of drag left while the net slows a made shot.
   private net = 0
   private stuck = 0
@@ -46,10 +52,11 @@ export class Ball {
     return Math.hypot(this.vx, this.vy, this.vz)
   }
 
-  // Sends the ball along the arc that reaches a point after the given time.
+  // Sends the ball along the arc that reaches a point after the given time. Players lean
+  // into the wind, but never quite enough.
   launch(to: Point, seconds: number, flight: Flight) {
-    this.vx = (to.x - this.x) / seconds
-    this.vz = (to.z - this.z) / seconds
+    this.vx = (to.x - this.x) / seconds - this.wind.x * seconds / 2 * allowance
+    this.vz = (to.z - this.z) / seconds - this.wind.z * seconds / 2 * allowance
     this.vy = (to.y - this.y) / seconds + ballGravity * seconds / 2
     this.release(flight)
   }
@@ -129,6 +136,10 @@ export class Ball {
     this.y += this.vy * dt - ballGravity * dt * dt / 2
     this.z += this.vz * dt
     this.vy -= ballGravity * dt
+    if (this.y > 0.5) {
+      this.vx += this.wind.x * dt
+      this.vz += this.wind.z * dt
+    }
 
     if (this.net > 0) {
       this.net -= dt

@@ -15,7 +15,7 @@ function fling(match: Match, player: Player, loose = 1): Point {
   const target = { x: hoop.x + random.normal() * sigma, y: match.aim(player.side, true), z: random.normal() * sigma }
 
   match.drop(player)
-  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late: 0, skill: player.traits.skill }
+  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late: 0, skill: player.traits.skill, bonus: match.venue.bonus(player) }
   // Throw from the waist even if the dribble was low.
   ball.y = Math.max(ball.y, player.traits.height * 0.45)
   return target

@@ -20,7 +20,7 @@ export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'hop' | 'land' | 'stomp' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'sneeze' | 'bag' | 'encore' | 'toll' | 'scorch' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
-  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
+  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
@@ -81,10 +81,10 @@ export class Match {
   plan: Plan = 'free'
   holder: Player | null = null
   last: Player | null = null
-  shot: { by: Player; value: number; late: number; skill: SkillId | null } | null = null
+  shot: { by: Player; value: number; late: number; skill: SkillId | null; bonus?: number } | null = null
   oop: { player: Player; hoop: Hoop; at: number } | null = null
   // A ball on its way down through the hoops, scoring for each one it passes.
-  private tally: { side: Side; by: Player | null; value: number; hoops: number } | null = null
+  private tally: { side: Side; by: Player | null; value: number; hoops: number; bonus: number } | null = null
   // After a basket only the side that conceded may pick the ball up.
   claim: { side: Side; until: number } | null = null
 
@@ -119,6 +119,7 @@ export class Match {
     this.human = human
     this.random = new Random(seed)
     this.venue = new venues[court](seed)
+    this.ball.wind = this.venue.wind
     this.seconds = seconds
     this.halves = halves
 
@@ -330,9 +331,11 @@ export class Match {
         else if (holding && pressed.shove && !player.cooldown) spin(this, player, input)
         else if (holding) break
         else if (pressed.shoot) {
-          player.jump(player.hoop ? 'shoot' : 'jump')
-          this.cue('jump', player)
-        } else if (pressed.shove && !player.cooldown) strike(this, player)
+          if (player.hoop || !this.venue.jump(this, player)) {
+            player.jump(player.hoop ? 'shoot' : 'jump')
+            this.cue('jump', player)
+          }
+        } else if (pressed.shove && !player.cooldown && !this.venue.hushed(player.side)) strike(this, player)
         else if (pressed.pass) {
           const offer = handOffer(this, player)
           if (offer === 'drop') dropHoop(player)
@@ -348,7 +351,7 @@ export class Match {
         if (holding && pressed.pass) pass(this, player)
         else if (holding && pressed.shoot) airShot(this, player)
         else if (holding ? pressed.shove : pressed.shoot && !player.hoop) jumpAgain(this, player, input)
-        else if (!holding && !player.hoop && pressed.shove && !player.cooldown) strike(this, player)
+        else if (!holding && !player.hoop && pressed.shove && !player.cooldown && !this.venue.hushed(player.side)) strike(this, player)
         else if (!holding && !player.hoop && input.pass) grab(this, player)
         break
 
@@ -405,7 +408,9 @@ export class Match {
     const { steps } = player
     player.move(input, dt, holding, holding ? { x: heading(player.side) * hoopX, z: 0 } : this.ball)
     if (holding && player.steps > steps) this.cue('step', player, player.steps)
+    const drop = -player.vy
     if (player.fall(dt)) {
+      this.venue.land(this, player, drop)
       player.soaring = player.leapt = false
       if (player.action === 'attack' && attacks[player.attack].lasts > 1) {
         if (player.attack === 'stomp') this.quake(player)
@@ -449,7 +454,7 @@ export class Match {
     this.stall = leap.cannonball ? 0.13 : 0.07
     this.cue(leap.cannonball ? 'cannonball' : 'dunk', player, leap.oop ? 1 : 0)
     if (leap.cannonball) this.shockwave(player)
-    this.count(leap.hoop, player, 2)
+    this.count(leap.hoop, player, 2, this.venue.bonus(leap.from))
 
     // Dunks work a hoop loose. It comes off when the dunker lets go.
     player.grip = leap.hoop
@@ -612,6 +617,13 @@ export class Match {
     this.cue('hit', rival, force)
   }
 
+  // Rocks someone on their feet, without costing them the ball.
+  rock(player: Player, angle: number, speed: number) {
+    player.vx = Math.sin(angle) * speed
+    player.vz = Math.cos(angle) * speed
+    player.begin('stagger')
+  }
+
   // Knocks someone flat along the given heading, freeing the ball if they have it.
   floor(player: Player, angle: number, speed: number) {
     if (this.holder === player) this.spill(player, angle)
@@ -686,7 +698,7 @@ export class Match {
     if (passed && (this.tally || !this.claim)) {
       const by = this.shot?.by.side === passed.perch!.side ? this.shot.by : null
       if (!this.tally && !ball.touched) this.cue('swish', ball)
-      this.count(passed, by, by ? this.shot!.value : 2)
+      this.count(passed, by, by ? this.shot!.value : 2, by ? this.shot!.bonus : 0)
     }
 
     if (this.claim && this.time > this.claim.until) this.claim = null
@@ -838,14 +850,14 @@ export class Match {
 
   // Scores one hoop. The first one decides who gets the credit, and hands the
   // ball to the other side once it lands.
-  private count(hoop: Hoop, by: Player | null, value: number) {
+  private count(hoop: Hoop, by: Player | null, value: number, bonus = 0) {
     if (this.stopped) return
     const { side } = hoop.perch!
     const first = this.tally === null
-    const tally = this.tally ??= { side, by, value, hoops: 0 }
+    const tally = this.tally ??= { side, by, value, hoops: 0, bonus }
     tally.hoops++
-    const total = worth(tally.value, tally.hoops)
-    const points = first ? total : total - worth(tally.value, tally.hoops - 1)
+    const total = worth(tally.value, tally.hoops) + tally.bonus
+    const points = first ? total : worth(tally.value, tally.hoops) - worth(tally.value, tally.hoops - 1)
     this.score[side] += points
     if (tally.by) tally.by.stats.points += points
 

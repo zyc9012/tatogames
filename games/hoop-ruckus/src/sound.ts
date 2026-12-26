@@ -238,6 +238,7 @@ export function play(cue: Cue) {
     case 'toss': hiss(out, 'bandpass', 500, 1500, now, 0.2, 0.28); break
     case 'hung': [523, 784].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.07, 0.24, 0.18)); break
     case 'stolen': [523, 659, 988].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.07, 0.28, 0.2)); roar(0.2, 0.7); break
+    case 'seesaw': tone(out, 'sine', 74, 40, now, 0.5, 0.8); [150, 210, 170].forEach((f, i) => tone(out, 'sawtooth', f, f * 1.25, now + 0.05 + i * 0.09, 0.16, 0.06)); hiss(out, 'lowpass', 700, 250, now + 0.1, 0.6, 0.4); break
     case 'gurgle': for (let i = 0; i < 9; i++) tone(out, 'sine', 120 + i % 3 * 45, 260 + i % 4 * 60, now + i * 0.16, 0.12, 0.2); break
     case 'geyser': hiss(out, 'bandpass', 420, 2800, now, 1.2, 0.7, 0.5); tone(out, 'sine', 70, 40, now, 0.5, 0.6); break
     case 'launch': tone(out, 'sine', 260, 1040, now, 0.42, 0.18); break

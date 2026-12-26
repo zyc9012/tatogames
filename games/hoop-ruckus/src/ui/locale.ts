@@ -13,8 +13,11 @@ const en = {
     bloomers: 'Late Bloomers', bookends: 'Bookends', understudies: 'Understudies', seconds: 'Second Hands',
   } as Record<TeamId, string>,
   against: 'Rivals', venue: 'Court',
-  courts: { lido: 'The Lido' } as Record<CourtId, string>,
-  tricks: { lido: 'The drain throws you sky high, and floods are slippery.' } as Record<CourtId, string>,
+  courts: { lido: 'The Lido', pontoon: 'The Pontoon' } as Record<CourtId, string>,
+  tricks: {
+    lido: 'The drain throws you sky high, and floods are slippery.',
+    pontoon: 'The floor leans with the weight. Stomp at one end to launch the other.',
+  } as Record<CourtId, string>,
   players: {
     juno: 'Juno', bram: 'Bram', sable: 'Sable', moss: 'Moss', pip: 'Pip', dot: 'Dot', zia: 'Zia', otto: 'Otto',
     fern: 'Fern', basil: 'Basil', dewey: 'Dewey', margo: 'Margo', viola: 'Viola', hobb: 'Hobb', tilly: 'Tilly', gus: 'Gus',
@@ -119,8 +122,11 @@ const zh: typeof en = {
     bloomers: '晚开花队', bookends: '书立队', understudies: '替补演员队', seconds: '秒针队',
   },
   against: '对手', venue: '球场',
-  courts: { lido: '露天泳池' },
-  tricks: { lido: '排水口会把你喷上天，积水的地面很滑。' },
+  courts: { lido: '露天泳池', pontoon: '海港浮台' },
+  tricks: {
+    lido: '排水口会把你喷上天，积水的地面很滑。',
+    pontoon: '哪边重，地板就往哪边斜。在一头跺地，能把另一头的人弹起来。',
+  },
   players: {
     juno: '朱诺', bram: '布拉姆', sable: '夜貂', moss: '阿苔', pip: '皮普', dot: '多特', zia: '齐娅', otto: '奥托',
     fern: '阿蕨', basil: '巴兹尔', dewey: '杜威', margo: '玛戈', viola: '薇奥拉', hobb: '霍布', tilly: '蒂莉', gus: '古斯',

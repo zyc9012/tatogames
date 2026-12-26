@@ -159,7 +159,13 @@ export class Brain {
   private go(to: Spot, press: Partial<Input> = {}): Input {
     const distance = this.me.distance(to)
     const effort = distance < 0.12 ? 0 : Math.min(1, distance / 0.5) / distance
-    return { ...idle, x: (to.x - this.me.x) * effort, z: (to.z - this.me.z) * effort, run: distance > 1.5 && this.dry, ...press }
+    const input = { ...idle, x: (to.x - this.me.x) * effort, z: (to.z - this.me.z) * effort, run: distance > 1.5 && this.dry, ...press }
+    return this.careful(input)
+  }
+
+  // Holds back where the court is about to do something nasty on the way.
+  private careful(input: Input): Input {
+    return this.me.action === 'free' && this.match.venue.wait(this.me, input) ? { ...input, x: 0, z: 0, run: false } : input
   }
 
   private nearest(to: Player) {
@@ -185,7 +191,9 @@ export class Brain {
     const range = me.distance(hoop)
     const guard = this.nearest(me)
     const gap = guard.standing ? me.distance(guard) : 9
-    const run = this.drive(hoop)
+    // Go by way of a spot worth shooting from, if the court has one close enough.
+    const prize = match.venue.prize(me)
+    const run = this.drive(prize && me.distance(prize) > 0.4 && this.held < 5 ? prize : hoop)
     // Anyone thrown up by the drain with the ball goes for the top board.
     if (me.action === 'jump' && me.soaring) return { ...run, shoot: me.vy < 6 }
     if (me.action !== 'free') return run
@@ -204,7 +212,7 @@ export class Brain {
     this.wait = 0.12
 
     const shoot = () => {
-      this.releaseAt = me.apex + random.normal() * skill.timing
+      this.releaseAt = me.apex + random.normal() * skill.timing * (1 + 0.8 * match.venue.murk)
       this.climbing = range < 3.2 && random.next() < skill.flair
       return { ...run, shoot: true }
     }
@@ -220,7 +228,7 @@ export class Brain {
     this.high = high > low
     const busy = !mate.standing || mate.hoop !== null || mate.action === 'grab'
     const theirs = space < 1.2 || busy ? 0 : near < 3.2 ? 1.8 : Math.max(expected(match, mate, false), expected(match, mate, true))
-    const clear = match.lane(me, mate) > 0.7
+    const clear = match.lane(me, mate) > 0.7 && !match.venue.screened(me, mate)
     // Look for the person first, so that they are never just watching.
     const share = this.partnered ? 0.4 : 0
     if (clear && this.held > 0.4 && theirs > 0 && theirs + share > own + (gap < 1.3 ? 0 : 0.3) && random.next() < 0.3 + share / 2) return { ...run, pass: true }
@@ -273,7 +281,7 @@ export class Brain {
     const length = Math.hypot(x, z) || 1
     // Sprint into open floor, and slow to a walk to pick a way past a defender.
     const run = (distance > 6 || this.match.lane(me, to) > 0.9) && this.dry
-    return { ...idle, x: x / length, z: z / length, run }
+    return this.careful({ ...idle, x: x / length, z: z / length, run })
   }
 
   // Finds open space while a teammate has the ball.

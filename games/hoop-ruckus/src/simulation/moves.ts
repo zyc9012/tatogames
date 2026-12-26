@@ -72,6 +72,7 @@ export function pass(match: Match, player: Player) {
 export function shoot(match: Match, player: Player) {
   const hoop = dunkHoop(match, player)
   if (!hoop || player.distance(hoopOf(player)) >= dunkRange(player)) {
+    if (match.venue.jump(match, player)) return
     player.jump('shoot')
     match.cue('jump', player)
     return
@@ -125,7 +126,7 @@ export function release(match: Match, player: Player) {
   const sigma = spread(match, player, late, target)
 
   match.drop(player)
-  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late, skill: null }
+  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late, skill: null, bonus: match.venue.bonus(player) }
 
   const y = match.aim(player.side, player.high)
   let seconds = 0.76 + 0.08 * range

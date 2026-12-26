@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { Pontoon } from '../src/maps/pontoon/rules.ts'
+import { Match, step } from '../src/simulation/match.ts'
+import { homes, teams, type CourtId, type TeamId } from '../src/simulation/roster.ts'
+import { place, practice, types } from './practice.ts'
+
+const courts = [...new Set(Object.values(homes))]
+
+// A practice match on one court, with the ball lying out of the way.
+function visit(court: CourtId, index: 0 | 1 = 0) {
+  const setup = practice({ court }, index, true)
+  setup.match.holder = null
+  Object.assign(setup.match.ball, { x: 0, y: 0.17, z: 5, vx: 0, vy: 0, vz: 0 })
+  return setup
+}
+
+test('computer players finish lively matches on every court', () => {
+  const ids = Object.keys(teams) as TeamId[]
+  for (const court of courts) {
+    for (let seed = 1; seed <= 3; seed++) {
+      const home = ids.find(team => homes[team] === court)!
+      const match = new Match({ court, home, away: ids[(ids.indexOf(home) + seed) % ids.length]!, seed, human: false })
+      for (let t = 0; t < 900 && match.winner === null; t++) {
+        match.advance(1)
+        for (const { x, y, z } of [...match.players, match.ball]) {
+          assert.ok([x, y, z].every(Number.isFinite) && Math.abs(x) <= 11 && Math.abs(z) <= 6, `${court}: something left the floor`)
+        }
+      }
+      assert.notEqual(match.winner, null, `${court}, seed ${seed} never finished`)
+      assert.ok(match.score[0] + match.score[1] >= 16, `${court}, seed ${seed}: only ${match.score}`)
+    }
+  }
+})
+
+test('the Pontoon leans towards the weight, and a loose ball rolls that way', () => {
+  const { match } = visit('pontoon')
+  for (const player of match.players) place(player, 7, player.index - 1.5)
+  for (const player of match.players) player.begin('down')
+  for (const player of match.players) player.t = -1e6
+  match.advance(3)
+  assert.ok((match.venue as Pontoon).lean > 0.5)
+  assert.ok(match.ball.x > 1.5)
+})
+
+test('a stomp at one end of the Pontoon throws up only those at the other', () => {
+  const { match, me, rival } = visit('pontoon', 1)
+  const mate = match.mate(me)
+  place(me, 7, 0)
+  me.jump('jump')
+  match.advance(0.25)
+  place(mate, -7, 0)
+  place(rival, 0, 0)
+  Object.assign(me, { attack: 'stomp', vy: -11 })
+  me.begin('attack')
+
+  for (let t = 0; t < 0.3 && me.y > 0; t += step) match.advance(step)
+  assert.ok(types(match).includes('seesaw'))
+  assert.ok(mate.soaring && !rival.soaring && !me.soaring)
+})
