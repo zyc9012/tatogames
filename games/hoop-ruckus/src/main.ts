@@ -137,22 +137,18 @@ function localize() {
     }
   }
 
-  element('court-list').replaceChildren(...courts.flatMap(court => {
-    const name = document.createElement('dt')
-    name.textContent = t.courts[court]
-    const note = document.createElement('dd')
-    note.textContent = t.tricks[court]
-    return [name, note]
-  }))
-
-  // Every skill, with whose it is and how to deal with it.
-  element('skill-list').replaceChildren(...Object.values(roster).flatMap(({ id, skill }) => {
-    const name = document.createElement('dt')
-    name.textContent = `${t.skills[skill]} · ${t.players[id]}`
-    const note = document.createElement('dd')
-    note.textContent = t.skillNotes[skill]
-    return [name, note]
-  }))
+  // The lists in the help: props, courts, and every skill with whose it is.
+  const list = (id: string, entries: readonly (readonly [string, string])[]) =>
+    element(id).replaceChildren(...entries.flatMap(([name, note]) => {
+      const term = document.createElement('dt')
+      term.textContent = name
+      const text = document.createElement('dd')
+      text.textContent = note
+      return [term, text]
+    }))
+  list('prop-list', Object.values(t.propNotes))
+  list('court-list', courts.map(court => [t.courts[court], t.tricks[court]]))
+  list('skill-list', Object.values(roster).map(({ id, skill }) => [`${t.skills[skill]} · ${t.players[id]}`, t.skillNotes[skill]]))
 
   choices()
   status()

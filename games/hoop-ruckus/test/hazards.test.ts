@@ -8,7 +8,10 @@ import { give, place, practice, shoot, types } from './practice.ts'
 test('the drain warns before it erupts, then throws up whoever stands on it for a top-board dunk', () => {
   const { match, me, rival } = practice({}, 0, true)
   give(match, me, 0, 0)
+  // Held where he is, or he would wander over the drain himself.
   place(rival, 2.5, 3)
+  rival.begin('attack')
+  rival.t = -9
   const lido = match.venue as Lido
   Object.assign(lido, { drain: 'quiet', left: 0.01 })
 

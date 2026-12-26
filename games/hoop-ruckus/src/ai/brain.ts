@@ -1,5 +1,6 @@
 import { ballRadius } from '../simulation/ball.ts'
 import { halfWidth, heading, hoopDistance, hoopX, other } from '../simulation/court.ts'
+import type { Prop } from '../simulation/props.ts'
 import type { Match } from '../simulation/match.ts'
 import { gravity, idle, type Input, type Player } from '../simulation/player.ts'
 import { attacks, stance } from '../simulation/attacks.ts'
@@ -72,6 +73,11 @@ export class Brain {
   private plotting = 0
   private raiding = false
   private climbs: boolean | null = null
+  // Something from the crowd worth fetching, seconds until the next look for one, and
+  // seconds spent with one in hand or underfoot.
+  private toy: Prop | null = null
+  private looking = 0
+  private lugging = 0
 
   constructor(match: Match, me: Player, skill: Skill) {
     this.match = match
@@ -86,6 +92,8 @@ export class Brain {
     this.roam -= dt
     this.waited = holder && holder.side !== me.side ? this.waited + dt : 0
 
+    // Inside a swim ring all there is to do is struggle, and keep running about.
+    if (me.ring) return { ...this.go(holder && holder !== me ? holder : ball), shoot: this.chance(5, dt) }
     if (holder === me) return this.attack(dt)
     this.held = 0
     const pounce = this.pounce(dt)
@@ -95,13 +103,71 @@ export class Brain {
     // A pass on its way comes before everything else.
     const passing = ball.flight === 'pass' && !ball.touched ? match.last : null
     if (passing?.side === me.side && passing !== me) return this.receive()
-    const job = this.hustle(dt)
+    const job = this.toyWith(dt) ?? this.hustle(dt)
     if (job) return job
 
     const side = holder?.side ?? passing?.side
     if (side === undefined) return this.chase(dt)
     if (side !== me.side) return this.defend(dt, holder ?? match.mate(passing!))
     return this.support()
+  }
+
+  // Fetches and uses whatever the crowd has thrown in. Returns null to play on.
+  private toyWith(dt: number): Input | null {
+    const { match, me, skill } = this
+    const { random, holder, claim } = match
+    const rivals = match.rivals(me)
+    const busy = holder && holder.side !== me.side ? holder : null
+    this.lugging = me.prop || me.ride ? this.lugging + dt : 0
+    // Only a fresh press counts, so tap rather than hold.
+    const tap = Math.floor(match.time * 8) % 2 === 0
+
+    if (me.ride) {
+      // Run down whoever has the ball, and get off when there is nobody left to chase.
+      const prey = busy ?? (holder ? null : this.nearest(me))
+      if (!prey || claim || this.lugging > 7) return { ...idle, x: Math.sin(me.facing), z: Math.cos(me.facing), pass: tap }
+      const ahead = { x: prey.x + prey.vx * 0.3, z: prey.z + prey.vz * 0.3 }
+      return this.go(ahead, { shove: !me.cooldown && Math.abs(me.offAxis(prey)) < 0.3 && this.chance(1.5, dt) })
+    }
+
+    if (me.prop?.kind === 'parasol') {
+      const end = heading(other(me.side))
+      const spot = { x: end * (hoopX - 2.6), z: me.z < 0 ? -0.7 : 0.7 }
+      if (me.action === 'shoot') return { ...idle, shoot: me.t < this.releaseAt }
+      const open = match.stack(other(me.side)).some(hoop => !hoop.shut)
+      if (!open || this.lugging > 9) return { ...idle, pass: tap }
+      if (me.action !== 'free' || me.distance({ x: end * hoopX, z: 0 }) > 3.6) return this.go(spot)
+      this.releaseAt = me.apex + random.normal() * skill.timing
+      return this.go(spot, { shoot: true })
+    }
+
+    if (me.prop) {
+      const prey = busy ?? this.nearest(me)
+      const near = me.distance(prey)
+      if (this.lugging > 6) return { ...idle, pass: tap }
+      const lined = near > 0.9 && near < 4.5 && Math.abs(me.offAxis(prey)) < 0.4 && prey.standing && !prey.shield && !prey.ring
+      return this.go(prey, { shoot: lined && tap && this.chance(12, dt) })
+    }
+
+    this.looking -= dt
+    if (this.looking <= 0) {
+      this.looking = random.between(0.8, 1.6)
+      const near = match.props.list.filter(prop => prop.still && me.distance(prop) < 6 && this.wants(prop))
+      this.toy = random.next() < 0.25 + skill.flair * 0.5 ? near[0] ?? null : null
+    }
+    const { toy } = this
+    const nearer = toy && match.mate(me).distance(toy) < me.distance(toy)
+    if (!toy?.still || nearer || me.action !== 'free' || me.hoop || claim) return null
+    // Whoever guards the ball only goes for something right beside them.
+    if (busy && this.onBall && me.distance(toy) > 1.6) return null
+    // Leave a loose ball to nobody.
+    if (!holder && me.distance(match.ball) < Math.min(...rivals.map(rival => rival.distance(match.ball))) + 1) return null
+    return this.go(toy, { pass: me.distance(toy) < 0.7 && tap })
+  }
+
+  // An air bed by the hoops this player shoots at is more use where it is.
+  private wants(prop: Prop) {
+    return prop.kind !== 'airbed' || prop.x * heading(this.me.side) < 3
   }
 
   // Attacks that only fit a moment: coming down beside a rival, or out of a crouch next to one.
@@ -193,7 +259,8 @@ export class Brain {
     const guard = this.nearest(me)
     const gap = guard.standing ? me.distance(guard) : 9
     // Go by way of a spot worth shooting from, if the court has one close enough.
-    const prize = match.venue.prize(me)
+    const bed = match.props.list.find(prop => prop.kind === 'airbed' && prop.still && !this.wants(prop) && me.distance(prop) < 3.6)
+    const prize = match.venue.prize(me) ?? bed ?? null
     const run = this.drive(prize && me.distance(prize) > 0.4 && this.held < 5 ? prize : hoop)
     // Anyone thrown up by the drain with the ball goes for the top board.
     if (me.action === 'jump' && me.soaring) return { ...run, shoot: me.vy < 6 }
@@ -211,7 +278,7 @@ export class Brain {
     }
     if (this.wait > 0) return run
     this.wait = 0.12
-    if (match.venue.springs(me) && random.next() < 0.5) return { ...run, shoot: true }
+    if ((match.venue.springs(me) || match.props.springs(me)) && random.next() < 0.5) return { ...run, shoot: true }
 
     const shoot = () => {
       this.releaseAt = me.apex + random.normal() * skill.timing * (1 + 0.8 * match.venue.murk)
@@ -228,7 +295,7 @@ export class Brain {
     const [low, high] = [expected(match, me, false), expected(match, me, true)]
     const own = Math.max(low, high)
     this.high = high > low
-    const busy = !mate.standing || mate.hoop !== null || mate.action === 'grab'
+    const busy = !mate.standing || mate.hoop !== null || mate.ring !== null || mate.action === 'grab'
     const theirs = space < 1.2 || busy ? 0 : near < 3.2 ? 1.8 : Math.max(expected(match, mate, false), expected(match, mate, true))
     const clear = match.lane(me, mate) > 0.7 && !match.venue.screened(me, mate)
     // Look for the person first, so that they are never just watching.

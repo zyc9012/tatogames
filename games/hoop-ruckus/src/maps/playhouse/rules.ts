@@ -91,8 +91,8 @@ export class Playhouse extends Venue {
       match.cue('vanish', { ...from, y: 0 })
       Object.assign(ball, { x: to.x, z: to.z, vx: this.random.between(-1.5, 1.5), vy: 9, vz: this.random.between(-1.5, 1.5), touched: true })
     }
-    for (const hoop of match.hoops) {
-      if (hoop.loose && hoop.y < 0.1 && over(hoop)) Object.assign(hoop, { x: to.x, z: to.z, vx: 0, vy: 9, vz: 0 })
+    for (const thing of match.litter) {
+      if (thing.y < 0.2 && over(thing)) Object.assign(thing, { x: to.x, z: to.z, vx: 0, vy: 9, vz: 0 })
     }
   }
 

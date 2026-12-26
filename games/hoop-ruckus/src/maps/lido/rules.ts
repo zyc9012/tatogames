@@ -89,8 +89,8 @@ export class Lido extends Venue {
       ball.vy = 11
       ball.touched = true
     }
-    for (const hoop of match.hoops) {
-      if (hoop.loose && hoop.y < 0.8 && Math.hypot(hoop.x, hoop.z) < drainRadius) {
+    for (const hoop of match.litter) {
+      if (hoop.y < 0.8 && Math.hypot(hoop.x, hoop.z) < drainRadius) {
         hoop.vy = 9.5
         hoop.vx += this.random.between(-2, 2)
         hoop.vz += this.random.between(-2, 2)

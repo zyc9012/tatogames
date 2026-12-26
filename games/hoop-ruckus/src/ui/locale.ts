@@ -1,5 +1,6 @@
 import type { Level } from '../ai/brain.ts'
 import type { Plan } from '../simulation/match.ts'
+import type { PropKind } from '../simulation/props.ts'
 import type { AttackId, CourtId, PlayerId, SkillId, TeamId } from '../simulation/roster.ts'
 
 const en = {
@@ -52,18 +53,20 @@ const en = {
 
   move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', pass: 'Pass', spin: 'Spin',
   lift: 'Pick up', drop: 'Drop', grab: 'Grab', pull: 'Keep holding', climb: 'Climb', throw: 'Throw',
+  take: 'Pick up', mount: 'Get on', leave: 'Get off', boost: 'Boost', wriggle: 'Wriggle!',
   jump: 'Jump', call: 'Call for it', again: 'Air jump', fight: 'Fight', stick: 'Move with this stick',
   attacks: {
     shove: 'Shove', bump: 'Hip bump', swat: 'Swat', tackle: 'Tackle', slide: 'Slide', dive: 'Dive',
     stomp: 'Stomp', kick: 'Flying kick', whirl: 'Whirl', heave: 'Heave', sweep: 'Sweep', spring: 'Spring',
   } as Record<AttackId, string>,
+  props: { ring: 'Swim ring!', parasol: 'Parasol!', airbed: 'Air bed!', trolley: 'Ice-cream trolley!' } as Record<PropKind, string>,
   touchTip: 'Drag on the left to walk, all the way out to run',
   plan: 'Teammate', plans: { free: 'Free play', attack: 'Attack', guard: 'Guard', fetch: 'Fetch hoops' } as Record<Plan, string>,
 
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
     dunk: 'Dunk!', oop: 'Alley-oop!', cannonball: 'Cannonball!', three: 'From deep!', basket: 'Bucket!',
-    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the wall!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', stir: 'Wind getting up!', bell: 'The table is about to turn!', sprout: 'Vines on the hoops!', shush: 'Shhh! No fighting for you!', dark: 'Shhh! Lights out!', rattle: 'Trapdoor!', limelight: 'Showstopper!', chime: 'Jump before it strikes!', slip: 'Slipped!', overtime: 'Next basket wins!',
+    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the wall!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', stir: 'Wind getting up!', bell: 'The table is about to turn!', sprout: 'Vines on the hoops!', shush: 'Shhh! No fighting for you!', dark: 'Shhh! Lights out!', rattle: 'Trapdoor!', limelight: 'Showstopper!', chime: 'Jump before it strikes!', slip: 'Slipped!', ringed: 'Ringed!', plugged: 'Hoop shut!', wreck: 'Sundae driver!', overtime: 'Next basket wins!',
   },
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
   hoops: (team: string, count: number) => `${team}: ${count} of 6 hoops`,
@@ -90,6 +93,14 @@ const en = {
   airHelp: 'Everyone can jump a second time in the air. Without the ball, press Jump again. With it, press Spin: near the hoops that becomes a dunk on a higher board, if your player can reach it.',
   hoopsTitle: 'Stealing hoops',
   hoopsHelp: 'Dunks work a hoop loose until it drops, and a board holding two gives way sooner. Stand by a fallen hoop and press Pass to pick it up, then hold and release Shoot to throw it onto your own ladder, just like a shot. To pull a hoop off the other ladder, hold Pass underneath it. Press Jump while hanging to climb to the next one up. A shove makes anyone let go. Six hoops exist, so you can take all of theirs, and a side with none cannot score.',
+  propsTitle: 'Thrown in by the crowd',
+  propsHelp: 'Now and then the crowd throws something in, and each court has its own favorites. Stand beside it and press Pass to pick it up, Shoot to use it and Pass to put it down.',
+  propNotes: {
+    ring: ['Swim ring', 'Throw it over a rival to pin their arms. If it lands on you, keep pressing buttons to wriggle out.'],
+    parasol: ['Parasol', 'Throw it like a shot to shut one of the hoops they score in. Hold ↑ for the top one. Two hits from the ball or one dunk clear it.'],
+    airbed: ['Air bed', 'Throw it to knock somebody flat, or jump from it to fly. It bursts after a few goes.'],
+    trolley: ['Ice-cream trolley', 'Ride it to run people over, with or without the ball. The fight button gives a boost. Watch the walls.'],
+  } as Record<PropKind, [string, string]>,
   courtsTitle: 'Courts',
   courtsHelp: 'Every court has tricks of its own, and most of them give a warning first. Whatever throws you high into the air, press Shoot up there with the ball to dunk on the top board.',
   skillsTitle: 'Skills',
@@ -170,18 +181,20 @@ const zh: typeof en = {
 
   move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', pass: '传球', spin: '转身',
   lift: '捡起', drop: '放下', grab: '抓筐', pull: '按住别放', climb: '上爬', throw: '投掷',
+  take: '捡起', mount: '骑上', leave: '下车', boost: '加速', wriggle: '挣脱！',
   jump: '起跳', call: '要球', again: '二段跳', fight: '动手', stick: '拖动摇杆移动',
   attacks: {
     shove: '推人', bump: '顶胯', swat: '拍打', tackle: '冲撞', slide: '滑铲', dive: '飞扑',
     stomp: '跺地', kick: '飞踢', whirl: '旋臂', heave: '上掀', sweep: '扫腿', spring: '弹射',
   },
+  props: { ring: '游泳圈！', parasol: '遮阳伞！', airbed: '充气床！', trolley: '冰淇淋车！' },
   touchTip: '在左侧拖动行走，推到边缘跑动',
   plan: '队友', plans: { free: '自由发挥', attack: '进攻', guard: '防守', fetch: '抢篮筐' },
 
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
     dunk: '扣篮！', oop: '空中接力！', cannonball: '炸弹扣篮！', three: '远投命中！', basket: '进球！',
-    block: '盖帽！', ankles: '晃倒了！', slam: '撞墙了！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', stir: '起风了！', bell: '转盘要转了！', sprout: '藤蔓爬上篮筐了！', shush: '嘘！你们不许动手！', dark: '嘘！熄灯了！', rattle: '活板门要开了！', limelight: '全场焦点！', chime: '要敲钟了，快跳！', slip: '滑倒了！', overtime: '下一球定胜负！',
+    block: '盖帽！', ankles: '晃倒了！', slam: '撞墙了！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', stir: '起风了！', bell: '转盘要转了！', sprout: '藤蔓爬上篮筐了！', shush: '嘘！你们不许动手！', dark: '嘘！熄灯了！', rattle: '活板门要开了！', limelight: '全场焦点！', chime: '要敲钟了，快跳！', slip: '滑倒了！', ringed: '套住了！', plugged: '篮筐被堵住了！', wreck: '翻车了！', overtime: '下一球定胜负！',
   },
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
   hoops: (team, count) => `${team}：篮筐 ${count} / 6`,
@@ -208,6 +221,14 @@ const zh: typeof en = {
   airHelp: '每个人都能在空中再跳一次。没有球时再按一次起跳；持球时按转身。如果离篮筐够近、跳得够高，就会变成更高一块篮板上的扣篮。',
   hoopsTitle: '抢篮筐',
   hoopsHelp: '扣篮会让篮筐松动，直到掉落；挂了两个篮筐的篮板掉得更快。站在掉落的篮筐旁按传球捡起，再像投篮一样按住并松开投篮键，把它扔上自己的梯子。想拽下对方的篮筐，就在它下方按住传球。悬挂时按起跳可爬到上面一个。被推就会松手。全场共六个篮筐，可以全部抢走，而一个都没有的球队无法得分。',
+  propsTitle: '观众扔进来的东西',
+  propsHelp: '观众不时会往场里扔东西，每个球场各有偏好。站在旁边按传球捡起，按投篮使用，再按传球放下。',
+  propNotes: {
+    ring: ['游泳圈', '扔出去套住对手的双臂。要是自己被套住，就不停按键挣脱。'],
+    parasol: ['遮阳伞', '像投篮一样扔出去，堵住对方得分的一个篮筐。按住 ↑ 瞄准最高的那个。被球砸两下或扣一次篮就会掉。'],
+    airbed: ['充气床', '扔出去能砸倒人，在上面起跳则能飞得很高。用几次就会爆。'],
+    trolley: ['冰淇淋车', '骑上去撞人，带不带球都行。动手键可以加速。小心撞墙。'],
+  },
   courtsTitle: '球场',
   courtsHelp: '每个球场都有自己的机关，大多会先给出提示。不管被什么弹上高空，只要持球，在空中按投篮就能扣进最高的篮板。',
   skillsTitle: '绝招',

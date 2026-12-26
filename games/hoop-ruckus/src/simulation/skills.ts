@@ -208,7 +208,7 @@ export function rush(match: Match, player: Player, dt: number) {
   if (whirling) {
     if (player.t < seconds) return
     // The spin lets the ball go at the end.
-    const target = fling(match, player, 0.95)
+    const target = fling(match, player, 1.2)
     match.ball.launch(target, 1.1 + 0.05 * range(player), 'shot')
     player.begin('pass')
     match.cue('pass', player)

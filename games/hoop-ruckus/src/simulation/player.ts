@@ -1,7 +1,8 @@
 import { attacks } from './attacks.ts'
 import { ballRadius, type Point } from './ball.ts'
-import { heading, hoopX, type Side } from './court.ts'
+import { halfLength, halfWidth, heading, hoopX, type Side } from './court.ts'
 import type { Hoop } from './hoops.ts'
+import { rideSpeed, type Prop } from './props.ts'
 import type { AttackId, Traits } from './roster.ts'
 
 export type Action =
@@ -80,6 +81,10 @@ export class Player {
   // A hoop being carried, and one being hung from.
   hoop: Hoop | null = null
   grip: Hoop | null = null
+  // Something from the crowd in their hands, around their arms and under their feet.
+  prop: Prop | null = null
+  ring: Prop | null = null
+  ride: Prop | null = null
 
   // 1 dribbles with the right hand, -1 with the left. A crossover slides between them.
   hand = 1
@@ -187,7 +192,7 @@ export class Player {
     Object.assign(this, {
       x, z, y: 0, vx: 0, vy: 0, vz: 0, facing: heading(this.side) * Math.PI / 2,
       hoop: null, cooldown: 0, shield: 0, running: false, runUp: 0, soaring: false, slide: 0,
-      crouch: 0, leapt: false,
+      crouch: 0, leapt: false, prop: null, ring: null, ride: null,
     })
   }
 
@@ -197,6 +202,8 @@ export class Player {
     this.struck = false
     if (action !== 'dunk') this.leap = null
     if (action !== 'hang' && action !== 'grab') this.grip = null
+    // Only standing still on it and passing from it keep someone on a trolley.
+    if (action !== 'free' && action !== 'pass') this.ride?.release(this.vx, 0, this.vz)
   }
 
   jump(action: 'jump' | 'shoot') {
@@ -243,14 +250,17 @@ export class Player {
     const push = Math.hypot(input.x, input.z)
     const scale = push > 1 ? 1 / push : 1
     const flying = this.action === 'jump' || this.action === 'shoot'
-    if (!flying) this.running = input.run && push > 0.5 && (this.action === 'free' || this.action === 'pass')
+    const riding = this.ride !== null
+    if (!flying) this.running = input.run && push > 0.5 && !riding && (this.action === 'free' || this.action === 'pass')
 
     // In the air a player keeps the speed they left the floor with, and can only bend it.
-    const ground = (this.running ? this.topSpeed : this.walkSpeed) * (holding ? 0.94 : this.hoop ? 0.88 : 1)
+    const load = holding ? 0.94 : this.hoop || this.prop || this.ring ? 0.88 : 1
+    const ground = riding ? rideSpeed : (this.running ? this.topSpeed : this.walkSpeed) * load
     const top = grip * (flying ? Math.max(2.4, this.launch) : ground)
     // Anyone faster than a walk skids: they stop and turn more slowly.
     const skidding = !flying && Math.hypot(this.vx, this.vz) > this.walkSpeed * 1.06
-    const hold = flying && push < 0.1 ? 1 : skidding ? Math.min(response, 22) : response
+    // Wheels take their time to speed up, turn and stop.
+    const hold = riding ? 10 : flying && push < 0.1 ? 1 : skidding ? Math.min(response, 22) : response
 
     // Up aims a shot at the top hoop, so it does not also carry the shooter across the court.
     const aiming = this.action === 'shoot' && this.high
@@ -277,6 +287,8 @@ export class Player {
     if (this.action === 'shoot') aim = this.bearing({ x: heading(this.side) * hoopX, z: 0 })
     else if (this.action === 'free' || this.action === 'jump') {
       aim = push > 0.1 ? Math.atan2(input.x, input.z) : this.bearing(focus)
+      // A trolley points the way it rolls.
+      if (riding) aim = Math.hypot(this.vx, this.vz) > 0.6 ? Math.atan2(this.vx, this.vz) : this.facing
     }
     this.facing += turn(this.facing, aim) * (1 - Math.exp(-15 * dt))
   }
@@ -293,14 +305,16 @@ export class Player {
     return true
   }
 
-  // Where a carried hoop is held: at the waist, or overhead for a throw.
+  // Where a carried hoop or prop is held: at the waist, or overhead for a throw.
   carryHoop(): Point {
     const throwing = this.action === 'shoot'
     const forward = throwing ? 0.12 : 0.4
+    // Hugged closer against a wall, so that it never pokes through.
+    const inside = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value))
     return {
-      x: this.x + Math.sin(this.facing) * forward,
+      x: inside(this.x + Math.sin(this.facing) * forward, halfLength - 0.1),
       y: this.y + this.traits.height * (throwing ? 1.16 : 0.58),
-      z: this.z + Math.cos(this.facing) * forward,
+      z: inside(this.z + Math.cos(this.facing) * forward, halfWidth - 0.1),
     }
   }
 
@@ -326,6 +340,7 @@ export class Player {
       return place(0.16 * (1 - swing), height * (1.06 + 0.07 * Math.sin(swing * Math.PI)), -0.1 + 0.72 * swing)
     }
 
+    if (this.ride) return place(0, height * 0.55 + 0.2, 0.3)
     if (this.action === 'spin' || this.action === 'stagger' || this.action === 'charge') return place(0.1, height * 0.55, 0.32)
     if (this.y > 0) return place(0.05, height * 0.86, 0.3)
 

@@ -1,5 +1,6 @@
 import { halfLength, halfWidth, heading, hoopX, type Side } from './court.ts'
 import type { Player } from './player.ts'
+import type { Prop } from './props.ts'
 
 // Each end has three backboards up a giant pool ladder, and every board has a
 // lower and an upper slot. All of an end's hoops share one vertical axis, so a
@@ -30,6 +31,8 @@ export class Hoop {
   wear = 0
   // How far something has grown across it. At 1 nothing drops through.
   vine = 0
+  // A parasol stuck in it, which shuts it just as well.
+  plug: Prop | null = null
 
   // While it hangs, y is the height of the rim.
   x = 0
@@ -52,7 +55,19 @@ export class Hoop {
   }
 
   get shut() {
-    return this.vine >= 1
+    return this.vine >= 1 || this.plug !== null
+  }
+
+  // A ball landing on whatever shuts it, which gives a little each time.
+  knock() {
+    this.vine -= 0.55
+    if (this.plug) this.plug.uses--
+  }
+
+  // Rips everything off at once.
+  clear() {
+    this.vine = 0
+    this.plug = null
   }
 
   get loose() {
@@ -60,7 +75,7 @@ export class Hoop {
   }
 
   hang(perch: Perch) {
-    Object.assign(this, { perch, carrier: null, from: perch.side, target: null, due: 0, wear: 0, vine: 0, vx: 0, vy: 0, vz: 0 })
+    Object.assign(this, { perch, carrier: null, from: perch.side, target: null, due: 0, wear: 0, vine: 0, plug: null, vx: 0, vy: 0, vz: 0 })
     this.x = heading(perch.side) * hoopX
     this.y = slotHeight(perch.board, perch.slot)
     this.z = 0
@@ -68,7 +83,7 @@ export class Hoop {
 
   // Lets go of the hoop wherever it is.
   release(vx: number, vy: number, vz: number) {
-    Object.assign(this, { perch: null, carrier: null, target: null, due: 0, wear: 0, vine: 0, age: 0, vx, vy, vz })
+    Object.assign(this, { perch: null, carrier: null, target: null, due: 0, wear: 0, vine: 0, plug: null, age: 0, vx, vy, vz })
   }
 
   toss(to: { x: number; y: number; z: number }, seconds: number, target: Perch | null) {

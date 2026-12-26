@@ -16,6 +16,7 @@ import { buildBeacon, buildFloat, buildMarker, buildMateMarker, buildSight, Part
 import { buildFigure } from './figure.ts'
 import { kitTexture } from './kit.ts'
 import { poseFor, type Motion } from './poses.ts'
+import { PropView } from './props.ts'
 import { Rig } from './rig.ts'
 import { SkillEffects, trails } from './skill-effects.ts'
 import { themes } from './themes.ts'
@@ -40,7 +41,7 @@ const turn = new Quaternion()
 
 const resting: Motion = {
   action: 'free', attack: 'shove', t: 0, length: 1, crouched: false, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
-  holding: false, guarding: false, cannonball: false, stairs: false, whirling: false, mood: 'none', passed: 9,
+  holding: false, guarding: false, cannonball: false, stairs: false, whirling: false, riding: false, pinned: false, mood: 'none', passed: 9,
 }
 
 // Cosmetic state per player that the simulation has no use for.
@@ -72,6 +73,7 @@ export class View {
   private waves = new Shockwaves()
   private trail = new Trail()
   private skills = new SkillEffects()
+  private props = new PropView()
   private marker = buildMarker()
   private mate = buildMateMarker()
   private beacons = display.map(buildBeacon)
@@ -106,7 +108,7 @@ export class View {
     this.sun.shadow.normalBias = 0.03
     Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11, near: 5, far: 60 })
     this.scene.add(
-      this.sun, this.sun.target, this.ambient, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.skills.group,
+      this.sun, this.sun.target, this.ambient, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.skills.group, this.props.group,
       this.marker.group, this.mate, this.sight, ...this.beacons,
     )
     this.resize()
@@ -243,6 +245,7 @@ export class View {
     })
 
     this.skills.hide()
+    this.props.hide()
     this.hang(display, dt)
     this.stage.update(null, seconds, dt, this.effects)
     // The ring is enough up close, where the arrow would cover the title.
@@ -326,6 +329,35 @@ export class View {
         break
       case 'scorch':
         particles.burst(cue.player!.carry(), 18, [0xff7a1f, 0xffd23d, 0xff4a1a], { size: 0.055, up: 3, out: 2.4, life: 0.45 })
+        break
+      case 'thud':
+        particles.burst(floor, 8, dust, { size: 0.07, up: 0.8, out: 1.6, life: 0.4, weight: -0.3 })
+        break
+      case 'incoming': this.cheer = Math.max(this.cheer, 0.8); break
+      case 'ringed':
+        waves.add(cue.x, cue.z, 1.2, 0xff8fae)
+        particles.burst({ x: cue.x, y: 1.1, z: cue.z }, 16, [0xff8fae, 0xffd66b, 0xffffff], { size: 0.06, up: 2.2, out: 2.6, life: 0.6 })
+        this.cheer = Math.max(this.cheer, 0.8)
+        break
+      case 'wriggle': case 'freed':
+        particles.burst({ x: cue.x, y: cue.y, z: cue.z }, cue.type === 'freed' ? 16 : 4, [0xffb3c6, 0xffffff], { size: 0.05, up: 2, out: 2, life: 0.4 })
+        break
+      case 'plugged': case 'popped':
+        this.ring(match, cue)?.hit(1)
+        particles.burst(cue, 14, [0x35b0a7, 0xfff4dc], { size: 0.06, up: 2, out: 2.4, life: 0.6 })
+        break
+      case 'boing': case 'boost':
+        waves.add(cue.x, cue.z, 1.4, cue.type === 'boing' ? 0x8fd0ff : 0xffd66b)
+        break
+      case 'burst':
+        particles.burst({ ...floor, y: 0.3 }, 30, [0x3f97d4, 0xfff4dc, 0xffc94a], { size: 0.08, up: 4, out: 4, life: 0.7 })
+        this.shake = Math.max(this.shake, 0.08)
+        break
+      case 'crash': case 'wreck':
+        particles.burst({ ...floor, y: 0.9 }, cue.type === 'wreck' ? 60 : 22, [0xff8fae, 0xfff4dc, 0x8fd8c8, 0xe0a860, 0xe2453c], { size: 0.1, up: cue.type === 'wreck' ? 6 : 3, out: 3.4, life: 1, weight: 11 })
+        waves.add(cue.x, cue.z, cue.type === 'wreck' ? 2.6 : 1.5, 0xffb3c6)
+        this.shake = Math.max(this.shake, cue.type === 'wreck' ? 0.24 : 0.14)
+        this.cheer = 1
         break
       case 'lunge': case 'spin':
         particles.burst(floor, 6, dust, { size: 0.07, up: 0.6, out: 1.4, life: 0.4, weight: -0.4 })
@@ -442,6 +474,7 @@ export class View {
 
     this.markers(match, lag)
     this.skills.update(match, this.clock)
+    this.props.update(match, this.clock, dt, reduceMotion.matches)
     this.particles.mesh.visible = this.waves.group.visible = true
     this.particles.update(dt)
     this.waves.update(dt)
@@ -505,12 +538,13 @@ export class View {
       action: player.action, attack: player.attack, t: player.t + lag, length: player.length, crouched: player.crouch > 0, speed, running: player.running, stride: actor.stride, clock: this.clock + player.index * 2.3,
       airborne: !grounded, rising: player.vy > 0, holding, guarding: holder !== null && holder.side !== player.side,
       cannonball: player.leap?.cannonball ?? false, stairs: player.leap?.stairs ?? false,
-      whirling: player.action === 'charge' && player.traits.skill === 'spincycle', mood, passed: actor.passed,
+      whirling: player.action === 'charge' && player.traits.skill === 'spincycle', riding: player.ride !== null, pinned: player.ring !== null, mood, passed: actor.passed,
     }), dt, player.action === 'attack' ? 42 : 22)
 
     const x = player.x + player.vx * lag
     const z = player.z + player.vz * lag
-    rig.place(x, player.y, z, player.facing)
+    // The step of a trolley is a little off the floor.
+    rig.place(x, player.y + (player.ride ? 0.205 : 0), z, player.facing)
     this.hands(rig, player, match, dt)
 
     actor.float.visible = player.shield > 0
@@ -528,12 +562,24 @@ export class View {
     const sin = Math.sin(player.facing)
     const cos = Math.cos(player.facing)
 
-    if (player.hoop) {
-      this.cradle(rig, player.carryHoop(), sin, cos, dt, 0.33)
+    if (player.ring) {
+      rig.reach('R', null, dt)
+      rig.reach('L', null, dt)
+      return
+    }
+    if (player.hoop || player.prop) {
+      this.cradle(rig, player.carryHoop(), sin, cos, dt, player.prop?.kind === 'parasol' ? 0.05 : 0.33)
+      return
+    }
+    if (player.ride && holder !== player) {
+      // One hand at each end of the bar.
+      for (const [side, out] of [['R', -0.27], ['L', 0.27]] as const) {
+        rig.reach(side, { x: player.x + sin * 0.1 + cos * out, y: 1.07, z: player.z + cos * 0.1 - sin * out }, dt, 40)
+      }
       return
     }
     if (holder === player && player.action !== 'hang') {
-      const dribbling = player.y < 0.02 && (player.action === 'free' || player.action === 'pass')
+      const dribbling = player.y < 0.02 && !player.ride && (player.action === 'free' || player.action === 'pass')
       if (dribbling) {
         const top = { x: ball.x, y: Math.max(ball.y + ballRadius * 0.95, player.traits.height * 0.42), z: ball.z }
         rig.reach('R', player.hand > 0 ? top : null, dt)

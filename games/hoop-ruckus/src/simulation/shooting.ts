@@ -1,6 +1,6 @@
 import { allowance } from './ball.ts'
 import type { Match } from './match.ts'
-import { hoopDistance, shotValue } from './court.ts'
+import { hoopDistance, shotValue, type Side } from './court.ts'
 import { slotHeight, worth, type Hoop } from './hoops.ts'
 import { gravity, type Player } from './player.ts'
 import type { SkillId } from './roster.ts'
@@ -41,13 +41,13 @@ export const feetFor = (player: Player, rim: number) => Math.max(0, rim + 0.2 - 
 // The hoop a player would dunk on from here: the top one on the highest board
 // they can jump to. It takes a run to get above the lowest board.
 export function dunkHoop(match: Match, player: Player) {
-  const lift = player.jumpSpeed ** 2 / (2 * gravity) * (player.running || player.action === 'charge' ? 1 : 0.6)
+  const lift = player.jumpSpeed ** 2 / (2 * gravity) * (player.running || player.ride || player.action === 'charge' ? 1 : 0.6)
   return match.stack(player.side).filter(hoop => feetFor(player, slotHeight(hoop.perch!.board, 0)) <= lift).at(-1) ?? null
 }
 
 // How far a clean, unhurried shot strays: wider from far out, tighter for good shooters.
-function looseness(player: Player) {
-  const distance = hoopDistance(player.side, player.x, player.z)
+function looseness(player: Player, side = player.side) {
+  const distance = hoopDistance(side, player.x, player.z)
   return (0.04 + 0.019 * distance + 0.02 * Math.max(0, distance - 7)) * (1.5 - 0.135 * player.traits.touch)
 }
 
@@ -70,12 +70,13 @@ export function contest(match: Match, shooter: Player) {
 }
 
 // Standard deviation in metres of where the shot crosses the rim. `late` is the
-// release in seconds after the top of the jump; early releases are negative.
-export function spread(match: Match, shooter: Player, late: number, hoop: Hoop | null = null) {
+// release in seconds after the top of the jump; early releases are negative. `side` is
+// whose ladder it is thrown at, which only a parasol changes.
+export function spread(match: Match, shooter: Player, late: number, hoop: Hoop | null = null, side: Side = shooter.side) {
   const off = Math.abs(late)
   const timing = off < 0.04 ? 0.52 : 0.78 + 3.6 * off
   const running = 1 + 0.02 * Math.hypot(shooter.vx, shooter.vz)
-  return looseness(shooter) * climb(hoop) * timing * running * (1 + 1.15 * contest(match, shooter)) * (1 + 0.6 * match.venue.murk)
+  return looseness(shooter, side) * climb(hoop) * timing * running * (1 + 1.15 * contest(match, shooter)) * (1 + 0.6 * match.venue.murk)
 }
 
 // Chance that a two-dimensional normal miss stays inside the forgiving part of the rim.

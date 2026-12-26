@@ -71,7 +71,7 @@ export class Roundhouse extends Venue {
 
     for (const player of match.players) if (player.y === 0 && carry(player)) player.facing += by
     if (!match.holder && !match.ball.leg && match.ball.y < ballRadius + 0.06) carry(match.ball)
-    for (const hoop of match.hoops) if (hoop.loose && hoop.y < 0.1) carry(hoop)
+    for (const thing of match.litter) if (thing.y < 0.2) carry(thing)
   }
 
   private vent(match: Match, vent: Vent, dt: number) {

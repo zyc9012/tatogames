@@ -4,10 +4,11 @@ import { venues } from '../maps/venues.ts'
 import { attacks, connects, crouch, strike } from './attacks.ts'
 import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
-import { dangle, dropHoop, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
+import { dangle, emptyHands, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
 import { hangHoops, worth, type Hoop } from './hoops.ts'
-import { airShot, jumpAgain, leapAt, pass, plan, release, shoot, spin } from './moves.ts'
+import { airShot, boost, jumpAgain, leapAt, pass, plan, release, shoot, spin } from './moves.ts'
 import { idle, Player, playerRadius, type Input } from './player.ts'
+import { Props, type PropKind } from './props.ts'
 import { Random } from './random.ts'
 import { roster, teams, type CourtId, type SkillId, type TeamId } from './roster.ts'
 import { ready } from './shooting.ts'
@@ -20,11 +21,12 @@ export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'hop' | 'land' | 'stomp' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'sneeze' | 'bag' | 'encore' | 'toll' | 'scorch' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
-  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'sprout' | 'torn' | 'shush' | 'lights' | 'topple' | 'rattle' | 'trap' | 'vanish' | 'limelight' | 'tock' | 'chime' | 'strike' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
+  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'sprout' | 'torn' | 'shush' | 'lights' | 'topple' | 'rattle' | 'trap' | 'vanish' | 'limelight' | 'tock' | 'chime' | 'strike' |
+  'incoming' | 'thud' | 'take' | 'hurl' | 'ringed' | 'wriggle' | 'freed' | 'plugged' | 'popped' | 'boing' | 'burst' | 'mount' | 'boost' | 'crash' | 'wreck' | 'fetched' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
-export interface Cue { type: CueType; x: number; y: number; z: number; power: number; player: Player | null; points: number; hoops: number }
+export interface Cue { type: CueType; x: number; y: number; z: number; power: number; player: Player | null; points: number; hoops: number; prop?: PropKind }
 
 export interface Setup {
   home?: TeamId
@@ -39,6 +41,8 @@ export interface Setup {
   human?: boolean
   // Which of the home pair the person plays, for the whole match.
   pick?: 0 | 1
+  // Whether the crowd throws things in.
+  props?: boolean
 }
 
 // What the person has asked their teammate to do.
@@ -55,6 +59,7 @@ export class Match {
   readonly ball = new Ball()
   readonly hoops: readonly Hoop[] = hangHoops()
   readonly venue: Venue
+  readonly props: Props
   readonly random: Random
   readonly human: boolean
   readonly home: TeamId
@@ -112,13 +117,14 @@ export class Match {
   private stall = 0
   private cues: Cue[] = []
 
-  constructor({ home = 'puddle', away = home === 'deep' ? 'puddle' : 'deep', court = 'lido', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0 }: Setup = {}) {
+  constructor({ home = 'puddle', away = home === 'deep' ? 'puddle' : 'deep', court = 'lido', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0, props = true }: Setup = {}) {
     this.home = home
     this.away = away
     this.court = court
     this.human = human
     this.random = new Random(seed)
     this.venue = new venues[court](seed)
+    this.props = new Props(court, seed, props)
     this.ball.wind = this.venue.wind
     this.seconds = seconds
     this.halves = halves
@@ -142,6 +148,7 @@ export class Match {
       jumper!.line(-heading(side) * 0.85, 0)
       guard!.line(-heading(side) * 3.4, heading(side) * 1.7)
     }
+    this.props.clear()
     for (const hoop of this.hoops) hoop.hang(hoop.home)
 
     Object.assign(this.ball, { x: 0, y: ballRadius, z: 0, vx: 0, vy: 0, vz: 0 })
@@ -231,10 +238,21 @@ export class Match {
     }))
   }
 
+  // Hoops and props lying about, for courts that move things.
+  get litter() {
+    return [...this.hoops.filter(hoop => hoop.loose && hoop.due <= 0), ...this.props.list.filter(prop => prop.loose)]
+  }
+
+  // Lets the court or an air bed take over a jump from the floor.
+  spring(player: Player) {
+    return this.venue.jump(this, player) || this.props.jump(this, player)
+  }
+
   cue(type: CueType, at: { x: number; y: number; z: number }, power = 0, points = 0, hoops = 1, player: Player | null = at instanceof Player ? at : null) {
-    const cue = { type, x: at.x, y: at.y, z: at.z, power, points, hoops, player }
+    const cue: Cue = { type, x: at.x, y: at.y, z: at.z, power, points, hoops, player }
     this.cues.push(cue)
     this.venue.hear(cue, this)
+    return cue
   }
 
   drain() {
@@ -282,6 +300,7 @@ export class Match {
     this.dropBags()
     this.moveBall()
     moveHoops(this, step)
+    if (!this.stopped) this.props.step(this, step)
     if (!this.stopped) this.venue.step(this, step)
     this.runClock()
   }
@@ -317,6 +336,13 @@ export class Match {
     }
     this.before[player.index] = input
 
+    // Arms are no use inside a swim ring, but every try shakes it a little looser.
+    if (player.ring) {
+      if (pressed.shoot || pressed.pass || pressed.shove) this.props.struggle(this, player)
+      input = { ...input, pass: false }
+      pressed = { ...none, shoot: pressed.shoot }
+    }
+
     const dt = step * (this.dragged(player) ? 0.5 : 1)
     player.t += dt
     player.cooldown = Math.max(0, player.cooldown - dt)
@@ -331,18 +357,24 @@ export class Match {
           if (ready(this, player)) useSkill(this, player)
           else shoot(this, player)
         } else if (holding && pressed.pass) pass(this, player)
+        else if (player.ride && pressed.shove && !player.cooldown) boost(this, player)
         else if (holding && pressed.shove && !player.cooldown) spin(this, player, input)
         else if (holding) break
         else if (pressed.shoot) {
-          if (player.hoop || !this.venue.jump(this, player)) {
-            player.jump(player.hoop ? 'shoot' : 'jump')
+          const { prop } = player
+          const throwing = player.hoop !== null || prop?.kind === 'parasol'
+          if (prop && !throwing) this.props.hurl(this, player)
+          else if (throwing || !this.spring(player)) {
+            player.jump(throwing ? 'shoot' : 'jump')
             this.cue('jump', player)
           }
         } else if (pressed.shove && !player.cooldown && !this.venue.hushed(player.side)) strike(this, player)
         else if (pressed.pass) {
           const offer = handOffer(this, player)
-          if (offer === 'drop') dropHoop(player)
+          if (offer === 'drop') emptyHands(player)
+          else if (offer === 'leave') player.ride!.release(player.vx, 0, player.vz)
           else if (offer === 'lift') lift(this, player)
+          else if (offer === 'take' || offer === 'mount') this.props.take(this, player)
           else if (offer === 'grab') {
             player.jump('jump')
             this.cue('jump', player)
@@ -353,9 +385,10 @@ export class Match {
       case 'jump':
         if (holding && pressed.pass) pass(this, player)
         else if (holding && pressed.shoot) airShot(this, player)
+        else if (pressed.shoot && player.prop && player.prop.kind !== 'parasol') this.props.hurl(this, player)
         else if (holding ? pressed.shove : pressed.shoot && !player.hoop) jumpAgain(this, player, input)
         else if (!holding && !player.hoop && pressed.shove && !player.cooldown && !this.venue.hushed(player.side)) strike(this, player)
-        else if (!holding && !player.hoop && input.pass) grab(this, player)
+        else if (!holding && !player.hoop && !player.prop && input.pass) grab(this, player)
         break
 
       case 'grab':
@@ -367,8 +400,9 @@ export class Match {
           player.action = 'jump'
           pass(this, player)
         } else if (holding && pressed.shove && !player.leapt) jumpAgain(this, player, input)
-        else if ((holding || player.hoop) && (player.t > 0.1 && !input.shoot || player.t > player.peak * 1.75)) {
+        else if ((holding || player.hoop || player.prop) && (player.t > 0.1 && !input.shoot || player.t > player.peak * 1.75)) {
           if (player.hoop) throwHoop(this, player)
+          else if (player.prop) this.props.plant(this, player)
           else release(this, player)
         }
         break
@@ -448,8 +482,8 @@ export class Match {
       return
     }
 
-    // A dunk goes straight through anything growing on the hoop.
-    leap.hoop.vine = 0
+    // A dunk goes straight through anything on the hoop.
+    leap.hoop.clear()
     this.drop(player)
     this.ball.sink(heading(player.side), leap.hoop.y)
 
@@ -473,7 +507,7 @@ export class Match {
       if (distance > 3 || !rival.standing) continue
 
       const angle = player.bearing(rival)
-      dropHoop(rival, angle)
+      emptyHands(rival, angle)
       rival.vx = Math.sin(angle) * (7 - distance)
       rival.vz = Math.cos(angle) * (7 - distance)
       rival.vy = 3
@@ -505,7 +539,7 @@ export class Match {
     // Being shoved into the tiles puts even a steady player on the floor.
     if (impact < 2.6 || player.standing || player.action === 'rise') return
     if (this.holder === player) this.spill(player, player.bearing({ x: 0, z: 0 }))
-    dropHoop(player, player.bearing({ x: 0, z: 0 }))
+    emptyHands(player, player.bearing({ x: 0, z: 0 }))
     player.begin('down')
     player.t = -0.3
     this.cue('slam', player, impact)
@@ -610,7 +644,7 @@ export class Match {
       this.cue('strip', rival)
     }
 
-    dropHoop(rival, angle)
+    emptyHands(rival, angle)
     rival.vx = Math.sin(angle) * Math.max(2.4, force)
     rival.vz = Math.cos(angle) * Math.max(2.4, force)
     if (floored) rival.vy = Math.max(2.4, attack.lift)
@@ -631,8 +665,7 @@ export class Match {
 
   // Knocks someone flat along the given heading, freeing the ball if they have it.
   floor(player: Player, angle: number, speed: number) {
-    if (this.holder === player) this.spill(player, angle)
-    dropHoop(player, angle)
+    this.disarm(player, angle)
     player.vx = Math.sin(angle) * speed
     player.vz = Math.cos(angle) * speed
     player.vy = 2.6
@@ -644,12 +677,17 @@ export class Match {
   // A runner's feet go from under them on a slippery floor.
   slip(player: Player) {
     const angle = Math.atan2(player.vx, player.vz)
-    if (this.holder === player) this.spill(player, angle)
-    dropHoop(player, angle)
+    this.disarm(player, angle)
     player.vy = 1.6
     player.begin('down')
     player.slide = 0
     this.cue('slip', player)
+  }
+
+  // Knocks the ball and anything else out of someone's hands.
+  disarm(player: Player, angle: number) {
+    if (this.holder === player) this.spill(player, angle)
+    emptyHands(player, angle)
   }
 
   // Pops the ball out of someone's hands, roughly the way they were knocked.
@@ -723,7 +761,7 @@ export class Match {
   }
 
   private dribble(player: Player) {
-    if (player.y > 0 || player.action === 'shoot' || player.action === 'spin' || player.action === 'stagger' || player.action === 'charge') {
+    if (player.y > 0 || player.ride || player.action === 'shoot' || player.action === 'spin' || player.action === 'stagger' || player.action === 'charge') {
       player.dribble = 0
       return
     }
@@ -759,7 +797,7 @@ export class Match {
     if (this.holder && shooter.action !== 'shoot' && !(dunking && shooter.t > shooter.leap!.seconds * 0.35)) return
 
     for (const rival of this.rivals(shooter)) {
-      if (rival.action !== 'jump' || rival.struck || rival.y < 0.3 || rival.reach + (falling ? 1.1 : 0) < ball.y) continue
+      if (rival.action !== 'jump' || rival.ring || rival.struck || rival.y < 0.3 || rival.reach + (falling ? 1.1 : 0) < ball.y) continue
       if (Math.hypot(rival.x - ball.x, rival.z - ball.z) > (dunking ? 1.05 : 0.8)) continue
 
       rival.struck = true
@@ -797,7 +835,7 @@ export class Match {
     let near = Infinity
     for (const player of this.players) {
       if (player.action !== 'free' && player.action !== 'jump') continue
-      if (player.hoop || (this.claim && player.side !== this.claim.side)) continue
+      if (player.hoop || player.prop || player.ring || (this.claim && player.side !== this.claim.side)) continue
       if (player === this.last && ball.age < 0.35) continue
       if (skipping && player.side === this.last?.side) continue
 

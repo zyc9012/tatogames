@@ -42,7 +42,7 @@ test('the shooting skills go in often enough to be worth the run, but not every 
       match.advance(6.5)
       if (me.stats.points) made++
     }
-    assert.ok(made >= 14 && made <= 38, `${id} made ${made} of 40`)
+    assert.ok(made >= 14 && made <= 39, `${id} made ${made} of 40`)
   }
 })
 

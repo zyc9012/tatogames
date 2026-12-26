@@ -124,6 +124,11 @@ export function announce(cue: Cue, match: Match, t: Words) {
     // Both ends sprout together, and once is enough.
     case 'sprout': if (cue.x > 0) flash(calls.sprout, 'hint'); break
     case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break
+    case 'incoming': flash(t.props[cue.prop!], 'hint'); break
+    case 'ringed': flash(calls.ringed, toneOf(match, player!.side === 0 ? 1 : 0)); break
+    // `power` is the side that scores in the hoop, so it is bad news for them.
+    case 'plugged': flash(calls.plugged, toneOf(match, cue.power === 0 ? 1 : 0)); break
+    case 'wreck': flash(calls.wreck, 'hint'); break
     case 'overtime': flash(calls.overtime, 'perfect big'); break
     case 'half': flash(t.interval, 'perfect big'); break
   }
@@ -158,12 +163,14 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   const holding = match.holder === me
   const offer = offered(match, me)
   const labels = holding
-    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.y > 0.02 ? t.again : t.spin }
+    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.ride ? t.boost : me.y > 0.02 ? t.again : t.spin }
+    : me.ring
+      ? { pass: t.wriggle, shoot: t.wriggle, shove: t.wriggle }
     : me.action === 'grab'
       ? { pass: t.pull, shoot: t.climb, shove: t.fight }
       : {
-        pass: t[handOffer(match, me)], shoot: me.hoop ? t.throw : me.y > 0.02 ? t.again : t.jump,
-        shove: t.attacks[me.traits.attacks[stance(me)]],
+        pass: t[handOffer(match, me)], shoot: me.hoop || me.prop ? t.throw : me.y > 0.02 ? t.again : t.jump,
+        shove: me.ride ? t.boost : t.attacks[me.traits.attacks[stance(me)]],
       }
   for (const [action, items] of Object.entries(hints)) {
     for (const item of items) set(item, labels[action as keyof typeof labels])
@@ -171,7 +178,7 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   document.body.classList.toggle('primed', holding && offer === 'skill')
 
   // Calling only does something while the teammate has the ball.
-  const calling = !holding && me.action !== 'grab' && handOffer(match, me) === 'call'
+  const calling = !holding && !me.ring && me.action !== 'grab' && handOffer(match, me) === 'call'
   const open = calling && match.holder === match.mate(me)
   document.body.classList.toggle('callable', open)
   document.body.classList.toggle('quiet-pass', calling && !open)
@@ -201,7 +208,7 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   }
 
   // A jump-shot gauge beside the shooter: the marker climbs through the bright band at the top of the jump.
-  const shooting = match.human && (holding || me.hoop) && me.action === 'shoot'
+  const shooting = match.human && (holding || me.hoop || me.prop) && me.action === 'shoot'
   gauge.hidden = !shooting
   if (!shooting) return
   const { x, y } = project(me.x, me.y + me.traits.height * 0.75, me.z)

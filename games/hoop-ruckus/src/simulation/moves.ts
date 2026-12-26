@@ -1,6 +1,6 @@
 import { ballGravity, type Point } from './ball.ts'
 import { heading, hoopDistance, hoopX, shotValue } from './court.ts'
-import { dropHoop } from './handling.ts'
+import { emptyHands } from './handling.ts'
 import { slotHeight, type Hoop } from './hoops.ts'
 import type { Match } from './match.ts'
 import type { Input, Leap, Player } from './player.ts'
@@ -26,6 +26,14 @@ export function spin(match: Match, player: Player, input: Input) {
   match.cue('spin', player)
 }
 
+// A kick of speed for someone on a trolley.
+export function boost(match: Match, player: Player) {
+  player.vx = Math.sin(player.facing) * 11.5
+  player.vz = Math.cos(player.facing) * 11.5
+  player.cooldown = 1.6
+  match.cue('boost', player)
+}
+
 export function pass(match: Match, player: Player) {
   const mate = match.mate(player)
   const { ball } = match
@@ -38,7 +46,7 @@ export function pass(match: Match, player: Player) {
     hoopDistance(player.side, player.x, player.z) > 2.8
 
   // Nobody can catch with their hands full.
-  dropHoop(mate)
+  emptyHands(mate)
   match.drop(player)
 
   if (hoop && oop) {
@@ -72,7 +80,7 @@ export function pass(match: Match, player: Player) {
 export function shoot(match: Match, player: Player) {
   const hoop = dunkHoop(match, player)
   if (!hoop || player.distance(hoopOf(player)) >= dunkRange(player)) {
-    if (match.venue.jump(match, player)) return
+    if (match.spring(player)) return
     player.jump('shoot')
     match.cue('jump', player)
     return

@@ -300,6 +300,13 @@ test('computer players finish lively matches inside the pool at every level', ()
           assert.ok(Math.abs(hoop.x) <= halfLength && Math.abs(hoop.z) <= halfWidth && hoop.y >= 0)
         }
 
+        // Nor does anyone ever hold two things, or a prop have two owners.
+        for (const player of match.players) {
+          const loads = [match.holder === player, player.hoop, player.prop, player.ring].filter(Boolean)
+          assert.ok(loads.length <= 1 || (player.hoop === null && player.prop === null && !(player.ring && match.holder === player)))
+          for (const prop of [player.prop, player.ring, player.ride]) assert.ok(!prop || prop.owner === player)
+        }
+
         for (const { x, y, z } of [match.ball, ...match.players]) {
           assert.ok(Math.abs(x) <= halfLength && Math.abs(z) <= halfWidth && y >= 0)
         }

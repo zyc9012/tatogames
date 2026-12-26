@@ -46,6 +46,9 @@ export interface Motion {
   // Climbing steps through the air, and whirling with the ball held out.
   stairs: boolean
   whirling: boolean
+  // On the step of a trolley, and with both arms stuck inside a swim ring.
+  riding: boolean
+  pinned: boolean
   // Celebrating after a basket or a win, or dejected after a loss.
   mood: 'none' | 'joy' | 'gloom'
   // Seconds since the last pass, for the follow-through.
@@ -164,6 +167,20 @@ function dunk({ t, length, cannonball }: Motion): Pose {
   }
 }
 
+// Balancing on a step with both hands on the bar.
+function ride({ clock, speed }: Motion): Pose {
+  const rock = Math.sin(clock * 9) * Math.min(1, speed / 8)
+  return {
+    joints: {
+      spine: [0.3, 0, 0.04 * rock], chest: [0.1, 0, 0], head: [-0.32, 0, 0],
+      ...pair('armL', 'armR', [-1.05, 0, 0.2]), ...pair('foreL', 'foreR', [-0.6, 0, 0]),
+      legL: [-0.45, 0, 0.06], shinL: [0.75 + 0.06 * rock, 0, 0], footL: [-0.3, 0, 0],
+      legR: [0.25 + 0.3 * rock, 0, -0.06], shinR: [0.55, 0, 0], footR: [0.1, 0, 0],
+    },
+    mouth: 0.3 + 0.5 * Math.min(1, speed / 8), brow: 0.4,
+  }
+}
+
 // Up one unseen step after another, with the ball held high.
 function climb(motion: Motion): Pose {
   const u = clamp01(motion.t / motion.length)
@@ -257,6 +274,17 @@ function rise(motion: Motion): Pose {
 // The pose an action calls for right now. The rig eases towards it, which
 // blends actions together and gives every move some follow-through.
 export function poseFor(motion: Motion): Pose {
+  const pose = motion.riding ? ride(motion) : actionPose(motion)
+  if (!motion.pinned) return pose
+  // Arms flat against the sides, wrists flapping.
+  const flap = 0.5 * Math.sin(motion.clock * 26)
+  return {
+    ...pose, mouth: 0.9, brow: 0.9,
+    joints: { ...pose.joints, ...pair('armL', 'armR', [0.05, 0, 0.1]), ...pair('foreL', 'foreR', [-0.35 + 0.2 * flap, 0, 0.1]), handL: [flap, 0, 0], handR: [-flap, 0, 0] },
+  }
+}
+
+function actionPose(motion: Motion): Pose {
   switch (motion.action) {
     case 'dunk': return motion.stairs ? climb(motion) : dunk(motion)
     case 'hang': case 'grab': return hang(motion)

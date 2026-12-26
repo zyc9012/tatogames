@@ -180,7 +180,7 @@ export class Ball {
       Object.assign(this, { y: lid.y + 0.1, vx: this.vx * 0.4 - end * 1.7, vy: Math.max(1.8, speed * 0.5) })
       this.net = 0
       this.touched = true
-      lid.vine -= 0.55
+      lid.knock()
       hit('rim', speed)
       return null
     }

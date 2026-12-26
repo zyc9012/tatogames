@@ -39,9 +39,12 @@ export function shed(match: Match, hoop: Hoop) {
 }
 
 // What the pass button would do for a player without the ball.
-export function handOffer(match: Match, player: Player): 'drop' | 'lift' | 'grab' | 'call' {
-  if (player.hoop) return 'drop'
+export function handOffer(match: Match, player: Player): 'drop' | 'lift' | 'take' | 'mount' | 'leave' | 'grab' | 'call' {
+  if (player.ride) return 'leave'
+  if (player.hoop || player.prop) return 'drop'
   if (nearest(match, player)) return 'lift'
+  const prop = match.props.near(player)
+  if (prop) return prop.kind === 'trolley' ? 'mount' : 'take'
   return Math.abs(player.x - hoopOf(player).x * -1) < 1.3 && Math.abs(player.z) < 1.1 && match.stack(other(player.side)).length > 0
     ? 'grab' : 'call'
 }
@@ -63,14 +66,13 @@ function carry(match: Match, player: Player, hoop: Hoop) {
   match.cue('lift', player)
 }
 
-// Lets a carried hoop fall, or knocks it away along the given heading.
-export function dropHoop(player: Player, angle: number | null = null) {
-  const { hoop } = player
-  if (!hoop) return
-  player.hoop = null
+// Lets whatever a player carries fall, or knocks it away along the given heading.
+export function emptyHands(player: Player, angle: number | null = null) {
+  const { hoop, prop } = player
   const push = angle === null ? 0.6 : 3
   const way = angle ?? player.facing
-  hoop.release(Math.sin(way) * push, angle === null ? 0 : 2.4, Math.cos(way) * push)
+  player.hoop = null
+  for (const load of [hoop, prop]) load?.release(Math.sin(way) * push, angle === null ? 0 : 2.4, Math.cos(way) * push)
 }
 
 // Throws a carried hoop at the ladder the player scores on. Range and timing

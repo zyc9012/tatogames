@@ -26,7 +26,7 @@ export class Pontoon extends Venue {
     // Whatever lies loose rolls downhill, and people drift a little.
     const { ball } = match
     if (!match.holder && !ball.leg && ball.y < ballRadius + 0.06) ball.vx += this.lean * 2.6 * dt
-    for (const hoop of match.hoops) if (hoop.loose && hoop.y < 0.1) hoop.vx += this.lean * 3.4 * dt
+    for (const thing of match.litter) if (thing.y < 0.2) thing.vx += this.lean * 3.4 * dt
     for (const player of match.players) if (player.y === 0) player.x += this.lean * 0.32 * dt
   }
 
