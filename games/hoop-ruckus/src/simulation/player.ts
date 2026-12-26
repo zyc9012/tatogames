@@ -6,7 +6,9 @@ import { rideSpeed, type Prop } from './props.ts'
 import type { AttackId, Traits } from './roster.ts'
 
 export type Action =
-  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'charge' | 'grab' | 'attack' | 'spin' | 'stagger' | 'down' | 'rise'
+  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'charge' | 'grab' | 'attack' | 'spin' | 'stagger' | 'down' | 'rise' |
+  // Standing on a teammate's shoulders
+  'aloft'
 
 export interface Input { x: number; z: number; run: boolean; shoot: boolean; pass: boolean; shove: boolean }
 export const idle: Input = { x: 0, z: 0, run: false, shoot: false, pass: false, shove: false }
@@ -28,7 +30,7 @@ const lasts = { pass: 0.2, spin: 0.38, stagger: 0.55, down: 0.95, rise: 0.36, ha
 // How much of a player's speed they can steer with, and how quickly (m/s²).
 const control: Record<Action, readonly [number, number]> = {
   free: [1, 42], pass: [0.75, 30], spin: [1.18, 46], jump: [1, 6], shoot: [0.6, 5],
-  dunk: [0, 0], hang: [0, 0], charge: [0, 0], grab: [0, 0], attack: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
+  dunk: [0, 0], hang: [0, 0], charge: [0, 0], grab: [0, 0], aloft: [0, 0], attack: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
 }
 
 export interface Stats {
@@ -53,6 +55,9 @@ export interface Leap {
   stairs: boolean
   // An alley-oop leaves the ground without the ball and meets it on the way.
   oop: boolean
+  // Thrown by a teammate, in a higher arc, and perhaps to grab the hoop rather than dunk.
+  flung?: boolean
+  steal?: boolean
 }
 
 export const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -85,6 +90,12 @@ export class Player {
   prop: Prop | null = null
   ring: Prop | null = null
   ride: Prop | null = null
+
+  // The teammate on their shoulders, the one whose shoulders they stand on, and where the
+  // one in charge of the pair wants the legs to go.
+  above: Player | null = null
+  below: Player | null = null
+  steer = { x: 0, z: 0 }
 
   // 1 dribbles with the right hand, -1 with the left. A crossover slides between them.
   hand = 1
@@ -192,11 +203,23 @@ export class Player {
     Object.assign(this, {
       x, z, y: 0, vx: 0, vy: 0, vz: 0, facing: heading(this.side) * Math.PI / 2,
       hoop: null, cooldown: 0, shield: 0, running: false, runUp: 0, soaring: false, slide: 0,
-      crouch: 0, leapt: false, prop: null, ring: null, ride: null,
+      crouch: 0, leapt: false, prop: null, ring: null, ride: null, above: null, below: null,
     })
   }
 
+  // Ends a team-up, from either end of it.
+  part() {
+    if (this.above) this.above.below = null
+    if (this.below) this.below.above = null
+    this.above = this.below = null
+  }
+
   begin(action: Action) {
+    const top = this.above
+    if (this.below ? action !== 'aloft' : action !== 'free') this.part()
+    // Without shoulders under them, whoever was on top starts to fall.
+    if (top && !top.below) top.begin('jump')
+
     this.action = action
     this.t = 0
     this.struck = false
@@ -254,7 +277,7 @@ export class Player {
     if (!flying) this.running = input.run && push > 0.5 && !riding && (this.action === 'free' || this.action === 'pass')
 
     // In the air a player keeps the speed they left the floor with, and can only bend it.
-    const load = holding ? 0.94 : this.hoop || this.prop || this.ring ? 0.88 : 1
+    const load = this.above ? 0.85 : holding ? 0.94 : this.hoop || this.prop || this.ring ? 0.88 : 1
     const ground = riding ? rideSpeed : (this.running ? this.topSpeed : this.walkSpeed) * load
     const top = grip * (flying ? Math.max(2.4, this.launch) : ground)
     // Anyone faster than a walk skids: they stop and turn more slowly.

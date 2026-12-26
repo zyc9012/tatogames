@@ -4,6 +4,7 @@ import type { Prop } from '../simulation/props.ts'
 import type { Match } from '../simulation/match.ts'
 import { gravity, idle, type Input, type Player } from '../simulation/player.ts'
 import { attacks, stance } from '../simulation/attacks.ts'
+import { canTeamUp, flingTarget } from '../simulation/duo.ts'
 import { stepUp } from '../simulation/moves.ts'
 import { dunkHoop, dunkRange, expected, ready } from '../simulation/shooting.ts'
 
@@ -78,6 +79,9 @@ export class Brain {
   private toy: Prop | null = null
   private looking = 0
   private lugging = 0
+  // Seconds left to reach a teammate and climb up, and seconds spent up there.
+  private pairing = 0
+  private up = 0
 
   constructor(match: Match, me: Player, skill: Skill) {
     this.match = match
@@ -91,6 +95,9 @@ export class Brain {
     this.wait -= dt
     this.roam -= dt
     this.waited = holder && holder.side !== me.side ? this.waited + dt : 0
+
+    this.up = me.above || me.below ? this.up + dt : 0
+    if (this.up) return this.tower(dt)
 
     // Inside a swim ring all there is to do is struggle, and keep running about.
     if (me.ring) return { ...this.go(holder && holder !== me ? holder : ball), shoot: this.chance(5, dt) }
@@ -109,7 +116,21 @@ export class Brain {
     const side = holder?.side ?? passing?.side
     if (side === undefined) return this.chase(dt)
     if (side !== me.side) return this.defend(dt, holder ?? match.mate(passing!))
-    return this.support()
+    return this.support(dt)
+  }
+
+  // Decides for both halves of a team-up: walk in, then dunk or be thrown at the hoop.
+  private tower(dt: number): Input {
+    const { match, me } = this
+    const goal = { x: heading(me.side) * hoopX, z: 0 }
+    if (match.holder !== me) return { ...idle, pass: this.up > 1.2 }
+
+    const range = me.distance(goal)
+    const walk = this.go({ x: goal.x - heading(me.side), z: 0 })
+    if (range < 1.8) return { ...walk, shoot: true }
+    const pressed = me.distance(this.nearest(me)) < 1.6
+    const ready = this.up > 0.5 && flingTarget(match, me) !== null
+    return { ...walk, shove: ready && this.chance(pressed ? 6 : range < 6 ? 2.2 : 0.8, dt) }
   }
 
   // Fetches and uses whatever the crowd has thrown in. Returns null to play on.
@@ -354,15 +375,23 @@ export class Brain {
   }
 
   // Finds open space while a teammate has the ball.
-  private support(): Input {
-    const { match, me } = this
+  private support(dt: number): Input {
+    const { match, me, skill } = this
     const from = match.holder ?? match.last ?? me
     const guard = me.distance(this.nearest(me))
     // Someone told to guard waits behind the play, ready for a turnover.
     if (this.plan === 'guard') return this.go({ x: Math.min(4, Math.max(-4, from.x * 0.5 - heading(me.side) * 2)), z: -from.z * 0.3 })
 
+    // Now and then run up to climb on, or be climbed on. A person decides that for themselves.
+    this.pairing -= dt
+    if (this.pairing > 0 && match.holder) {
+      return this.go(match.holder, { pass: canTeamUp(match, me) && Math.floor(match.time * 8) % 2 === 0 })
+    }
+
     if (this.roam <= 0 || (guard < 0.9 && this.roam < 0.6)) {
       this.roam = match.random.between(1, 1.9)
+      const range = Math.abs(from.x - heading(me.side) * hoopX)
+      if (!this.partnered && range < 8 && match.random.next() < skill.flair * 0.3) this.pairing = 1.5
       let best = -Infinity
 
       for (const [range, angle] of this.plan === 'attack' ? spots.slice(0, 4) : spots) {

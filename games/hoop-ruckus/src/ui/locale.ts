@@ -53,6 +53,7 @@ const en = {
 
   move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', pass: 'Pass', spin: 'Spin',
   lift: 'Pick up', drop: 'Drop', grab: 'Grab', pull: 'Keep holding', climb: 'Climb', throw: 'Throw',
+  teamUp: 'Team up', hopDown: 'Hop down', fling: 'Fling!',
   take: 'Pick up', mount: 'Get on', leave: 'Get off', boost: 'Boost', wriggle: 'Wriggle!',
   jump: 'Jump', call: 'Call for it', again: 'Air jump', fight: 'Fight', stick: 'Move with this stick',
   attacks: {
@@ -66,7 +67,7 @@ const en = {
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
     dunk: 'Dunk!', oop: 'Alley-oop!', cannonball: 'Cannonball!', three: 'From deep!', basket: 'Bucket!',
-    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the wall!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', stir: 'Wind getting up!', bell: 'The table is about to turn!', sprout: 'Vines on the hoops!', shush: 'Shhh! No fighting for you!', dark: 'Shhh! Lights out!', rattle: 'Trapdoor!', limelight: 'Showstopper!', chime: 'Jump before it strikes!', slip: 'Slipped!', ringed: 'Ringed!', plugged: 'Hoop shut!', wreck: 'Sundae driver!', overtime: 'Next basket wins!',
+    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the wall!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', stir: 'Wind getting up!', bell: 'The table is about to turn!', sprout: 'Vines on the hoops!', shush: 'Shhh! No fighting for you!', dark: 'Shhh! Lights out!', rattle: 'Trapdoor!', limelight: 'Showstopper!', chime: 'Jump before it strikes!', slip: 'Slipped!', fling: 'Heave-ho!', ringed: 'Ringed!', plugged: 'Hoop shut!', wreck: 'Sundae driver!', overtime: 'Next basket wins!',
   },
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
   hoops: (team: string, count: number) => `${team}: ${count} of 6 hoops`,
@@ -88,6 +89,7 @@ const en = {
   shotHelp: 'Hold Shoot to jump and let go at the top, when the marker crosses the bright band. Shots go for the lowest hoop. Hold ↑, or push the stick up, to aim for the top one instead: it is harder to hit, but the ball falls through every hoop below. Press Shoot on the run near the hoop to dunk.',
   oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop, or call for the ball there and finish one yourself. Hold the ball too long and both rivals close in on you, which leaves your teammate free.',
   planHelp: 'Press Q or U, or tap the Teammate button, to change what your teammate does. Attack keeps them near the hoops, waiting for a pass. Guard keeps them back to protect your end. Fetch hoops sends them after fallen hoops and the ones on the other ladder.',
+  duoHelp: 'Stand right beside your teammate without the ball and press Pass to team up. The stronger of you carries the other, the ball goes to whoever is on top, and you steer the pair. From up there Shoot goes over any defender, and Fight flings the one on top: with the ball to dunk on the top hoop, without it to pull at theirs. One good shove brings you both down.',
   ruckus: 'Ruckus',
   fightHelp: 'Every player has four attacks on the same button: one standing, one running, one in the air, and one out of the crouch just after landing or getting up. From standing, most only rock a steady player back, but hit them again while they stumble and they lose the ball. A running attack usually knocks it loose at once. Low moves pass under anyone in the air, and hitting the wall floors anybody. Spin just as an attack arrives and the attacker stumbles instead.',
   airHelp: 'Everyone can jump a second time in the air. Without the ball, press Jump again. With it, press Spin: near the hoops that becomes a dunk on a higher board, if your player can reach it.',
@@ -181,6 +183,7 @@ const zh: typeof en = {
 
   move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', pass: '传球', spin: '转身',
   lift: '捡起', drop: '放下', grab: '抓筐', pull: '按住别放', climb: '上爬', throw: '投掷',
+  teamUp: '叠罗汉', hopDown: '跳下来', fling: '抛出去！',
   take: '捡起', mount: '骑上', leave: '下车', boost: '加速', wriggle: '挣脱！',
   jump: '起跳', call: '要球', again: '二段跳', fight: '动手', stick: '拖动摇杆移动',
   attacks: {
@@ -194,7 +197,7 @@ const zh: typeof en = {
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
     dunk: '扣篮！', oop: '空中接力！', cannonball: '炸弹扣篮！', three: '远投命中！', basket: '进球！',
-    block: '盖帽！', ankles: '晃倒了！', slam: '撞墙了！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', stir: '起风了！', bell: '转盘要转了！', sprout: '藤蔓爬上篮筐了！', shush: '嘘！你们不许动手！', dark: '嘘！熄灯了！', rattle: '活板门要开了！', limelight: '全场焦点！', chime: '要敲钟了，快跳！', slip: '滑倒了！', ringed: '套住了！', plugged: '篮筐被堵住了！', wreck: '翻车了！', overtime: '下一球定胜负！',
+    block: '盖帽！', ankles: '晃倒了！', slam: '撞墙了！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', stir: '起风了！', bell: '转盘要转了！', sprout: '藤蔓爬上篮筐了！', shush: '嘘！你们不许动手！', dark: '嘘！熄灯了！', rattle: '活板门要开了！', limelight: '全场焦点！', chime: '要敲钟了，快跳！', slip: '滑倒了！', fling: '走你！', ringed: '套住了！', plugged: '篮筐被堵住了！', wreck: '翻车了！', overtime: '下一球定胜负！',
   },
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
   hoops: (team, count) => `${team}：篮筐 ${count} / 6`,
@@ -216,6 +219,7 @@ const zh: typeof en = {
   shotHelp: '按住投篮起跳，标记经过亮色区域（最高点）时松开。普通投篮瞄准最低的篮筐。按住 ↑ 或把摇杆推向上方，就会瞄准最高的篮筐：更难命中，但球会穿过下面所有的篮筐。跑动中靠近篮筐按投篮即可扣篮。',
   oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。你在篮下空位时要球，也能亲自完成。持球太久，两名对手会一起围上来，这时队友就空了。',
   planHelp: '按 Q 或 U，或点一下“队友”按钮，可以改变队友的打法。“进攻”让他守在篮下等传球；“防守”让他留在后场保护你们这一端；“抢篮筐”让他去捡掉落的篮筐，或抢对方梯子上的。',
+  duoHelp: '没有球时，紧挨着队友按传球就能叠罗汉：力气大的在下面，球交给上面的人，两人由你一起操控。站在上面投篮，谁也挡不住；按动手则把上面的人抛出去，有球就扣最高的篮筐，没球就去抓对方的篮筐。只要被狠狠推一下，两个人都会摔下来。',
   ruckus: '混战',
   fightHelp: '每名球员都有四种招式，用同一个键：站立、跑动、空中，以及刚落地或刚起身蹲着的那一瞬间。站着出招大多只会让站稳的对手后退，但趁他踉跄时再来一下，球就会掉。跑动中的招式通常能直接把球撞掉。低位招式打不到空中的人，被打到墙上则必定倒地。在对方出招的瞬间转身，踉跄的就是他。',
   airHelp: '每个人都能在空中再跳一次。没有球时再按一次起跳；持球时按转身。如果离篮筐够近、跳得够高，就会变成更高一块篮板上的扣篮。',

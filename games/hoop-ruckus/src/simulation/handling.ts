@@ -1,4 +1,5 @@
 import { other, type Side } from './court.ts'
+import { canTeamUp } from './duo.ts'
 import { boardCount, slotCount, slotHeight, type Hoop, type Perch } from './hoops.ts'
 import type { Match } from './match.ts'
 import { hoopOf } from './moves.ts'
@@ -39,14 +40,15 @@ export function shed(match: Match, hoop: Hoop) {
 }
 
 // What the pass button would do for a player without the ball.
-export function handOffer(match: Match, player: Player): 'drop' | 'lift' | 'take' | 'mount' | 'leave' | 'grab' | 'call' {
+export function handOffer(match: Match, player: Player): 'drop' | 'lift' | 'take' | 'mount' | 'leave' | 'grab' | 'teamUp' | 'hopDown' | 'call' {
+  if (player.above || player.below) return 'hopDown'
   if (player.ride) return 'leave'
   if (player.hoop || player.prop) return 'drop'
   if (nearest(match, player)) return 'lift'
   const prop = match.props.near(player)
   if (prop) return prop.kind === 'trolley' ? 'mount' : 'take'
-  return Math.abs(player.x - hoopOf(player).x * -1) < 1.3 && Math.abs(player.z) < 1.1 && match.stack(other(player.side)).length > 0
-    ? 'grab' : 'call'
+  if (Math.abs(player.x - hoopOf(player).x * -1) < 1.3 && Math.abs(player.z) < 1.1 && match.stack(other(player.side)).length > 0) return 'grab'
+  return canTeamUp(match, player) ? 'teamUp' : 'call'
 }
 
 function nearest(match: Match, player: Player) {

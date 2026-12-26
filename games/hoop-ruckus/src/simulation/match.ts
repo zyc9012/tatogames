@@ -4,6 +4,7 @@ import { venues } from '../maps/venues.ts'
 import { attacks, connects, crouch, strike } from './attacks.ts'
 import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
+import { follow, share, teamUp } from './duo.ts'
 import { dangle, emptyHands, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
 import { hangHoops, worth, type Hoop } from './hoops.ts'
 import { airShot, boost, jumpAgain, leapAt, pass, plan, release, shoot, spin } from './moves.ts'
@@ -22,7 +23,7 @@ export type CueType =
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'sneeze' | 'bag' | 'encore' | 'toll' | 'scorch' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
   'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'sprout' | 'torn' | 'shush' | 'lights' | 'topple' | 'rattle' | 'trap' | 'vanish' | 'limelight' | 'tock' | 'chime' | 'strike' |
-  'incoming' | 'thud' | 'take' | 'hurl' | 'ringed' | 'wriggle' | 'freed' | 'plugged' | 'popped' | 'boing' | 'burst' | 'mount' | 'boost' | 'crash' | 'wreck' | 'fetched' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
+  'incoming' | 'thud' | 'take' | 'hurl' | 'ringed' | 'wriggle' | 'freed' | 'plugged' | 'popped' | 'boing' | 'burst' | 'teamup' | 'fling' | 'mount' | 'boost' | 'crash' | 'wreck' | 'fetched' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
@@ -51,7 +52,7 @@ export type Plan = typeof plans[number]
 
 const clamp = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value))
 
-type Press = Pick<Input, 'shoot' | 'pass' | 'shove'>
+export type Press = Pick<Input, 'shoot' | 'pass' | 'shove'>
 const none: Press = { shoot: false, pass: false, shove: false }
 
 export class Match {
@@ -218,6 +219,16 @@ export class Match {
     return this.drag !== null && player.side === this.drag.side && this.time < this.drag.until
   }
 
+  // Whether a person plays this player.
+  plays(player: Player) {
+    return this.human && player.index === this.control
+  }
+
+  // Remembers who set up a basket that may be about to happen.
+  credit(from: Player, to: Player) {
+    this.feed = { from, to, until: this.time + 4 }
+  }
+
   rivals(player: Player) {
     return this.players.filter(p => p.side !== player.side)
   }
@@ -296,6 +307,7 @@ export class Match {
 
     for (const player of this.players) this.act(player, input)
     this.separate()
+    for (const player of this.players) if (player.below) follow(player)
     this.contact()
     this.dropBags()
     this.moveBall()
@@ -314,7 +326,7 @@ export class Match {
   }
 
   private act(player: Player, human: Input) {
-    const mine = this.human && player.index === this.control
+    const mine = this.plays(player)
     let input = idle
     let pressed = none
 
@@ -348,6 +360,13 @@ export class Match {
     player.cooldown = Math.max(0, player.cooldown - dt)
     player.shield = Math.max(0, player.shield - dt)
     player.crouch = Math.max(0, player.crouch - dt)
+    // Two people on one pair of legs share them.
+    if (player.above || player.below) {
+      input = share(this, player, input, pressed)
+      pressed = none
+      if (player.below) return
+    }
+
     const holding = this.holder === player
     if (player.action === 'free' || player.action === 'shoot') player.high = input.z < -0.4
 
@@ -378,7 +397,8 @@ export class Match {
           else if (offer === 'grab') {
             player.jump('jump')
             this.cue('jump', player)
-          } else if (mine) this.called = this.time
+          } else if (offer === 'teamUp') teamUp(this, player)
+          else if (mine) this.called = this.time
         }
         break
 
@@ -467,7 +487,7 @@ export class Match {
     Object.assign(player, leapAt(player, leap, share))
     player.vx = (leap.to.x - leap.from.x) / leap.seconds
     player.vz = (leap.to.z - leap.from.z) / leap.seconds
-    player.facing = player.bearing({ x: heading(player.side) * hoopX, z: 0 })
+    player.facing = player.bearing({ x: Math.sign(leap.hoop.x) * hoopX, z: 0 })
 
     if (leap.oop && this.holder === null && share > 0.55) {
       const hands = player.carry()
@@ -476,6 +496,15 @@ export class Match {
     }
 
     if (share < 1) return
+    if (leap.steal && leap.hoop.perch) {
+      player.begin('grab')
+      player.grip = leap.hoop
+      player.vx = player.vy = player.vz = 0
+      // A little longer than usual to get hold of the button.
+      player.t = -0.5
+      this.cue('grab', player)
+      return
+    }
     if (this.holder !== player || !leap.hoop.perch) {
       player.begin('jump')
       player.vy = 0
@@ -550,7 +579,7 @@ export class Match {
       for (const b of this.players) {
         if (b.index <= a.index || !a.standing || !b.standing || Math.abs(a.y - b.y) > 1.2) continue
         if (a.action === 'dunk' || b.action === 'dunk' || a.action === 'charge' || b.action === 'charge') continue
-        if (a.action === 'grab' || b.action === 'grab') continue
+        if (a.action === 'grab' || b.action === 'grab' || a.below || b.below) continue
 
         const distance = a.distance(b)
         const overlap = playerRadius * 2 - distance
@@ -635,6 +664,8 @@ export class Match {
     const force = attack.force + 0.7 * player.traits.power - 0.4 * rival.traits.power
     const floored = attack.floors || force > 6.4 || rival.y > 0.05
 
+    this.topple(rival, angle)
+
     // The ball comes loose from a fall, a follow-up or someone much stronger. Attacks
     // from standing mostly just rock a steady handler back.
     const loose = floored || this.random.next() < attack.strips || rival.action === 'stagger' || rival.action === 'charge' || edge > 2
@@ -658,6 +689,7 @@ export class Match {
 
   // Rocks someone on their feet, without costing them the ball.
   rock(player: Player, angle: number, speed: number) {
+    this.topple(player, angle)
     player.vx = Math.sin(angle) * speed
     player.vz = Math.cos(angle) * speed
     player.begin('stagger')
@@ -684,8 +716,17 @@ export class Match {
     this.cue('slip', player)
   }
 
+  // Hitting either half of a team-up brings the other half down too.
+  private topple(player: Player, angle: number) {
+    const partner = player.above ?? player.below
+    if (!partner) return
+    player.part()
+    this.floor(partner, angle, 3)
+  }
+
   // Knocks the ball and anything else out of someone's hands.
   disarm(player: Player, angle: number) {
+    this.topple(player, angle)
     if (this.holder === player) this.spill(player, angle)
     emptyHands(player, angle)
   }
@@ -834,7 +875,7 @@ export class Match {
     let best: Player | null = null
     let near = Infinity
     for (const player of this.players) {
-      if (player.action !== 'free' && player.action !== 'jump') continue
+      if (player.action !== 'free' && player.action !== 'jump' && player.action !== 'aloft') continue
       if (player.hoop || player.prop || player.ring || (this.claim && player.side !== this.claim.side)) continue
       if (player === this.last && ball.age < 0.35) continue
       if (skipping && player.side === this.last?.side) continue
@@ -850,8 +891,10 @@ export class Match {
     if (best) this.take(best)
   }
 
-  private take(player: Player) {
+  private take(catcher: Player) {
     const { ball, last, shot } = this
+    // Whatever the one underneath catches goes straight up.
+    const player = catcher.above ?? catcher
     // Red-hot off a Hot Rivet, the ball jumps straight out of a rival's hands.
     if (this.time < this.hot && last && player.side !== last.side && !this.claim) {
       this.hot = -Infinity

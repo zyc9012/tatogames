@@ -125,6 +125,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'sprout': if (cue.x > 0) flash(calls.sprout, 'hint'); break
     case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'incoming': flash(t.props[cue.prop!], 'hint'); break
+    case 'fling': flash(calls.fling, toneOf(match, player!.side)); break
     case 'ringed': flash(calls.ringed, toneOf(match, player!.side === 0 ? 1 : 0)); break
     // `power` is the side that scores in the hoop, so it is bad news for them.
     case 'plugged': flash(calls.plugged, toneOf(match, cue.power === 0 ? 1 : 0)); break
@@ -160,9 +161,12 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
 
   // The three action buttons do different jobs with and without the ball.
   const me = match.players[match.control]!
+  const top = me.below ? me : me.above
   const holding = match.holder === me
   const offer = offered(match, me)
-  const labels = holding
+  const labels = top
+    ? { pass: t.hopDown, shoot: match.holder === top ? t.shoot : t.jump, shove: t.fling }
+    : holding
     ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.ride ? t.boost : me.y > 0.02 ? t.again : t.spin }
     : me.ring
       ? { pass: t.wriggle, shoot: t.wriggle, shove: t.wriggle }
@@ -175,7 +179,7 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   for (const [action, items] of Object.entries(hints)) {
     for (const item of items) set(item, labels[action as keyof typeof labels])
   }
-  document.body.classList.toggle('primed', holding && offer === 'skill')
+  document.body.classList.toggle('primed', holding && !top && offer === 'skill')
 
   // Calling only does something while the teammate has the ball.
   const calling = !holding && !me.ring && me.action !== 'grab' && handOffer(match, me) === 'call'

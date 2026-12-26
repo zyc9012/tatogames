@@ -49,6 +49,8 @@ export interface Motion {
   // On the step of a trolley, and with both arms stuck inside a swim ring.
   riding: boolean
   pinned: boolean
+  // Holding the ankles of someone on their shoulders.
+  carrying: boolean
   // Celebrating after a basket or a win, or dejected after a loss.
   mood: 'none' | 'joy' | 'gloom'
   // Seconds since the last pass, for the follow-through.
@@ -167,6 +169,19 @@ function dunk({ t, length, cannonball }: Motion): Pose {
   }
 }
 
+// Knees soft and arms out, on somebody's shoulders.
+function balance({ clock, holding }: Motion): Pose {
+  const sway = Math.sin(clock * 3.4)
+  return {
+    joints: {
+      hips: [0, 0, 0.05 * sway], spine: [0.1, 0, -0.07 * sway], chest: [0, 0, -0.05 * sway], head: [-0.05, 0, 0.05 * sway],
+      ...(holding ? {} : { armL: [-0.3, 0, 1.35 + 0.22 * sway], armR: [-0.3, 0, -1.35 + 0.22 * sway], ...pair('foreL', 'foreR', [-0.25, 0, 0]) }),
+      ...pair('legL', 'legR', [-0.32, 0, 0.16]), ...pair('shinL', 'shinR', [0.55, 0, 0]), ...pair('footL', 'footR', [-0.22, 0, -0.14]),
+    },
+    mouth: 0.5, brow: 0.7,
+  }
+}
+
 // Balancing on a step with both hands on the bar.
 function ride({ clock, speed }: Motion): Pose {
   const rock = Math.sin(clock * 9) * Math.min(1, speed / 8)
@@ -275,6 +290,7 @@ function rise(motion: Motion): Pose {
 // blends actions together and gives every move some follow-through.
 export function poseFor(motion: Motion): Pose {
   const pose = motion.riding ? ride(motion) : actionPose(motion)
+  if (motion.carrying) return { ...pose, joints: { ...pose.joints, ...pair('armL', 'armR', [-2.75, 0, 0.32]), ...pair('foreL', 'foreR', [-0.75, 0, 0]), head: [0.05, 0, 0] }, brow: -0.4 }
   if (!motion.pinned) return pose
   // Arms flat against the sides, wrists flapping.
   const flap = 0.5 * Math.sin(motion.clock * 26)
@@ -288,6 +304,7 @@ function actionPose(motion: Motion): Pose {
   switch (motion.action) {
     case 'dunk': return motion.stairs ? climb(motion) : dunk(motion)
     case 'hang': case 'grab': return hang(motion)
+    case 'aloft': return balance(motion)
     case 'charge': return motion.whirling ? twirl(motion) : barge(motion)
     case 'attack': return attackPoses[motion.attack](motion)
     case 'spin': return spin(motion)

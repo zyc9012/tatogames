@@ -41,7 +41,7 @@ const turn = new Quaternion()
 
 const resting: Motion = {
   action: 'free', attack: 'shove', t: 0, length: 1, crouched: false, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
-  holding: false, guarding: false, cannonball: false, stairs: false, whirling: false, riding: false, pinned: false, mood: 'none', passed: 9,
+  holding: false, guarding: false, cannonball: false, stairs: false, whirling: false, riding: false, pinned: false, carrying: false, mood: 'none', passed: 9,
 }
 
 // Cosmetic state per player that the simulation has no use for.
@@ -330,6 +330,15 @@ export class View {
       case 'scorch':
         particles.burst(cue.player!.carry(), 18, [0xff7a1f, 0xffd23d, 0xff4a1a], { size: 0.055, up: 3, out: 2.4, life: 0.45 })
         break
+      case 'teamup':
+        waves.add(cue.x, cue.z, 1.3, 0xffe04d)
+        this.cheer = Math.max(this.cheer, 0.6)
+        break
+      case 'fling':
+        waves.add(cue.x, cue.z, 1.7, 0xffffff)
+        particles.burst({ x: cue.x, y: cue.y, z: cue.z }, 18, [0xffffff, 0xffe04d], { size: 0.07, up: 2.5, out: 2.4, life: 0.5, weight: 3 })
+        this.cheer = 1
+        break
       case 'thud':
         particles.burst(floor, 8, dust, { size: 0.07, up: 0.8, out: 1.6, life: 0.4, weight: -0.3 })
         break
@@ -538,7 +547,7 @@ export class View {
       action: player.action, attack: player.attack, t: player.t + lag, length: player.length, crouched: player.crouch > 0, speed, running: player.running, stride: actor.stride, clock: this.clock + player.index * 2.3,
       airborne: !grounded, rising: player.vy > 0, holding, guarding: holder !== null && holder.side !== player.side,
       cannonball: player.leap?.cannonball ?? false, stairs: player.leap?.stairs ?? false,
-      whirling: player.action === 'charge' && player.traits.skill === 'spincycle', riding: player.ride !== null, pinned: player.ring !== null, mood, passed: actor.passed,
+      whirling: player.action === 'charge' && player.traits.skill === 'spincycle', riding: player.ride !== null, pinned: player.ring !== null, carrying: player.above !== null, mood, passed: actor.passed,
     }), dt, player.action === 'attack' ? 42 : 22)
 
     const x = player.x + player.vx * lag
@@ -628,7 +637,8 @@ export class View {
     ring.scale.setScalar(pulse)
     arcs.forEach((arc, i) => arc.material.color.set(holding && i < me.steps ? 0x3fe0f5 : 0xffe04d))
     pointer.material.color.set(primed ? 0x3fe0f5 : 0xffe04d)
-    chevron.position.y = me.y + me.traits.height * 1.02 + 0.5 + (reduceMotion.matches ? 0 : 0.05 * Math.sin(this.clock * 5))
+    const head = me.above ?? me
+    chevron.position.y = head.y + head.traits.height * 1.02 + 0.5 + (reduceMotion.matches ? 0 : 0.05 * Math.sin(this.clock * 5))
     this.mate.position.set(mate.x + mate.vx * lag, 0.024, mate.z + mate.vz * lag)
   }
 

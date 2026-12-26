@@ -453,10 +453,16 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   left: 50%;
   bottom: var(--bottom);
   transform: translateX(-50%);
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: .3em;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
   padding: .4em 1em;
   border-radius: 1em;
   background: #12324ac7;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .hints .plan { padding-left: 1em; border-left: 2px solid #ffffff38; }

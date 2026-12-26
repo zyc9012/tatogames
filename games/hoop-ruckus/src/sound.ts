@@ -258,6 +258,8 @@ export function play(cue: Cue) {
     case 'tock': tone(out, 'triangle', 340, 190, now, 0.06, 0.1); break
     case 'chime': [0, 0.45, 0.9].forEach((at, i) => { tone(out, 'triangle', 700 + i * 90, 690 + i * 90, now + at, 0.3, 0.13); hiss(out, 'bandpass', 2600, 2200, now + at, 0.04, 0.12) }); break
     case 'strike': [98, 196, 233, 294, 392, 523].forEach((f, i) => tone(out, 'sine', f, f * 0.996, now, 2.6 - i * 0.3, 0.42 / (i * 0.6 + 1))); hiss(out, 'bandpass', 1800, 900, now, 0.08, 0.3); break
+    case 'teamup': [392, 494, 587].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.07, 0.14, 0.16)); break
+    case 'fling': tone(out, 'sine', 240, 980, now, 0.4, 0.24); hiss(out, 'bandpass', 600, 2400, now, 0.35, 0.34); roar(0.24, 0.9); break
     case 'incoming': tone(out, 'triangle', 420, 900, now, 0.28, 0.14); tone(out, 'triangle', 900, 500, now + 0.28, 0.5, 0.1); break
     case 'thud': tone(out, 'sine', 130, 60, now, 0.12, Math.min(0.4, power * 0.05)); break
     case 'take': tone(out, 'triangle', 392, 523, now, 0.09, 0.14); break
