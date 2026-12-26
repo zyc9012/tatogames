@@ -12,6 +12,8 @@ const call = element('call')
 const count = element('count')
 const gauge = element('gauge')
 const finder = element('finder')
+const order = element('order')
+const planNames = document.querySelectorAll<HTMLElement>('[data-plan]')
 const hints = {
   pass: document.querySelectorAll<HTMLElement>('[data-action="pass"]'),
   shoot: document.querySelectorAll<HTMLElement>('[data-action="shoot"]'),
@@ -29,10 +31,15 @@ export const time = (seconds: number) => {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
+// The teammate's plan on screen, and when its label over their head goes away again (ms).
+let shown: string | null = null
+let orderUntil = 0
+
 export function clearHud() {
   call.replaceChildren()
   count.textContent = ''
-  gauge.hidden = finder.hidden = true
+  gauge.hidden = finder.hidden = order.hidden = true
+  shown = null
   element('announce').textContent = ''
 }
 
@@ -93,6 +100,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'gurgle': flash(calls.drain, 'hint'); break
     case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'overtime': flash(calls.overtime, 'perfect big'); break
+    case 'half': flash(t.interval, 'perfect big'); break
   }
 }
 
@@ -115,6 +123,7 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   set(clock, match.overtime ? t.overtime : time(match.clock))
   clock.classList.toggle('last', !match.overtime && match.clock <= 10)
   clock.classList.toggle('overtime', match.overtime)
+  set(element('half'), match.overtime ? '' : t.halves[match.half - 1]!)
 
   const left = Math.ceil(-match.time)
   set(count, match.time < 0 ? String(left) : match.time < 0.7 ? t.go : '')
@@ -138,6 +147,21 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   const open = calling && match.holder === match.mate(me)
   document.body.classList.toggle('callable', open)
   document.body.classList.toggle('quiet-pass', calling && !open)
+
+  // A new plan shows over the teammate's head for a moment.
+  for (const name of planNames) set(name, t.plans[match.plan])
+  if (match.plan !== shown) {
+    if (shown !== null) orderUntil = performance.now() + 1600
+    shown = match.plan
+  }
+  order.hidden = performance.now() > orderUntil || match.stopped
+  if (!order.hidden) {
+    const mate = match.mate(me)
+    const head = project(mate.x, mate.y + mate.traits.height * 1.2, mate.z)
+    set(order, t.plans[match.plan])
+    const half = order.offsetWidth / 2 + 8
+    order.style.translate = `${Math.round(Math.min(innerWidth - half, Math.max(half, head.x)))}px ${Math.round(head.y)}px`
+  }
 
   // The camera stays with the person, so point at the ball if it leaves the screen.
   const at = project(match.ball.x, match.ball.y, match.ball.z)
@@ -169,6 +193,8 @@ export function showResults(match: Match, t: Words, newBest: boolean) {
   set(away!, String(match.score[1]))
   set(awayTeam!, t.teams[rival(match.home)])
   set(element('margin'), newBest ? t.newBest : '')
+  element('margin').hidden = match.interval
+  element('rehung').hidden = !match.interval
 
   const table = document.querySelector('#results table')!
   const heads = document.createElement('tr')

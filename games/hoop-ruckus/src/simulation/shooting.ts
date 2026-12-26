@@ -1,6 +1,6 @@
 import type { Match } from './match.ts'
 import { hoopDistance, shotValue } from './court.ts'
-import { slotHeight } from './hoops.ts'
+import { slotHeight, worth, type Hoop } from './hoops.ts'
 import { gravity, type Player } from './player.ts'
 import type { SkillId } from './roster.ts'
 
@@ -47,8 +47,11 @@ function looseness(player: Player) {
   return (0.04 + 0.019 * distance + 0.02 * Math.max(0, distance - 7)) * (1.5 - 0.135 * player.traits.touch)
 }
 
+// The higher the board, the harder it is to hit.
+const climb = (hoop: Hoop | null) => 1 + 0.42 * (hoop?.perch?.board ?? 0)
+
 // A skill ignores defenders and timing, because the run-up has already paid for it.
-export const skillSpread = (player: Player) => looseness(player) * 0.5
+export const skillSpread = (player: Player, hoop: Hoop | null) => looseness(player) * climb(hoop) * 0.5
 
 // 0 with no defender in the way, up to 1 with one jumping in the shooter's face.
 export function contest(match: Match, shooter: Player) {
@@ -64,11 +67,11 @@ export function contest(match: Match, shooter: Player) {
 
 // Standard deviation in metres of where the shot crosses the rim. `late` is the
 // release in seconds after the top of the jump; early releases are negative.
-export function spread(match: Match, shooter: Player, late: number) {
+export function spread(match: Match, shooter: Player, late: number, hoop: Hoop | null = null) {
   const off = Math.abs(late)
   const timing = off < 0.04 ? 0.52 : 0.78 + 3.6 * off
   const running = 1 + 0.02 * Math.hypot(shooter.vx, shooter.vz)
-  return looseness(shooter) * timing * running * (1 + 1.15 * contest(match, shooter))
+  return looseness(shooter) * climb(hoop) * timing * running * (1 + 1.15 * contest(match, shooter))
 }
 
 // Chance that a two-dimensional normal miss stays inside the forgiving part of the rim.
@@ -76,7 +79,10 @@ export function odds(sigma: number) {
   return 1 - Math.exp(-forgiveness * forgiveness / (2 * sigma * sigma))
 }
 
-// Points per hoop a player can expect from an ordinary jump shot where they stand.
-export function expected(match: Match, shooter: Player, late = 0.07) {
-  return odds(spread(match, shooter, late)) * shotValue(shooter.side, shooter.x, shooter.z)
+// Points a player can expect from an ordinary jump shot where they stand.
+export function expected(match: Match, shooter: Player, high: boolean, late = 0.07) {
+  const hoop = match.target(shooter.side, high)
+  if (!hoop) return 0
+  const hoops = match.stack(shooter.side).filter(({ y }) => y <= hoop.y).length
+  return odds(spread(match, shooter, late, hoop)) * worth(shotValue(shooter.side, shooter.x, shooter.z), hoops)
 }

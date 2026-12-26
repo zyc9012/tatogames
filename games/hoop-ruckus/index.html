@@ -92,7 +92,7 @@
           <span class="name"></span><b class="score">0</b>
           <span class="hoops" role="img"><i></i><i></i><i></i><i></i><i></i><i></i></span>
         </div>
-        <div id="clock" role="timer">2:30</div>
+        <div class="time"><b id="clock" role="timer">1:30</b><small id="half"></small></div>
         <div class="side away">
           <b class="score">0</b><span class="name"></span>
           <span class="hoops" role="img"><i></i><i></i><i></i><i></i><i></i><i></i></span>
@@ -103,12 +103,14 @@
       <div id="count" aria-hidden="true"></div>
       <div id="gauge" aria-hidden="true" hidden><i></i><b></b></div>
       <div id="finder" aria-hidden="true" hidden><i></i></div>
+      <div id="order" aria-hidden="true" hidden></div>
       <p id="announce" class="quiet" role="status"></p>
 
       <div class="hints" aria-hidden="true">
         <span><kbd>J</kbd><span data-action="pass"></span></span>
         <span><kbd>K</kbd><span data-action="shoot"></span></span>
         <span><kbd>L</kbd><span data-action="shove"></span></span>
+        <span class="plan"><kbd>Q</kbd><span data-text="plan"></span><b data-plan></b></span>
       </div>
 
       <div id="touch">
@@ -118,6 +120,7 @@
           <button data-hold="shove" data-action="shove"></button>
           <button data-hold="shoot" data-action="shoot"></button>
         </div>
+        <button id="plan"><span data-text="plan"></span><b data-plan></b></button>
       </div>
     </div>
 
@@ -127,10 +130,12 @@
       <div id="results" hidden>
         <div class="final"><span></span><b></b><i aria-hidden="true">–</i><b></b><span></span></div>
         <p id="margin"></p>
+        <p id="rehung" data-text="rehung" hidden></p>
         <table><thead></thead><tbody></tbody></table>
       </div>
 
       <button id="resume" class="primary" data-text="resume"></button>
+      <button id="play-on" class="primary" data-text="playOn"></button>
       <button id="retry" aria-keyshortcuts="R" data-text="retry"></button>
       <button id="menu" data-text="menu"></button>
     </section>
@@ -151,6 +156,7 @@
       <p data-text="stackHelp"></p>
       <p data-text="shotHelp"></p>
       <p data-text="oopHelp"></p>
+      <p data-text="planHelp"></p>
       <h3 data-text="ruckus"></h3>
       <p data-text="shoveHelp"></p>
       <h3 data-text="hoopsTitle"></h3>

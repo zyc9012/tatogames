@@ -17,8 +17,8 @@ function drop(match: Match, by: Player, value: number) {
   match.shot = { by, value, late: 0, skill: null }
 }
 
-test('a ball scores for every hoop it drops through, up to all six', () => {
-  for (const [value, all, points] of [[2, false, 6], [3, false, 9], [2, true, 12]] as const) {
+test('the first hoop scores in full and each one below it adds a point, up to all six', () => {
+  for (const [value, all, points] of [[2, false, 4], [3, false, 5], [2, true, 7]] as const) {
     const { match, me } = practice({}, 0, true)
     if (all) {
       for (const hoop of match.hoops) {
@@ -39,7 +39,7 @@ test('a ball scores for every hoop it drops through, up to all six', () => {
 })
 
 test('a walking dunk reaches the lowest board, a run the middle and a Cannonball the top', () => {
-  for (const [how, points] of [['walk', 2], ['run', 4], ['cannonball', 6]] as const) {
+  for (const [how, points] of [['walk', 2], ['run', 3], ['cannonball', 4]] as const) {
     const { match, me } = practice({}, how === 'cannonball' ? 1 : 0, true)
     give(match, me, hoopX - (how === 'walk' ? 1 : how === 'run' ? 1.7 : 5), 0)
     if (how !== 'walk') Object.assign(me, { running: true, vx: me.topSpeed, runUp: how === 'run' ? 0 : 4 })
@@ -59,8 +59,24 @@ test('every hoop still counts when the clock runs out on the way down', () => {
   match.advance(0.45)
   assert.equal(match.clock > 0 && match.score[0] === 0, false)
   match.advance(2.5)
-  assert.deepEqual(match.score, [6, 0])
+  assert.deepEqual(match.score, [4, 0])
   assert.equal(match.winner, 0)
+})
+
+test('shots slip under the upper hoops for the lowest one, unless up is held for the top', () => {
+  for (const [up, points] of [[0, 2], [-1, 4]] as const) {
+    const scores: number[] = []
+    for (let seed = 1; seed <= 20; seed++) {
+      const { match, me } = practice({ seed, home: 'deep' }, 0, true)
+      // Close in, where a high arc would hit the hoop above.
+      give(match, me, hoopX - 2.4, 0)
+      match.advance(me.apex, { ...shoot, z: up })
+      match.advance(2, { ...idle, z: up })
+      if (match.score[0]) scores.push(match.score[0])
+    }
+    assert.ok(scores.length >= 14, `made ${scores.length} of 20`)
+    assert.deepEqual(new Set(scores), new Set([points]))
+  }
 })
 
 const pass: Input = { ...idle, pass: true }
@@ -112,7 +128,7 @@ test('a rival hoop can be picked up, thrown onto the player’s own ladder and s
   match.claim = null
   drop(match, me, 2)
   match.advance(3)
-  assert.equal(match.score[0], 8)
+  assert.equal(match.score[0], 5)
 })
 
 test('hanging on a rim pulls it off and climbing reaches the top board, unless a shove comes first', () => {

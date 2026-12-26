@@ -25,7 +25,7 @@ test('the drain warns before it erupts, then throws up whoever stands on it for 
   match.advance(0.1, { ...shoot, x: 1 })
   assert.equal(me.action, 'dunk')
   match.advance(3)
-  assert.equal(match.score[0], 6)
+  assert.equal(match.score[0], 4)
 })
 
 test('runners slip on a flooded patch and lose the ball, but walkers cross it', () => {

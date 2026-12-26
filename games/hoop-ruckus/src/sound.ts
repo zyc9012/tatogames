@@ -237,6 +237,7 @@ export function play(cue: Cue) {
     case 'flood': hiss(out, 'bandpass', 900, 500, now, 1.6, 0.22); break
     case 'slip': tone(out, 'sine', 980, 210, now, 0.34, 0.2); hiss(out, 'highpass', 2200, 3600, now + 0.1, 0.2, 0.25); break
     case 'overtime': [440, 440, 660].forEach((f, i) => tone(out, 'square', f, f, now + i * 0.14, 0.13, 0.12)); break
+    case 'half': tone(out, 'sawtooth', 196, 194, now, 0.5, 0.2); roar(0.22, 1.4); break
     case 'buzzer': tone(out, 'sawtooth', 196, 194, now, 0.85, 0.24); tone(out, 'sawtooth', 247, 245, now, 0.85, 0.16); roar(0.34, 2.4); break
   }
 }

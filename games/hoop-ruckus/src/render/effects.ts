@@ -149,6 +149,14 @@ export function buildMarker() {
   return { group, ring, arcs, pointer, chevron }
 }
 
+// Rings the hoop the person is aiming at.
+export function buildSight() {
+  const mesh = new Mesh(new TorusGeometry(0.43, 0.026, 8, 36), new MeshBasicMaterial({ color: 0x3fe0f5 }))
+  mesh.rotation.x = Math.PI / 2
+  mesh.visible = false
+  return mesh
+}
+
 // Points out a hoop lying on the floor.
 export function buildBeacon() {
   const mesh = new Mesh(new ConeGeometry(0.12, 0.2, 4), new MeshBasicMaterial({ color: 0x3fe0f5 }))

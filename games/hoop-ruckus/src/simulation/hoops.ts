@@ -18,6 +18,8 @@ export interface Perch { side: Side; board: number; slot: number }
 // A hoop is always in exactly one state: hanging, carried or loose.
 export class Hoop {
   readonly id: number
+  // Where it hangs at the start of each half.
+  readonly home: Perch
   perch: Perch | null = null
   carrier: Player | null = null
 
@@ -43,6 +45,7 @@ export class Hoop {
 
   constructor(id: number, perch: Perch) {
     this.id = id
+    this.home = perch
     this.hang(perch)
   }
 
@@ -104,6 +107,9 @@ export class Hoop {
     return bounces ? 'floor' : null
   }
 }
+
+// Points for a ball that has dropped through this many hoops, given what its first one is worth.
+export const worth = (value: number, hoops: number) => value + hoops - 1
 
 // Both ends start with one hoop on the lower slot of each board.
 export function hangHoops() {

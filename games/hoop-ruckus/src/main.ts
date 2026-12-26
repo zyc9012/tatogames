@@ -4,14 +4,14 @@ import { id, title } from '../game.json'
 import type { Level } from './ai/brain.ts'
 import { profile, recordResult, save, storageError } from './profile.ts'
 import { View } from './render/view.ts'
-import { Match } from './simulation/match.ts'
+import { Match, plans } from './simulation/match.ts'
 import { roster, rival, teams } from './simulation/roster.ts'
 import { enableSound, play, playGroove } from './sound.ts'
 import { controls, release } from './ui/controls.ts'
 import { announce, clearHud, showResults, updateHud } from './ui/hud.ts'
 import { words } from './ui/locale.ts'
 
-type Mode = 'home' | 'play' | 'paused' | 'finish'
+type Mode = 'home' | 'play' | 'paused' | 'interval' | 'finish'
 
 const element = (id: string) => document.getElementById(id)!
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!
@@ -23,7 +23,8 @@ const context = canvas.getContext('webgl2', { antialias: true })
 const view = context ? new View(canvas, context) : null
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
-// Seconds of celebration between the buzzer and the results.
+// Seconds of play left on screen after the buzzer, at half-time and at the end.
+const breather = 1.3
 const applause = 2.6
 
 let language = preferredLanguage()
@@ -45,7 +46,7 @@ function status() {
   sound.setAttribute('aria-pressed', String(profile.sound))
 
   const unavailable = !context || context.isContextLost()
-  for (const control of ['start', 'resume', 'retry']) button(control).disabled = unavailable
+  for (const control of ['start', 'resume', 'play-on', 'retry']) button(control).disabled = unavailable
 
   let notice = languageError || storageError ? t.storage : ''
   if (unavailable) notice = context ? t.interrupted : t.webgl
@@ -99,8 +100,8 @@ function choices() {
 function summary() {
   const t = words[language]
   if (mode === 'paused') element('headline').textContent = t.paused
-  if (mode !== 'finish') return
-  element('headline').textContent = match.winner === 0 ? t.won : t.lost
+  if (mode !== 'finish' && mode !== 'interval') return
+  element('headline').textContent = mode === 'interval' ? t.interval : match.winner === 0 ? t.won : t.lost
   showResults(match, t, newBest)
 }
 
@@ -146,8 +147,10 @@ function show(next: Mode) {
   element('home').hidden = next !== 'home'
   element('hud').hidden = next !== 'play'
   element('sheet').hidden = next === 'home' || next === 'play'
-  element('results').hidden = next !== 'finish'
+  element('results').hidden = next !== 'finish' && next !== 'interval'
   button('resume').hidden = next !== 'paused'
+  button('play-on').hidden = next !== 'interval'
+  button('retry').hidden = next === 'interval'
   button('retry').classList.toggle('primary', next === 'finish')
 
   status()
@@ -175,9 +178,14 @@ function tick(now: number) {
     }
     draw(now, dt)
 
-    if (match.winner !== null) {
+    if (match.stopped) {
       ended += dt
-      if (ended > applause) {
+      if (match.interval) {
+        if (ended > breather) {
+          show('interval')
+          return
+        }
+      } else if (ended > applause) {
         newBest = match.winner === 0 && recordResult(profile.level, match.score[0] - match.score[1])
         choices()
         show('finish')
@@ -196,12 +204,30 @@ function start() {
   if (!context || context.isContextLost()) return
 
   match = new Match({ home: profile.team, pick: profile.pick, level: profile.level, seed: Math.floor(Math.random() * 2 ** 32) })
+  match.plan = profile.plan
   ended = 0
   newBest = false
   clearHud()
   view?.begin(match)
   enableSound(profile.sound)
   show('play')
+}
+
+function playOn() {
+  if (mode !== 'interval' || !context || context.isContextLost()) return
+  match.startSecondHalf()
+  ended = 0
+  clearHud()
+  view?.begin(match)
+  enableSound(profile.sound)
+  show('play')
+}
+
+function changePlan() {
+  if (mode !== 'play') return
+  match.plan = plans[(plans.indexOf(match.plan) + 1) % plans.length]!
+  profile.plan = match.plan
+  save()
 }
 
 function pause() {
@@ -268,6 +294,8 @@ button('retry').addEventListener('click', start)
 button('menu').addEventListener('click', () => show('home'))
 button('pause').addEventListener('click', pause)
 button('resume').addEventListener('click', resume)
+button('play-on').addEventListener('click', playOn)
+button('plan').addEventListener('click', changePlan)
 
 window.addEventListener('keydown', event => {
   if (help.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
@@ -278,6 +306,8 @@ window.addEventListener('keydown', event => {
   } else if (mode === 'home' && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
     event.preventDefault()
     choosePlayer(profile.pick ? 0 : 1)
+  } else if (mode === 'play' && (event.code === 'KeyQ' || event.code === 'KeyU')) {
+    changePlan()
   } else if (event.code === 'Escape' || event.code === 'KeyP') {
     if (mode === 'paused') resume()
     else if (mode === 'play') pause()
@@ -290,6 +320,7 @@ window.addEventListener('keydown', event => {
     if (mode === 'play') return
     event.preventDefault()
     if (mode === 'paused') resume()
+    else if (mode === 'interval') playOn()
     else start()
   }
 })

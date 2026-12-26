@@ -3,7 +3,7 @@ import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
 import { dangle, dropHoop, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
 import { Hazards } from './hazards.ts'
-import { hangHoops, type Hoop } from './hoops.ts'
+import { hangHoops, worth, type Hoop } from './hoops.ts'
 import { airShot, leapAt, pass, plan, release, shoot, shove, spin } from './moves.ts'
 import { idle, lasts, Player, playerRadius, type Input } from './player.ts'
 import { Random } from './random.ts'
@@ -18,7 +18,7 @@ export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'land' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
-  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'launch' | 'flood' | 'slip' | 'overtime' | 'buzzer'
+  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
@@ -28,12 +28,18 @@ export interface Setup {
   home?: TeamId
   level?: Level
   seed?: number
+  // Seconds in each half.
   seconds?: number
+  halves?: 1 | 2
   // Without a person playing, all four are computer players.
   human?: boolean
   // Which of the home pair the person plays, for the whole match.
   pick?: 0 | 1
 }
+
+// What the person has asked their teammate to do.
+export const plans = ['free', 'attack', 'guard', 'fetch'] as const
+export type Plan = typeof plans[number]
 
 const clamp = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value))
 
@@ -50,17 +56,23 @@ export class Match {
   readonly home: TeamId
 
   readonly score: [number, number] = [0, 0]
+  readonly halves: number
+  private readonly seconds: number
+  half = 1
+  // Between the halves, until the second one is started.
+  interval = false
 
   // Seconds of play, negative during the countdown.
   time = -countdown
-  clock: number
+  clock = 0
   overtime = false
   winner: Side | null = null
 
   // Index of the person's player. It never changes, whoever has the ball.
   readonly control: number
-  // When the person last called for a pass.
+  // When the person last called for a pass, and what they want from their teammate otherwise.
   called = -Infinity
+  plan: Plan = 'free'
   holder: Player | null = null
   last: Player | null = null
   shot: { by: Player; value: number; late: number; skill: SkillId | null } | null = null
@@ -85,21 +97,15 @@ export class Match {
   private stall = 0
   private cues: Cue[] = []
 
-  constructor({ home = 'puddle', level = 'scrappy', seed = 1, seconds = 150, human = true, pick = 0 }: Setup = {}) {
+  constructor({ home = 'puddle', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0 }: Setup = {}) {
     this.home = home
     this.human = human
     this.random = new Random(seed)
     this.hazards = new Hazards(seed)
-    this.clock = seconds
+    this.seconds = seconds
+    this.halves = halves
 
     this.players = [...teams[home], ...teams[rival(home)]].map((id, i) => new Player(i, i < 2 ? 0 : 1, roster[id]))
-
-    for (const side of [0, 1] as const) {
-      const pair = this.players.filter(player => player.side === side)
-      const [jumper, guard] = pair[0]!.traits.height > pair[1]!.traits.height ? pair : pair.reverse()
-      Object.assign(jumper!, { x: -heading(side) * 0.85, z: 0, facing: heading(side) * Math.PI / 2 })
-      Object.assign(guard!, { x: -heading(side) * 3.4, z: heading(side) * 1.7, facing: heading(side) * Math.PI / 2 })
-    }
 
     this.control = pick
     this.brains = this.players.map(player => new Brain(this, player, skills[player.side === 0 && human ? 'scrappy' : level]))
@@ -107,10 +113,42 @@ export class Match {
     for (const player of this.players) {
       if (player.side === 1) player.pace = skills[level].pace
     }
+    this.lineUp()
+  }
+
+  // Gets ready for a tip-off, with every hoop back on its own ladder.
+  private lineUp() {
+    for (const side of [0, 1] as const) {
+      const pair = this.players.filter(player => player.side === side)
+      const [jumper, guard] = pair[0]!.traits.height > pair[1]!.traits.height ? pair : pair.reverse()
+      jumper!.line(-heading(side) * 0.85, 0)
+      guard!.line(-heading(side) * 3.4, heading(side) * 1.7)
+    }
+    for (const hoop of this.hoops) hoop.hang(hoop.home)
+
+    Object.assign(this.ball, { x: 0, y: ballRadius, z: 0, vx: 0, vy: 0, vz: 0 })
+    this.ball.release('loose')
+    this.holder = this.last = this.shot = this.oop = this.tally = this.claim = this.feed = null
+    this.called = -Infinity
+    this.tossed = false
+    this.time = -countdown
+    this.clock = this.seconds
+  }
+
+  startSecondHalf() {
+    this.half = 2
+    this.interval = false
+    this.hazards.calm()
+    this.lineUp()
+  }
+
+  // Whether nobody can score or act: at half-time and after the final buzzer.
+  get stopped() {
+    return this.interval || this.winner !== null
   }
 
   get live() {
-    return this.time >= 0 && this.winner === null
+    return this.time >= 0 && !this.stopped
   }
 
   // Half speed while a Cannonball is on the way up.
@@ -128,9 +166,16 @@ export class Match {
     return this.hoops.filter(hoop => hoop.perch?.side === side).sort((a, b) => a.y - b.y)
   }
 
-  // How high to shoot: the top hoop, or the boards if there is nothing to aim at.
-  aim(side: Side) {
-    return this.stack(side).at(-1)?.y ?? 3.6
+  // The hoop a shot goes for: the highest of all, or the upper one on the lowest board in use.
+  target(side: Side, high: boolean) {
+    const stack = this.stack(side)
+    const board = high ? stack.at(-1)?.perch!.board : stack[0]?.perch!.board
+    return stack.filter(hoop => hoop.perch!.board === board).at(-1) ?? null
+  }
+
+  // How high to shoot. Without a hoop there is only the boards to aim at.
+  aim(side: Side, high: boolean) {
+    return this.target(side, high)?.y ?? 3.6
   }
 
   // A call stands for a moment, in case the ball is still on its way to the teammate.
@@ -188,6 +233,9 @@ export class Match {
   }
 
   private tick(input: Input) {
+    // With nobody to press a button, half-time is over at once.
+    if (this.interval && !this.human) this.startSecondHalf()
+
     const second = Math.ceil(-this.time)
     this.time += step
     if (this.time < 0) {
@@ -203,7 +251,7 @@ export class Match {
     this.contact()
     this.moveBall()
     moveHoops(this, step)
-    if (this.winner === null) this.hazards.step(this, step)
+    if (!this.stopped) this.hazards.step(this, step)
     this.runClock()
   }
 
@@ -220,7 +268,7 @@ export class Match {
     let input = idle
     let pressed = none
 
-    if (this.winner !== null) {
+    if (this.stopped) {
       this.taps = { ...none }
     } else if (mine) {
       const receiving = this.ball.flight === 'pass' && !this.holder && this.last === this.mate(player)
@@ -242,6 +290,7 @@ export class Match {
     player.cooldown = Math.max(0, player.cooldown - step)
     player.shield = Math.max(0, player.shield - step)
     const holding = this.holder === player
+    if (player.action === 'free' || player.action === 'shoot') player.high = input.z < -0.4
 
     switch (player.action) {
       case 'free':
@@ -704,12 +753,15 @@ export class Match {
   // Scores one hoop. The first one decides who gets the credit, and hands the
   // ball to the other side once it lands.
   private count(hoop: Hoop, by: Player | null, value: number) {
+    if (this.stopped) return
     const { side } = hoop.perch!
     const first = this.tally === null
     const tally = this.tally ??= { side, by, value, hoops: 0 }
     tally.hoops++
-    this.score[side] += tally.value
-    if (tally.by) tally.by.stats.points += tally.value
+    const total = worth(tally.value, tally.hoops)
+    const points = first ? total : total - worth(tally.value, tally.hoops - 1)
+    this.score[side] += points
+    if (tally.by) tally.by.stats.points += points
 
     if (first) {
       if (by && value === 3) by.stats.threes++
@@ -719,7 +771,7 @@ export class Match {
     }
 
     const at = { x: heading(side) * hoopX, y: hoop.y, z: 0 }
-    this.cue(first ? 'score' : 'stack', at, side, tally.value * tally.hoops, tally.hoops, tally.by)
+    this.cue(first ? 'score' : 'stack', at, side, total, tally.hoops, tally.by)
   }
 
   // Ends a drop once the ball lands or is caught, so that every hoop counts at the buzzer.
@@ -731,7 +783,7 @@ export class Match {
 
   private runClock() {
     // The clock waits while a side collects the ball after conceding.
-    if (this.winner !== null || this.overtime || this.claim) return
+    if (this.stopped || this.overtime || this.claim) return
     this.clock = Math.max(0, this.clock - step)
     if (this.clock > 0) return
 
@@ -742,6 +794,12 @@ export class Match {
   }
 
   private finish() {
+    if (this.stopped) return
+    if (this.half < this.halves) {
+      this.interval = true
+      this.cue('half', this.ball)
+      return
+    }
     if (this.score[0] === this.score[1]) {
       this.overtime = true
       this.cue('overtime', this.ball)

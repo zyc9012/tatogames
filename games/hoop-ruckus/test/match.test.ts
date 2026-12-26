@@ -208,6 +208,51 @@ test('a teammate brings the ball in when the person is nearer but does nothing',
   assert.equal(match.drain().find(cue => cue.type === 'catch')?.player, mate)
 })
 
+test('half-time keeps the score, sends every hoop home and restarts with a tip-off', () => {
+  const { match, me } = practice({ halves: 2, seconds: 20 }, 0, true)
+  match.score[1] = 3
+  const stolen = match.hoops[5]!
+  stolen.hang({ side: 0, board: 0, slot: 1 })
+  give(match, me, 0, 0)
+  match.clock = 0.05
+
+  match.advance(0.3, { ...idle, x: 1 })
+  assert.ok(match.interval)
+  assert.equal(match.winner, null)
+  match.advance(1)
+  assert.equal(match.half, 1)
+
+  match.startSecondHalf()
+  assert.deepEqual([match.half, match.clock, match.holder], [2, 20, null])
+  assert.deepEqual(stolen.perch, stolen.home)
+  assert.equal(match.stack(1).length, 3)
+  assert.ok(match.time < 0 && me.action === 'free')
+  assert.deepEqual(match.score, [0, 3])
+
+  match.advance(3.1)
+  assert.ok(match.live && saw(match, 'tip'))
+  match.clock = 0.01
+  match.holder = null
+  match.advance(0.1)
+  assert.equal(match.winner, 1)
+})
+
+test('a teammate told to fetch crosses the court for a fallen hoop, and otherwise stays with the play', () => {
+  for (const plan of ['free', 'fetch'] as const) {
+    const { match, me } = practice({ seed: 3 }, 0, true)
+    const mate = match.mate(me)
+    give(match, me, 6, 4)
+    place(mate, 5, 0)
+    const hoop = match.hoops[4]!
+    hoop.release(0, 0, 0)
+    Object.assign(hoop, { x: -5, y: 0.06, z: 0, age: 1 })
+
+    match.plan = plan
+    match.advance(2.6)
+    assert.equal(mate.hoop === hoop, plan === 'fetch', plan)
+  }
+})
+
 test('rivals close in on someone who sits on the ball, even the steadiest player in a corner', () => {
   for (const level of ['chill', 'scrappy', 'ruthless'] as const) {
     for (let seed = 1; seed <= 4; seed++) {

@@ -54,6 +54,8 @@ export class Brain {
   private held = 0
   private wanted = 1
   private releaseAt = 0
+  // Whether this shot goes for the top hoop.
+  private high = false
   // Seconds since a rival went up, and whether this player has answered yet.
   private alert = 0
   private answered = false
@@ -103,6 +105,11 @@ export class Brain {
     return match.human && match.mate(me).index === match.control
   }
 
+  // What the person wants from this player, if they are on the same side.
+  private get plan() {
+    return this.partnered ? this.match.plan : 'free'
+  }
+
   // Whether this player should bring the ball in after a basket.
   private get fetching() {
     const { match, me } = this
@@ -145,14 +152,14 @@ export class Brain {
   private attack(dt: number): Input {
     const { match, me, skill } = this
     const { random } = match
-    if (this.held === 0) this.wanted = random.between(0.75, 1.25)
+    if (this.held === 0) this.wanted = random.between(0.75, 1.25) - (this.plan === 'attack' ? 0.3 : 0)
     this.held += dt
 
     // The person gets the ball when they call for it, even out of a jump shot.
     const mate = match.mate(me)
     const able = me.action === 'free' || me.action === 'shoot' || me.action === 'jump'
     if (this.partnered && match.calling && mate.standing && able) return { ...idle, pass: true }
-    if (me.action === 'shoot') return { ...idle, shoot: me.t < this.releaseAt }
+    if (me.action === 'shoot') return { ...idle, z: this.high ? -1 : 0, shoot: me.t < this.releaseAt }
 
     const hoop = { x: heading(me.side) * hoopX, z: 0 }
     const range = me.distance(hoop)
@@ -187,9 +194,11 @@ export class Brain {
 
     const space = mate.distance(this.nearest(mate))
     const near = hoopDistance(me.side, mate.x, mate.z)
-    const own = expected(match, me)
+    const [low, high] = [expected(match, me, false), expected(match, me, true)]
+    const own = Math.max(low, high)
+    this.high = high > low
     const busy = !mate.standing || mate.hoop !== null || mate.action === 'grab'
-    const theirs = space < 1.2 || busy ? 0 : near < 3.2 ? 1.8 : expected(match, mate)
+    const theirs = space < 1.2 || busy ? 0 : near < 3.2 ? 1.8 : Math.max(expected(match, mate, false), expected(match, mate, true))
     const clear = match.lane(me, mate) > 0.7
     // Look for the person first, so that they are never just watching.
     const share = this.partnered ? 0.4 : 0
@@ -244,12 +253,14 @@ export class Brain {
     const { match, me } = this
     const from = match.holder ?? match.last ?? me
     const guard = me.distance(this.nearest(me))
+    // Someone told to guard waits behind the play, ready for a turnover.
+    if (this.plan === 'guard') return this.go({ x: Math.min(4, Math.max(-4, from.x * 0.5 - heading(me.side) * 2)), z: -from.z * 0.3 })
 
     if (this.roam <= 0 || (guard < 0.9 && this.roam < 0.6)) {
       this.roam = match.random.between(1, 1.9)
       let best = -Infinity
 
-      for (const [range, angle] of spots) {
+      for (const [range, angle] of this.plan === 'attack' ? spots.slice(0, 4) : spots) {
         const x = heading(me.side) * (hoopX - range * Math.cos(angle))
         const z = range * Math.sin(angle)
         const space = Math.min(...match.rivals(me).map(rival => rival.distance({ x, z })))
@@ -273,6 +284,8 @@ export class Brain {
     const goal = { x: heading(handler.side) * hoopX, z: 0 }
     const range = handler.distance(goal)
     if (handler.action === 'charge') return this.sidestep(dt, handler)
+    // Told to attack, stay up the court for a long pass until the ball gets near the hoop.
+    if (this.plan === 'attack' && range > 7 && me.distance(handler) > 2.5) return this.go({ x: heading(me.side) * 4, z: me.z < 0 ? -2.2 : 2.2 })
 
     // Stay between the ball and the hoop. Outside, mostly give ground and sometimes press.
     if (this.roam <= 0) {
@@ -311,6 +324,11 @@ export class Brain {
     }
     if (trap) return this.go(handler)
     if (this.onBall) return this.go(front)
+    // Told to guard, stand in front of the hoop rather than follow the other rival out.
+    if (this.plan === 'guard') {
+      const deep = Math.min(range * 0.5, 2.2) / Math.max(range, 0.01)
+      return this.go({ x: goal.x + (handler.x - goal.x) * deep, z: goal.z + (handler.z - goal.z) * deep })
+    }
 
     // Off the ball, shade between the other rival and the hoop, or help when the lane is open.
     const mark = match.mate(handler)
@@ -353,7 +371,7 @@ export class Brain {
 
     // Knock down anyone pulling at the hoops or running off with one.
     const thief = match.rivals(me).find(rival => rival.action === 'grab' || rival.hoop)
-    if (thief && !tied && me.action === 'free' && me.distance(thief) < 5) {
+    if (thief && !tied && me.action === 'free' && me.distance(thief) < (this.plan === 'guard' ? 14 : 4 + 10 * skill.press)) {
       const inReach = me.distance(thief) < 1.05 && Math.abs(me.offAxis(thief)) < 0.9
       return this.go(thief, { shove: inReach && !me.cooldown && this.chance(skill.shove * 2.5, dt) })
     }
@@ -364,16 +382,19 @@ export class Brain {
       .sort((a, b) => me.distance(a) - me.distance(b))[0]
     const free = fallen && (this.partnered ? mate.distance(fallen) > 1.5 : me.distance(fallen) <= mate.distance(fallen))
     if (fallen && free && me.action === 'free' && !mate.hoop &&
-      me.distance(fallen) < (tied ? 1.4 : short ? 14 : 5.5)) return this.go(fallen, { pass: me.distance(fallen) < 0.7 })
+      me.distance(fallen) < (this.plan === 'fetch' ? 22 : tied ? 1.4 : short ? 14 : 5.5)) return this.go(fallen, { pass: me.distance(fallen) < 0.7 })
 
     // Raid the other ladder now and then, and more keenly when running out of hoops.
     this.plotting -= dt
     if (this.plotting <= 0) {
       this.plotting = random.between(2, 3.5)
-      this.raiding = match.stack(other(me.side)).length > 0 && (!left || random.next() < skill.greed * (short ? 4 : 1))
+      const greed = this.plan === 'guard' ? 0 : this.plan === 'fetch' ? 0.35 : skill.greed
+      const keen = random.next() < greed * (short ? 4 : 1)
+      this.raiding = match.stack(other(me.side)).length > 0 && (!left || keen)
     }
     // A side with no hoops cannot score, so one player goes even while the other has the ball.
-    if (!this.raiding || tied || (holder?.side === me.side && left) || claim) return null
+    if (!this.raiding || claim) return null
+    if (this.plan !== 'fetch' && (tied || (holder?.side === me.side && left))) return null
     if (me.action === 'jump') return { ...idle, pass: true }
     const ladder = { x: -home * (hoopX - 0.5), z: 0 }
     // Let go of the button between tries, because only a fresh press counts.

@@ -12,7 +12,7 @@ import { lasts, type Player } from '../simulation/player.ts'
 import { roster, teams, type PlayerId, type TeamId } from '../simulation/roster.ts'
 import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
-import { buildBeacon, buildFloat, buildMarker, buildMateMarker, Particles, Shockwaves, Trail } from './effects.ts'
+import { buildBeacon, buildFloat, buildMarker, buildMateMarker, buildSight, Particles, Shockwaves, Trail } from './effects.ts'
 import { buildFigure } from './figure.ts'
 import { kitTexture } from './kit.ts'
 import { poseFor, type Motion } from './poses.ts'
@@ -64,6 +64,7 @@ export class View {
   private marker = buildMarker()
   private mate = buildMateMarker()
   private beacons = display.map(buildBeacon)
+  private sight = buildSight()
 
   private width = 1
   private height = 1
@@ -111,7 +112,7 @@ export class View {
     }
     this.actors = { juno: cast('juno'), bram: cast('bram'), sable: cast('sable'), moss: cast('moss') }
 
-    this.scene.add(this.lido.group, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.marker.group, this.mate, ...this.beacons)
+    this.scene.add(this.lido.group, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.marker.group, this.mate, this.sight, ...this.beacons)
     this.resize()
   }
 
@@ -182,7 +183,7 @@ export class View {
     this.lido.water.update(null, seconds, 1)
     this.marker.group.visible = true
     for (const part of [...this.marker.arcs, this.marker.pointer]) part.material.color.set(0xffe04d)
-    this.mate.visible = this.trail.mesh.visible = false
+    this.mate.visible = this.trail.mesh.visible = this.sight.visible = false
     this.particles.mesh.visible = this.waves.group.visible = false
     this.lido.crowd.update(seconds, 0.12)
 
@@ -318,6 +319,7 @@ export class View {
         particles.burst(cue, cue.type === 'stolen' ? 26 : 14, kitColors[cue.power === 0 ? match.home : match.home === 'puddle' ? 'deep' : 'puddle'], { size: 0.065, up: 3, out: 2.6, life: 0.8 })
         this.cheer = Math.max(this.cheer, cue.type === 'stolen' ? 1 : 0.7)
         break
+      case 'half': this.cheer = 0.8; break
       case 'buzzer': this.cheer = 1; break
     }
   }
@@ -494,8 +496,11 @@ export class View {
     const { group, ring, arcs, pointer, chevron } = this.marker
     const me = match.players[match.control]!
     const mate = match.mate(me)
-    const shown = match.human && match.winner === null
+    const shown = match.human && !match.stopped
     group.visible = this.mate.visible = shown
+    const goal = shown && me.action === 'shoot' && match.holder === me ? match.target(me.side, me.high) : null
+    this.sight.visible = goal !== null
+    if (goal) this.sight.position.set(goal.x, goal.y, goal.z)
     if (!shown) return
 
     const holding = match.holder === me

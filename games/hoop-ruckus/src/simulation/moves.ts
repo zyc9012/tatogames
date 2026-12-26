@@ -1,4 +1,4 @@
-import type { Point } from './ball.ts'
+import { ballGravity, type Point } from './ball.ts'
 import { heading, hoopDistance, hoopX, shotValue } from './court.ts'
 import { dropHoop } from './handling.ts'
 import type { Hoop } from './hoops.ts'
@@ -121,16 +121,22 @@ export function release(match: Match, player: Player) {
   const hoop = hoopOf(player)
   const range = player.distance(hoop)
   const late = player.t - player.peak
-  const sigma = spread(match, player, late)
+  const target = match.target(player.side, player.high)
+  const sigma = spread(match, player, late, target)
 
   match.drop(player)
   match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late, skill: null }
 
-  ball.launch({
-    x: hoop.x + random.normal() * sigma,
-    y: match.aim(player.side),
-    z: random.normal() * sigma,
-  }, 0.76 + 0.08 * range, 'shot')
+  const y = match.aim(player.side, player.high)
+  let seconds = 0.76 + 0.08 * range
+  const above = target && match.stack(player.side).find(next => next.y > y)
+  if (above) {
+    // Come in flat enough to slip under the next hoop up. `steep` is metres of drop per metre forward.
+    const steep = Math.max(0.75, (above.y - y - 0.2) * 1.6)
+    seconds = Math.min(seconds, Math.sqrt(Math.max(0.15, 2 * (steep * range + y - ball.y) / ballGravity)))
+  }
+
+  ball.launch({ x: hoop.x + random.normal() * sigma, y, z: random.normal() * sigma }, seconds, 'shot')
 
   // Following through keeps the jump going without the ball.
   player.action = 'jump'

@@ -1,4 +1,5 @@
 import type { Level } from '../ai/brain.ts'
+import type { Plan } from '../simulation/match.ts'
 import type { PlayerId, SkillId, TeamId } from '../simulation/roster.ts'
 
 const en = {
@@ -22,6 +23,7 @@ const en = {
   lift: 'Pick up', drop: 'Drop', grab: 'Grab', pull: 'Keep holding', climb: 'Climb', throw: 'Throw',
   jump: 'Jump', call: 'Call for it', shove: 'Shove', stick: 'Move with this stick',
   touchTip: 'Drag on the left to walk, all the way out to run',
+  plan: 'Teammate', plans: { free: 'Free play', attack: 'Attack', guard: 'Guard', fetch: 'Fetch hoops' } as Record<Plan, string>,
 
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
@@ -31,21 +33,23 @@ const en = {
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
   hoops: (team: string, count: number) => `${team}: ${count} of 6 hoops`,
   stacked: (count: number) => count === 6 ? 'Clean sweep!' : `${count} hoops!`,
-  overtime: 'Next basket',
+  overtime: 'Next basket', halves: ['1st half', '2nd half'],
 
   paused: 'Match paused', won: 'You win!', lost: 'You lose', resume: 'Resume', retry: 'Play again', menu: 'Main menu',
+  interval: 'Half-time', rehung: 'Every hoop is back on its own ladder.', playOn: 'Second half',
   newBest: 'New best margin!', best: 'Star of the match',
   table: { player: 'Player', points: 'PTS', dunks: 'DNK', threes: '3PT', assists: 'AST', boards: 'REB', steals: 'STL', blocks: 'BLK' },
   full: { points: 'Points', dunks: 'Dunks', threes: 'Threes', assists: 'Assists', boards: 'Rebounds', steals: 'Steals', blocks: 'Blocks' },
 
-  goal: 'Outscore the other pair before the clock runs out. Your team shoots at the hoop on the right. The pool walls keep the ball in play, so there is no out of bounds and there are no fouls. A tie is settled by the next basket.',
+  goal: 'Outscore the other pair over two halves. Your team shoots at the hoop on the right. The pool walls keep the ball in play, so there is no out of bounds and there are no fouls. A tie is settled by the next basket.',
   controls: 'Controls',
   keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z calls for a pass, L or C shoves. You play the same person all match, and your teammate plays for themselves.',
   touchHelp: 'Touch: drag anywhere on the left to walk, and push the stick to its edge to run. The three buttons on the right show what they do at that moment.',
   scoring: 'Scoring',
-  stackHelp: 'Three backboards climb the ladder at each end, and each has room for two hoops. A ball scores for every hoop it drops through, so a shot in at the top is worth the most. A walking dunk reaches the lowest board and a running one the middle.',
-  shotHelp: 'Hold Shoot to jump and let go at the top, when the marker crosses the bright band. Shots from outside the arc are worth 3. Press Shoot on the run near the hoop to dunk.',
+  stackHelp: 'Three backboards climb the ladder at each end, and each has room for two hoops. The first hoop a ball drops through is worth 2 points, or 3 from outside the arc, and every further hoop adds 1. A walking dunk reaches the lowest board and a running one the middle. At half-time every hoop goes back to its own ladder.',
+  shotHelp: 'Hold Shoot to jump and let go at the top, when the marker crosses the bright band. Shots go for the lowest hoop. Hold ↑, or push the stick up, to aim for the top one instead: it is harder to hit, but the ball falls through every hoop below. Press Shoot on the run near the hoop to dunk.',
   oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop, or call for the ball there and finish one yourself. Hold the ball too long and both rivals close in on you, which leaves your teammate free.',
+  planHelp: 'Press Q or U, or tap the Teammate button, to change what your teammate does. Attack keeps them near the hoops, waiting for a pass. Guard keeps them back to protect your end. Fetch hoops sends them after fallen hoops and the ones on the other ladder.',
   ruckus: 'Ruckus',
   shoveHelp: 'A shove on the run knocks the ball loose. From standing it only rocks a steady player back, but shove them again while they stumble and they lose it. Running into the wall floors anyone. Spin just as a shove arrives and the shover stumbles instead.',
   hoopsTitle: 'Stealing hoops',
@@ -53,7 +57,7 @@ const en = {
   waterTitle: 'Water',
   waterHelp: 'When the drain at mid-court starts to gurgle, stand clear or ride it. It throws anyone on it high into the air, and pressing Shoot up there with the ball dunks on the top board. The inlets in the far wall sometimes flood a patch of floor. Runners slip on it, so walk across.',
   skillsTitle: 'Skills',
-  runUpHelp: 'Run three steps with the ball and press Shoot on the third to use your player’s own skill. The ring under them lights up with each step. Miss the moment and you take a normal shot instead.',
+  runUpHelp: 'Run three steps with the ball and press Shoot on the third to use your player’s own skill. The ring under them lights up with each step. Skills always go for the top hoop. Miss the moment and you take a normal shot instead.',
   skillsHelp: 'Skipping Stone (Juno) skips off the floor and under raised hands, but anyone in its path can pick it off. Cannonball (Bram) cannot be blocked and flattens everyone under the hoop. Cloudburst (Sable) falls out of the sky, so jump as it drops to swat it away. Undertow (Moss) charges through anyone in front of him, but he cannot turn: step aside, then shove him.',
   shortcuts: 'P / Esc to pause  ·  R to restart while paused',
 
@@ -83,6 +87,7 @@ const zh: typeof en = {
   lift: '捡起', drop: '放下', grab: '抓筐', pull: '按住别放', climb: '上爬', throw: '投掷',
   jump: '起跳', call: '要球', shove: '推人', stick: '拖动摇杆移动',
   touchTip: '在左侧拖动行走，推到边缘跑动',
+  plan: '队友', plans: { free: '自由发挥', attack: '进攻', guard: '防守', fetch: '抢篮筐' },
 
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
@@ -92,21 +97,23 @@ const zh: typeof en = {
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
   hoops: (team, count) => `${team}：篮筐 ${count} / 6`,
   stacked: count => count === 6 ? '六筐全穿！' : `${count} 筐连穿！`,
-  overtime: '一球定胜负',
+  overtime: '一球定胜负', halves: ['上半场', '下半场'],
 
   paused: '比赛暂停', won: '你赢了！', lost: '你输了', resume: '继续比赛', retry: '再来一场', menu: '返回主菜单',
+  interval: '中场休息', rehung: '所有篮筐都回到了原来的梯子上。', playOn: '开始下半场',
   newBest: '刷新最大分差！', best: '本场最佳',
   table: { player: '球员', points: '得分', dunks: '扣篮', threes: '三分', assists: '助攻', boards: '篮板', steals: '抢断', blocks: '盖帽' },
   full: { points: '得分', dunks: '扣篮', threes: '三分球', assists: '助攻', boards: '篮板', steals: '抢断', blocks: '盖帽' },
 
-  goal: '在时间结束前得分超过对手。你的球队进攻右侧篮筐。泳池的墙会把球弹回场内，没有出界，也没有犯规。平局时，下一个进球定胜负。',
+  goal: '比赛分上下两个半场，总分高的一方获胜。你的球队进攻右侧篮筐。泳池的墙会把球弹回场内，没有出界，也没有犯规。平局时，下一个进球定胜负。',
   controls: '操作',
   keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 要球，L 或 C 推人。整场比赛你只操控自己选的球员，队友会自行行动。',
   touchHelp: '触屏：在左侧任意位置拖动来行走，把摇杆推到边缘即可跑动。右侧三个按钮会显示当前的作用。',
   scoring: '得分',
-  stackHelp: '两端的梯子上各有三块篮板，每块可以挂两个篮筐。球每穿过一个篮筐就得一次分，所以从最上面投进得分最多。走动中扣篮只能够到最低的篮板，跑动中能扣到中间那块。',
-  shotHelp: '按住投篮起跳，标记经过亮色区域（最高点）时松开。三分线外命中得 3 分。跑动中靠近篮筐按投篮即可扣篮。',
+  stackHelp: '两端的梯子上各有三块篮板，每块可以挂两个篮筐。球穿过的第一个篮筐得 2 分，三分线外得 3 分，之后每多穿一个再加 1 分。走动中扣篮只能够到最低的篮板，跑动中能扣到中间那块。中场休息时，所有篮筐都会回到原来的梯子上。',
+  shotHelp: '按住投篮起跳，标记经过亮色区域（最高点）时松开。普通投篮瞄准最低的篮筐。按住 ↑ 或把摇杆推向上方，就会瞄准最高的篮筐：更难命中，但球会穿过下面所有的篮筐。跑动中靠近篮筐按投篮即可扣篮。',
   oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。你在篮下空位时要球，也能亲自完成。持球太久，两名对手会一起围上来，这时队友就空了。',
+  planHelp: '按 Q 或 U，或点一下“队友”按钮，可以改变队友的打法。“进攻”让他守在篮下等传球；“防守”让他留在后场保护你们这一端；“抢篮筐”让他去捡掉落的篮筐，或抢对方梯子上的。',
   ruckus: '混战',
   shoveHelp: '跑动中推人能把球撞掉。站着推只会让站稳的对手后退，但趁他踉跄时再推一次，球就会掉。把人推到墙上会直接撞倒。在对方推来的瞬间转身，踉跄的就是他。',
   hoopsTitle: '抢篮筐',
@@ -114,7 +121,7 @@ const zh: typeof en = {
   waterTitle: '水',
   waterHelp: '中场排水口开始咕噜作响时，要么躲开，要么借力。它会把上面的人高高喷起，此时持球按投篮可直接扣进最高的篮板。远处池壁的进水口有时会放水，淹湿一片地面。跑过去会滑倒，走过去就没事。',
   skillsTitle: '绝招',
-  runUpHelp: '持球跑三步，在第三步落地时按投篮，就能使出球员的绝招。脚下的圆环每跑一步亮一段。错过时机则只是普通投篮。',
+  runUpHelp: '持球跑三步，在第三步落地时按投篮，就能使出球员的绝招。脚下的圆环每跑一步亮一段。绝招总是瞄准最高的篮筐。错过时机则只是普通投篮。',
   skillsHelp: '打水漂（朱诺）：球贴地弹起，从举起的手下穿过，但站在路线上的人可以断下。炸弹扣篮（布拉姆）：无法阻挡，震倒篮下所有人。倾盆雨（夜貂）：球从高空落下，看准落点起跳就能扇掉。暗流（阿苔）：撞开正前方的所有人，但他不能转弯，闪到一旁再推他。',
   shortcuts: 'P / Esc 暂停 · 暂停时按 R 重新开始',
 

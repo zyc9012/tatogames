@@ -102,6 +102,8 @@ export class Player {
   slide = 0
   // Whether the last shove began at a run. Those hit harder.
   charging = false
+  // Shooting for the top hoop rather than the lowest board.
+  high = false
 
   stats: Stats = { points: 0, dunks: 0, threes: 0, assists: 0, boards: 0, steals: 0, blocks: 0 }
 
@@ -160,6 +162,15 @@ export class Player {
     return turn(this.facing, this.bearing(to))
   }
 
+  // Ready for a tip-off: on their feet at a spot, with empty hands.
+  line(x: number, z: number) {
+    this.begin('free')
+    Object.assign(this, {
+      x, z, y: 0, vx: 0, vy: 0, vz: 0, facing: heading(this.side) * Math.PI / 2,
+      hoop: null, cooldown: 0, shield: 0, running: false, runUp: 0, soaring: false, slide: 0,
+    })
+  }
+
   begin(action: Action) {
     this.action = action
     this.t = 0
@@ -202,8 +213,10 @@ export class Player {
     const skidding = !flying && Math.hypot(this.vx, this.vz) > this.walkSpeed * 1.06
     const hold = flying && push < 0.1 ? 1 : skidding ? Math.min(response, 22) : response
 
+    // Up aims a shot at the top hoop, so it does not also carry the shooter across the court.
+    const aiming = this.action === 'shoot' && this.high
     const ax = input.x * scale * top - this.vx
-    const az = input.z * scale * top - this.vz
+    const az = (aiming ? 0 : input.z * scale * top) - this.vz
     const change = Math.hypot(ax, az)
     if (change > 0) {
       const share = Math.min(1, hold * dt / change)

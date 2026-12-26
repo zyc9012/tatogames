@@ -311,18 +311,21 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
 .hoops[data-count="5"] i:nth-child(-n+5),
 .hoops[data-count="6"] i:nth-child(-n+6) { border-color: #f0552a; }
 
-#clock {
+/* The clock, with the half under it */
+.time {
   display: grid;
-  place-items: center;
-  min-width: 4.4em;
-  padding: 0 .5em;
-  font-size: 1.55em;
+  place-content: center;
+  justify-items: center;
+  min-width: 6.8em;
+  padding: 0 .75em;
   color: var(--cream);
   background: var(--ink);
 }
 
-#clock.last { background: #c8321c; }
+.time:has(.last) { background: #c8321c; }
+#clock { font-size: 1.5em; line-height: 1.1; }
 #clock.overtime { font-size: 1em; }
+#half { font-size: .72em; font-weight: 700; opacity: .8; }
 
 #call {
   position: absolute;
@@ -408,6 +411,20 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   border: .18em solid var(--cream);
 }
 
+/* What the teammate has just been told to do */
+#order {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  padding: .15em .7em;
+  border-radius: 1em;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--cream);
+}
+
 #finder i {
   position: absolute;
   top: 50%;
@@ -430,6 +447,9 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   background: #12324ac7;
   font-weight: 800;
 }
+
+.hints .plan { padding-left: 1em; border-left: 2px solid #ffffff38; }
+.hints .plan b { color: var(--sun); }
 
 .primed .hints [data-action="shoot"] { color: var(--aqua); }
 .callable .hints [data-action="pass"] { color: var(--aqua); }
@@ -469,6 +489,27 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   width: calc(var(--size) * 2.5);
   height: calc(var(--size) * 2.25);
 }
+
+/* The teammate's plan, clear of the resting stick */
+#plan {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--bottom) + var(--size) * 1.7 + 1.4rem);
+  display: grid;
+  justify-items: start;
+  min-height: 2.9rem;
+  padding: .35rem .9rem;
+  border-radius: 1rem;
+  pointer-events: auto;
+  touch-action: manipulation;
+  text-align: left;
+  font-size: .82rem;
+  line-height: 1.15;
+  color: var(--cream);
+  background: #12324ac7;
+}
+
+#plan b { color: var(--sun); font-size: 1.12em; }
 
 [data-hold] {
   position: absolute;
@@ -527,6 +568,7 @@ h2 { font-size: 2em; line-height: 1.1; }
 .final b { font: 900 2.6em/1 var(--display); color: var(--sun); }
 .final i { font-style: normal; }
 #margin { min-height: 1.4em; margin-top: .2em; color: var(--aqua); font-weight: 800; }
+#rehung { margin: .5em 0; }
 
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: .42em .2em; text-align: center; font-weight: 700; }

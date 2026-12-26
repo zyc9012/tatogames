@@ -28,6 +28,13 @@ export class Hazards {
     this.untilFlood = this.random.between(9, 16)
   }
 
+  // Shuts everything off for a tip-off.
+  calm() {
+    this.drain = 'quiet'
+    this.left = this.random.between(13, 20)
+    for (const flood of this.floods) flood.left = flood.size = 0
+  }
+
   // Puddles are wider along the court than across it.
   wet({ x, z }: { x: number; z: number }) {
     return this.floods.some(flood => flood.size > 0.4 && Math.hypot((x - flood.x) / 1.3, z - flood.z) < flood.size)
