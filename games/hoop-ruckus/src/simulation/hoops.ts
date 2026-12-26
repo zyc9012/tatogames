@@ -28,6 +28,8 @@ export class Hoop {
   last: Player | null = null
   // 0 hangs firmly and 1 comes off.
   wear = 0
+  // How far something has grown across it. At 1 nothing drops through.
+  vine = 0
 
   // While it hangs, y is the height of the rim.
   x = 0
@@ -49,12 +51,16 @@ export class Hoop {
     this.hang(perch)
   }
 
+  get shut() {
+    return this.vine >= 1
+  }
+
   get loose() {
     return !this.perch && !this.carrier
   }
 
   hang(perch: Perch) {
-    Object.assign(this, { perch, carrier: null, from: perch.side, target: null, due: 0, wear: 0, vx: 0, vy: 0, vz: 0 })
+    Object.assign(this, { perch, carrier: null, from: perch.side, target: null, due: 0, wear: 0, vine: 0, vx: 0, vy: 0, vz: 0 })
     this.x = heading(perch.side) * hoopX
     this.y = slotHeight(perch.board, perch.slot)
     this.z = 0
@@ -62,7 +68,7 @@ export class Hoop {
 
   // Lets go of the hoop wherever it is.
   release(vx: number, vy: number, vz: number) {
-    Object.assign(this, { perch: null, carrier: null, target: null, due: 0, wear: 0, age: 0, vx, vy, vz })
+    Object.assign(this, { perch: null, carrier: null, target: null, due: 0, wear: 0, vine: 0, age: 0, vx, vy, vz })
   }
 
   toss(to: { x: number; y: number; z: number }, seconds: number, target: Perch | null) {

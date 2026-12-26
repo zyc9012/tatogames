@@ -210,6 +210,7 @@ export class Brain {
     }
     if (this.wait > 0) return run
     this.wait = 0.12
+    if (match.venue.springs(me) && random.next() < 0.5) return { ...run, shoot: true }
 
     const shoot = () => {
       this.releaseAt = me.apex + random.normal() * skill.timing * (1 + 0.8 * match.venue.murk)

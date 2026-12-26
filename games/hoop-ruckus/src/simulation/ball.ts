@@ -173,7 +173,19 @@ export class Ball {
     }
 
     const inside = Math.hypot(this.x - end * hoopX, this.z) < rimRadius
-    const passed = inside && rims.find(hoop => before >= hoop.y && this.y < hoop.y)
+    // Something grown across a hoop turns the ball away, and gives a little each time.
+    const lid = inside && rims.find(hoop => hoop.shut && before >= hoop.y + 0.1 && this.y < hoop.y + 0.1)
+    if (lid) {
+      const speed = -this.vy
+      Object.assign(this, { y: lid.y + 0.1, vx: this.vx * 0.4 - end * 1.7, vy: Math.max(1.8, speed * 0.5) })
+      this.net = 0
+      this.touched = true
+      lid.vine -= 0.55
+      hit('rim', speed)
+      return null
+    }
+
+    const passed = inside && rims.find(hoop => !hoop.shut && before >= hoop.y && this.y < hoop.y)
     if (!passed) return null
 
     this.net = 0.32

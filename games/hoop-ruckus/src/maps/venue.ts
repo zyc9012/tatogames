@@ -46,4 +46,6 @@ export class Venue {
   wait(_player: Player, _input: Input) { return false }
   screened(_from: Spot, _to: Spot) { return false }
   prize(_player: Player): Spot | null { return null }
+  // Whether jumping from here goes much higher than usual.
+  springs(_player: Player) { return false }
 }

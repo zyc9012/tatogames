@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { Glasshouse } from '../src/maps/glasshouse/rules.ts'
 import type { Pontoon } from '../src/maps/pontoon/rules.ts'
 import type { Roof } from '../src/maps/roof/rules.ts'
 import type { Roundhouse } from '../src/maps/roundhouse/rules.ts'
+import { hoopX } from '../src/simulation/court.ts'
 import { Match, step } from '../src/simulation/match.ts'
 import { homes, teams, type CourtId, type TeamId } from '../src/simulation/roster.ts'
-import { place, practice, types } from './practice.ts'
+import { give, place, practice, shoot, types } from './practice.ts'
 
 const courts = [...new Set(Object.values(homes))]
 
@@ -138,4 +140,52 @@ test('a vent hisses before it throws people back, and anyone clear of it is safe
   match.advance(0.4)
   assert.ok(types(match).includes('steam'))
   assert.equal(me.action, 'stagger')
+})
+
+test('vines close one hoop at each end, turn the ball away, and come off with a dunk', () => {
+  const { match, me } = visit('glasshouse')
+  const house = match.venue as Glasshouse
+  Object.assign(house, { left: 0.01 })
+  match.advance(3.4)
+  const shut = match.hoops.filter(hoop => hoop.shut)
+  assert.deepEqual(shut.map(hoop => hoop.perch!.side).sort(), [0, 1])
+
+  // A ball dropped on a shut hoop bounces off without scoring, and starts to clear it.
+  const mine = shut.find(hoop => hoop.perch!.side === 0)!
+  Object.assign(house, { left: 60 })
+  Object.assign(match.ball, { x: hoopX, y: mine.y + 0.4, z: 0, vx: 0, vy: 0, vz: 0 })
+  match.ball.release('loose')
+  match.advance(0.35)
+  assert.equal(match.score[0], 0)
+  assert.equal(mine.shut, false)
+
+  // Shots look for an open hoop, and a dunk goes through whatever is there.
+  const low = match.stack(0)[0]!
+  low.vine = 1
+  assert.notEqual(match.target(0, false), low)
+  give(match, me, hoopX - 1, 0)
+  match.advance(0.1, shoot)
+  assert.equal(me.leap?.hoop, low)
+  match.advance(1.5)
+  assert.ok(match.score[0] >= 2 && low.vine === 0)
+})
+
+test('a lily pad throws up whoever jumps from it, then folds for a while', () => {
+  const { match, me } = visit('glasshouse')
+  const [pad] = (match.venue as Glasshouse).pads
+  const peak = () => {
+    place(me, pad!.x, pad!.z)
+    match.advance(step, shoot)
+    let top = 0
+    for (let t = 0; t < 1.3; t += step) {
+      match.advance(step)
+      top = Math.max(top, me.y)
+    }
+    return top
+  }
+  const first = peak()
+  const second = peak()
+  assert.ok(first > 3 && second < 2.2)
+  match.advance(5)
+  assert.ok(peak() > 3)
 })

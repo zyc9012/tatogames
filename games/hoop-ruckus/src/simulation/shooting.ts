@@ -87,7 +87,10 @@ export function odds(sigma: number) {
 export function expected(match: Match, shooter: Player, high: boolean, late = 0.07) {
   const hoop = match.target(shooter.side, high)
   if (!hoop) return 0
-  const hoops = match.stack(shooter.side).filter(({ y }) => y <= hoop.y).length
+  // The ball falls on until something is shut.
+  const below = match.stack(shooter.side).filter(({ y }) => y <= hoop.y).reverse()
+  const stop = below.findIndex(({ shut }) => shut)
+  const hoops = Math.max(1, stop < 0 ? below.length : stop)
   // A thrower only makes up for part of the wind, and the rest carries the ball off line.
   const seconds = 0.76 + 0.08 * hoopDistance(shooter.side, shooter.x, shooter.z)
   const drift = Math.hypot(match.venue.wind.x, match.venue.wind.z) * (1 - allowance) * seconds * seconds / 2

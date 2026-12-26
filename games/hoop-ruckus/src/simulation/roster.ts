@@ -2,7 +2,7 @@ export type TeamId = 'puddle' | 'deep' | 'liners' | 'night' | 'bloomers' | 'book
 export type PlayerId =
   'juno' | 'bram' | 'sable' | 'moss' | 'pip' | 'dot' | 'zia' | 'otto' |
   'fern' | 'basil' | 'dewey' | 'margo' | 'viola' | 'hobb' | 'tilly' | 'gus'
-export type CourtId = 'lido' | 'pontoon' | 'roof' | 'roundhouse'
+export type CourtId = 'lido' | 'pontoon' | 'roof' | 'roundhouse' | 'glasshouse'
 
 // What the attack button does depends on what the player is doing.
 export type Stance = 'stand' | 'run' | 'air' | 'rise'
@@ -70,5 +70,5 @@ export const teams: Record<TeamId, readonly [PlayerId, PlayerId]> = {
 
 // Where each team plays at home.
 export const homes: Record<TeamId, CourtId> = {
-  puddle: 'lido', deep: 'pontoon', liners: 'roof', night: 'roundhouse', bloomers: 'lido', bookends: 'lido', understudies: 'lido', seconds: 'lido',
+  puddle: 'lido', deep: 'pontoon', liners: 'roof', night: 'roundhouse', bloomers: 'glasshouse', bookends: 'lido', understudies: 'lido', seconds: 'lido',
 }

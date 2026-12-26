@@ -20,7 +20,7 @@ export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'hop' | 'land' | 'stomp' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'sneeze' | 'bag' | 'encore' | 'toll' | 'scorch' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
-  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
+  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'sprout' | 'torn' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
@@ -188,7 +188,10 @@ export class Match {
 
   // The hoop a shot goes for: the highest of all, or the upper one on the lowest board in use.
   target(side: Side, high: boolean) {
-    const stack = this.stack(side)
+    const all = this.stack(side)
+    // Nobody aims at a hoop that is shut while another is open.
+    const open = all.filter(hoop => !hoop.shut)
+    const stack = open.length ? open : all
     const board = high ? stack.at(-1)?.perch!.board : stack[0]?.perch!.board
     return stack.filter(hoop => hoop.perch!.board === board).at(-1) ?? null
   }
@@ -445,6 +448,8 @@ export class Match {
       return
     }
 
+    // A dunk goes straight through anything growing on the hoop.
+    leap.hoop.vine = 0
     this.drop(player)
     this.ball.sink(heading(player.side), leap.hoop.y)
 
