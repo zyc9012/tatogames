@@ -35,10 +35,8 @@ export function texture(canvas: HTMLCanvasElement, across = 1, down = 1) {
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 8
-  if (across !== 1 || down !== 1) {
-    map.wrapS = map.wrapT = RepeatWrapping
-    map.repeat.set(across, down)
-  }
+  map.wrapS = map.wrapT = RepeatWrapping
+  map.repeat.set(across, down)
   return map
 }
 
@@ -138,7 +136,7 @@ export const planks = (hue: number, rich: number, light: number, board = 34): Pa
 }
 
 // Courses of brick, for walls. The canvas repeats, so rows and columns divide it evenly.
-export function bricks(hue: number, rich: number, light: number, mortar: string, across: number, down: number) {
+export function bricks(hue: number, rich: number, light: number, mortar: string) {
   const { canvas, ctx } = sheet(512, 512)
   const random = new Random(12)
   ctx.fillStyle = mortar
@@ -150,5 +148,5 @@ export function bricks(hue: number, rich: number, light: number, mortar: string,
       for (const wrap of [0, -512]) ctx.fillRect(x + wrap + 2, row * 32 + 2, 60, 28)
     }
   }
-  return texture(canvas, across, down)
+  return texture(canvas)
 }

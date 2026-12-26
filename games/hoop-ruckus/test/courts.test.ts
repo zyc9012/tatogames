@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { Pontoon } from '../src/maps/pontoon/rules.ts'
+import type { Roof } from '../src/maps/roof/rules.ts'
 import { Match, step } from '../src/simulation/match.ts'
 import { homes, teams, type CourtId, type TeamId } from '../src/simulation/roster.ts'
 import { place, practice, types } from './practice.ts'
@@ -58,4 +59,42 @@ test('a stomp at one end of the Pontoon throws up only those at the other', () =
   for (let t = 0; t < 0.3 && me.y > 0; t += step) match.advance(step)
   assert.ok(types(match).includes('seesaw'))
   assert.ok(mate.soaring && !rival.soaring && !me.soaring)
+})
+
+test('a gust on the roof is announced, then carries shots off line', () => {
+  const { match } = visit('roof')
+  const roof = match.venue as Roof
+  Object.assign(roof, { state: 'calm', left: 0.01 })
+  match.advance(0.1)
+  assert.ok(types(match).includes('stir') && roof.force < 0.05)
+  match.advance(1.4)
+  assert.ok(types(match).includes('gust'))
+
+  // The same throw, straight up the middle, with and without wind.
+  const land = (force: number) => {
+    roof.wind.x = 0
+    roof.wind.z = force
+    Object.assign(match.ball, { x: 0, y: 2, z: 0 })
+    match.ball.launch({ x: 8, y: 2, z: 0 }, 1.4, 'shot')
+    for (let t = 0; t < 1.4; t += step) match.ball.step(step, () => {}, [])
+    return match.ball.z
+  }
+  assert.ok(Math.abs(land(0)) < 0.02)
+  assert.ok(land(2.9) > 0.6)
+})
+
+test('a sheet stops a flat pass, but not one that goes over it', () => {
+  for (const high of [false, true]) {
+    const { match } = visit('roof')
+    const roof = match.venue as Roof
+    const sheet = roof.sheets[1]!
+    Object.assign(roof, { clock: 0, left: 60 })
+    match.advance(step)
+    Object.assign(match.ball, { x: 1, y: high ? 2.9 : 1.2, z: sheet.z })
+    match.ball.launch({ x: 6, y: high ? 3 : 1.2, z: sheet.z }, 0.45, 'pass')
+    assert.equal(roof.screened({ x: 1, z: sheet.z }, { x: 6, z: sheet.z }), true)
+    match.advance(0.42)
+    assert.equal(types(match).includes('flap'), !high)
+    assert.equal(match.ball.x > sheet.x, high)
+  }
 })

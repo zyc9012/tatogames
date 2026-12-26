@@ -13,10 +13,11 @@ const en = {
     bloomers: 'Late Bloomers', bookends: 'Bookends', understudies: 'Understudies', seconds: 'Second Hands',
   } as Record<TeamId, string>,
   against: 'Rivals', venue: 'Court',
-  courts: { lido: 'The Lido', pontoon: 'The Pontoon' } as Record<CourtId, string>,
+  courts: { lido: 'The Lido', pontoon: 'The Pontoon', roof: 'Washday Roof' } as Record<CourtId, string>,
   tricks: {
     lido: 'The drain throws you sky high, and floods are slippery.',
     pontoon: 'The floor leans with the weight. Stomp at one end to launch the other.',
+    roof: 'Gusts bend every shot, and sliding sheets stop anything thrown flat.',
   } as Record<CourtId, string>,
   players: {
     juno: 'Juno', bram: 'Bram', sable: 'Sable', moss: 'Moss', pip: 'Pip', dot: 'Dot', zia: 'Zia', otto: 'Otto',
@@ -54,7 +55,7 @@ const en = {
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
     dunk: 'Dunk!', oop: 'Alley-oop!', cannonball: 'Cannonball!', three: 'From deep!', basket: 'Bucket!',
-    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', slip: 'Slipped!', overtime: 'Next basket wins!',
+    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', drain: 'The drain is about to blow!', stir: 'Wind getting up!', slip: 'Slipped!', overtime: 'Next basket wins!',
   },
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
   hoops: (team: string, count: number) => `${team}: ${count} of 6 hoops`,
@@ -122,10 +123,11 @@ const zh: typeof en = {
     bloomers: '晚开花队', bookends: '书立队', understudies: '替补演员队', seconds: '秒针队',
   },
   against: '对手', venue: '球场',
-  courts: { lido: '露天泳池', pontoon: '海港浮台' },
+  courts: { lido: '露天泳池', pontoon: '海港浮台', roof: '晾衣天台' },
   tricks: {
     lido: '排水口会把你喷上天，积水的地面很滑。',
     pontoon: '哪边重，地板就往哪边斜。在一头跺地，能把另一头的人弹起来。',
+    roof: '阵风会吹偏投篮，来回滑动的床单会挡住平直的球。',
   },
   players: {
     juno: '朱诺', bram: '布拉姆', sable: '夜貂', moss: '阿苔', pip: '皮普', dot: '多特', zia: '齐娅', otto: '奥托',
@@ -163,7 +165,7 @@ const zh: typeof en = {
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
     dunk: '扣篮！', oop: '空中接力！', cannonball: '炸弹扣篮！', three: '远投命中！', basket: '进球！',
-    block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', slip: '滑倒了！', overtime: '下一球定胜负！',
+    block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', drain: '排水口要喷了！', stir: '起风了！', slip: '滑倒了！', overtime: '下一球定胜负！',
   },
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
   hoops: (team, count) => `${team}：篮筐 ${count} / 6`,
