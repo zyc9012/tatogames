@@ -83,7 +83,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'shoot': {
       if (!match.human || player?.index !== match.control || !match.shot) break
       const { late } = match.shot
-      if (Math.abs(late) < 0.04) flash(t.perfect, 'perfect')
+      if (Math.abs(late) < player.knack) flash(t.perfect, 'perfect')
       else if (Math.abs(late) > 0.1) flash(late < 0 ? t.early : t.late, 'hint')
       break
     }
@@ -93,7 +93,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
       const side = cue.power
       const dunk = player?.action === 'hang' ? slam : null
       slam = null
-      flash(`${dunk?.call ?? (cue.points === 3 ? calls.three : calls.basket)} +${cue.points}`, `${toneOf(match, side)}${dunk?.size ?? ''}`)
+      flash(`${dunk?.call ?? (cue.far ? calls.three : calls.basket)} +${cue.points}`, `${toneOf(match, side)}${dunk?.size ?? ''}`)
       const team = side === 0 ? match.home : match.away
       element('announce').textContent = t.scored(player ? t.players[player.traits.id] : t.teams[team], cue.points, ...match.score)
       break
@@ -218,8 +218,8 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   const { x, y } = project(me.x, me.y + me.traits.height * 0.75, me.z)
   gauge.style.translate = `${Math.round(x)}px ${Math.round(y)}px`
   gauge.style.setProperty('--at', String(Math.min(1, me.t / (me.peak * 1.75))))
-  gauge.style.setProperty('--from', String((me.peak - 0.04) / (me.peak * 1.75)))
-  gauge.style.setProperty('--band', String(0.08 / (me.peak * 1.75)))
+  gauge.style.setProperty('--from', String((me.peak - me.knack) / (me.peak * 1.75)))
+  gauge.style.setProperty('--band', String(2 * me.knack / (me.peak * 1.75)))
 }
 
 // Everything a player did, weighed roughly by how much each play is worth.

@@ -18,9 +18,9 @@ const stock: Record<CourtId, readonly [PropKind, PropKind]> = {
 const weight = 14
 // Height of the middle of each thing when it lies on the floor.
 const lying: Record<PropKind, number> = { ring: 0.12, parasol: 0.14, airbed: 0.09, trolley: 0 }
-// Most things in play at once, and seconds before the crowd wants one back.
-const most = 2
+// Seconds before the crowd wants something back.
 const patience = 18
+const every: readonly PropKind[] = ['ring', 'parasol', 'airbed', 'trolley']
 
 // Seconds a ring stays on, and how many of them each press of a button shakes off.
 const pinned = 5
@@ -103,10 +103,15 @@ export class Prop {
 export class Props {
   readonly list: Prop[] = []
   private readonly enabled: boolean
-  private readonly kinds: readonly PropKind[]
+  private kinds: readonly PropKind[]
+  // Most things in play at once.
+  private most = 2
   // Kept apart from the match's own dice, so the crowd never changes how a shot falls.
   private random: Random
   private due = 0
+  // Share of the usual wait between two throws, and somebody the crowd likes to throw to.
+  private hurry = 1
+  fan: Player | null = null
 
   constructor(court: CourtId, seed: number, enabled: boolean) {
     this.enabled = enabled
@@ -115,10 +120,17 @@ export class Props {
     this.clear()
   }
 
+  // A crowd with more to throw than usual brings everything it has.
+  stockUp(most: number, hurry: number) {
+    this.kinds = every
+    this.most = most
+    this.hurry = hurry
+  }
+
   // Empties the court for a tip-off.
   clear() {
     for (const prop of this.list.splice(0)) prop.release(0, 0, 0)
-    this.due = this.random.between(7, 11)
+    this.due = this.random.between(7, 11) * this.hurry
   }
 
   private remove(prop: Prop) {
@@ -133,8 +145,8 @@ export class Props {
   step(match: Match, dt: number) {
     this.due -= dt
     if (this.enabled && this.due <= 0) {
-      this.due = this.random.between(11, 17)
-      if (this.list.length < most) this.throwIn(match)
+      this.due = this.random.between(11, 17) * this.hurry
+      if (this.list.length < this.most) this.throwIn(match)
     }
     for (const prop of [...this.list]) this.move(match, prop, dt)
   }
@@ -144,7 +156,10 @@ export class Props {
     const kinds = this.kinds.filter(kind => !this.list.some(prop => prop.kind === kind))
     const prop = new Prop(kinds[Math.floor(this.random.next() * kinds.length)]!)
     Object.assign(prop, { x: this.random.between(-8, 8), y: 2.6, z: -8.4, yaw: this.random.between(-3, 3) })
-    prop.toss({ x: this.random.between(-6.5, 6.5), y: lying[prop.kind], z: this.random.between(-2.5, 3.5) }, 1.25)
+    const { fan } = this
+    const near = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value + this.random.between(-1.2, 1.2)))
+    const spot = fan ? { x: near(fan.x, 8), z: near(fan.z, 4) } : { x: this.random.between(-6.5, 6.5), z: this.random.between(-2.5, 3.5) }
+    prop.toss({ ...spot, y: lying[prop.kind] }, 1.25)
     this.list.push(prop)
     this.tell(match, 'incoming', prop)
   }
@@ -383,7 +398,7 @@ export class Props {
     if (target && !target.shut && Math.hypot(dx, dz) < 0.32) prop.hoop = target
     player.action = 'jump'
     player.struck = true
-    this.tell(match, 'hurl', prop, Math.abs(late) < 0.04 ? 1 : 0, player)
+    this.tell(match, 'hurl', prop, Math.abs(late) < player.knack ? 1 : 0, player)
   }
 
   private bed(player: Player) {

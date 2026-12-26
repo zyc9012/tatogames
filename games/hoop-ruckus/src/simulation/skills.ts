@@ -1,10 +1,10 @@
 import { ballRadius, type Point } from './ball.ts'
-import { board, heading, hoopX, shotValue } from './court.ts'
+import { board, heading, hoopX } from './court.ts'
 import type { Match } from './match.ts'
 import { hoopOf, plan } from './moves.ts'
 import type { Player } from './player.ts'
 import type { SkillId } from './roster.ts'
-import { dunkHoop, skillSpread } from './shooting.ts'
+import { dunkHoop, skillSpread, valueFrom } from './shooting.ts'
 
 // Lets go of the ball as a skill shot, and returns where it should cross the top hoop.
 // `loose` widens or narrows the usual spread of a skill.
@@ -15,7 +15,7 @@ function fling(match: Match, player: Player, loose = 1): Point {
   const target = { x: hoop.x + random.normal() * sigma, y: match.aim(player.side, true), z: random.normal() * sigma }
 
   match.drop(player)
-  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late: 0, skill: player.traits.skill, bonus: match.venue.bonus(player) }
+  match.shot = { by: player, value: valueFrom(player), late: 0, skill: player.traits.skill, bonus: match.venue.bonus(player) }
   // Throw from the waist even if the dribble was low.
   ball.y = Math.max(ball.y, player.traits.height * 0.45)
   return target

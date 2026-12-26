@@ -8,6 +8,12 @@ import type { SkillId } from './roster.ts'
 // How wide the ball can miss the center of the rim and still drop cleanly.
 const forgiveness = 0.17
 
+// Points for a basket thrown from where a player stands.
+export function valueFrom(player: Player) {
+  const value = shotValue(player.side, player.x, player.z)
+  return value === 3 && player.wears('glasses') ? 4 : value
+}
+
 // Dunks need a running start from further out.
 export function dunkRange(player: Player) {
   const walk = player.walkSpeed * 0.85
@@ -74,7 +80,7 @@ export function contest(match: Match, shooter: Player) {
 // whose ladder it is thrown at, which only a parasol changes.
 export function spread(match: Match, shooter: Player, late: number, hoop: Hoop | null = null, side: Side = shooter.side) {
   const off = Math.abs(late)
-  const timing = off < 0.04 ? 0.52 : 0.78 + 3.6 * off
+  const timing = off < shooter.knack ? 0.52 : 0.78 + 3.6 * off
   const running = 1 + 0.02 * Math.hypot(shooter.vx, shooter.vz)
   return looseness(shooter, side) * climb(hoop) * timing * running * (1 + 1.15 * contest(match, shooter)) * (1 + 0.6 * match.venue.murk)
 }
@@ -95,6 +101,6 @@ export function expected(match: Match, shooter: Player, high: boolean, late = 0.
   // A thrower only makes up for part of the wind, and the rest carries the ball off line.
   const seconds = 0.76 + 0.08 * hoopDistance(shooter.side, shooter.x, shooter.z)
   const drift = Math.hypot(match.venue.wind.x, match.venue.wind.z) * (1 - allowance) * seconds * seconds / 2
-  const points = worth(shotValue(shooter.side, shooter.x, shooter.z), hoops) + match.venue.bonus(shooter)
+  const points = worth(valueFrom(shooter), hoops) + match.venue.bonus(shooter) + match.perk(hoop)
   return odds(Math.hypot(spread(match, shooter, late, hoop), drift)) * points
 }

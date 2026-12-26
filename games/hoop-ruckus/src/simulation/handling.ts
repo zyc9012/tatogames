@@ -30,7 +30,7 @@ export function freeSlot(match: Match, side: Side): Perch | null {
 // Wears a hoop loose. A board with two hoops on it gives way twice as fast,
 // which makes a big lead in hoops hard to keep.
 export function strain(match: Match, hoop: Hoop, amount: number) {
-  if (hoop.perch) hoop.wear = Math.min(1, hoop.wear + amount * (crowded(match, hoop.perch) ? 2 : 1))
+  if (hoop.perch) hoop.wear = Math.min(1, hoop.wear + amount * (crowded(match, hoop.perch) ? 2 : 1) * (match.twist === 'loose' ? 2 : 1))
 }
 
 // Drops a worn hoop onto the court in front of its ladder.
@@ -93,7 +93,7 @@ export function throwHoop(match: Match, player: Player) {
   player.struck = true
   hoop.toss({ x: goal.x + dx, y: slot ? slotHeight(slot.board, slot.slot) : 3.6, z: dz },
     0.6 + 0.07 * player.distance(goal), Math.hypot(dx, dz) < 0.3 ? slot : null)
-  match.cue('toss', player, Math.abs(late) < 0.04 ? 1 : 0)
+  match.cue('toss', player, Math.abs(late) < player.knack ? 1 : 0)
 }
 
 // Catches the highest rim a jumping player can get to, as soon as their hands reach it.
@@ -136,7 +136,7 @@ export function dangle(match: Match, player: Player, input: Input, climb: boolea
   player.facing = end * Math.PI / 2
   if (Math.abs(feet - player.y) > 0.05) return
 
-  strain(match, player.grip!, dt / pull * (0.75 + 0.09 * player.traits.power))
+  strain(match, player.grip!, dt / pull * (0.75 + 0.09 * player.traits.power) * (player.wears('wrench') ? 2 : 1))
   if (player.grip!.wear < 1) return
   const freed = player.grip!
   player.begin('jump')

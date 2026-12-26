@@ -5,15 +5,17 @@ import { attacks, connects, crouch, strike } from './attacks.ts'
 import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
 import { follow, share, teamUp } from './duo.ts'
+import { groove, longArms, tremor, wearer, type GearId } from './gear.ts'
 import { dangle, emptyHands, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
-import { hangHoops, worth, type Hoop } from './hoops.ts'
+import { boardCount, hangHoops, worth, type Hoop } from './hoops.ts'
 import { airShot, boost, jumpAgain, leapAt, pass, plan, release, shoot, spin } from './moves.ts'
 import { idle, Player, playerRadius, type Input } from './player.ts'
 import { Props, type PropKind } from './props.ts'
 import { Random } from './random.ts'
-import { roster, teams, type CourtId, type SkillId, type TeamId } from './roster.ts'
+import { roster, teams, type CourtId, type PlayerId, type SkillId, type TeamId } from './roster.ts'
 import { ready } from './shooting.ts'
 import { rush, useSkill } from './skills.ts'
+import { headStart, loft, type TwistId } from './twists.ts'
 
 export const step = 1 / 120
 export const countdown = 3
@@ -23,11 +25,12 @@ export type CueType =
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'sneeze' | 'bag' | 'encore' | 'toll' | 'scorch' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
   'hung' | 'stolen' | 'gurgle' | 'geyser' | 'seesaw' | 'stir' | 'gust' | 'flap' | 'bell' | 'turn' | 'hiss' | 'steam' | 'sprout' | 'torn' | 'shush' | 'lights' | 'topple' | 'rattle' | 'trap' | 'vanish' | 'limelight' | 'tock' | 'chime' | 'strike' |
-  'incoming' | 'thud' | 'take' | 'hurl' | 'ringed' | 'wriggle' | 'freed' | 'plugged' | 'popped' | 'boing' | 'burst' | 'teamup' | 'fling' | 'mount' | 'boost' | 'crash' | 'wreck' | 'fetched' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
+  'incoming' | 'thud' | 'take' | 'hurl' | 'ringed' | 'wriggle' | 'freed' | 'plugged' | 'popped' | 'boing' | 'burst' | 'teamup' | 'fling' | 'mount' | 'boost' | 'crash' | 'wreck' | 'fetched' | 'launch' | 'flood' | 'slip' | 'prick' | 'tune' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
-export interface Cue { type: CueType; x: number; y: number; z: number; power: number; player: Player | null; points: number; hoops: number; prop?: PropKind }
+// `far` marks a basket from outside the arc.
+export interface Cue { type: CueType; x: number; y: number; z: number; power: number; player: Player | null; points: number; hoops: number; prop?: PropKind; far?: boolean }
 
 export interface Setup {
   home?: TeamId
@@ -44,6 +47,11 @@ export interface Setup {
   pick?: 0 | 1
   // Whether the crowd throws things in.
   props?: boolean
+  // Who plays for the home side, if it is not the usual pair.
+  pair?: readonly [PlayerId, PlayerId]
+  // What each player wears, by index.
+  gear?: readonly (readonly GearId[])[]
+  twist?: TwistId | null
 }
 
 // What the person has asked their teammate to do.
@@ -56,7 +64,9 @@ export type Press = Pick<Input, 'shoot' | 'pass' | 'shove'>
 const none: Press = { shoot: false, pass: false, shove: false }
 
 export class Match {
-  readonly players: readonly Player[]
+  players: readonly Player[]
+  // Everyone who has been swapped out, for the results.
+  readonly bench: Player[] = []
   readonly ball = new Ball()
   readonly hoops: readonly Hoop[] = hangHoops()
   readonly venue: Venue
@@ -66,6 +76,7 @@ export class Match {
   readonly home: TeamId
   readonly away: TeamId
   readonly court: CourtId
+  readonly twist: TwistId | null
 
   readonly score: [number, number] = [0, 0]
   readonly halves: number
@@ -105,6 +116,7 @@ export class Match {
 
   // The last teammate to complete a pass, for assists.
   private feed: { from: Player; to: Player; until: number } | null = null
+  private readonly level: Level
   private brains: Brain[]
   private before: Press[]
   private taps: Press = { ...none }
@@ -118,30 +130,55 @@ export class Match {
   private stall = 0
   private cues: Cue[] = []
 
-  constructor({ home = 'puddle', away = home === 'deep' ? 'puddle' : 'deep', court = 'lido', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0, props = true }: Setup = {}) {
+  constructor({ home = 'puddle', away = home === 'deep' ? 'puddle' : 'deep', court = 'lido', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0, props = true, pair = teams[home], gear = [], twist = null }: Setup = {}) {
     this.home = home
     this.away = away
     this.court = court
     this.human = human
+    this.level = level
+    this.twist = twist
     this.random = new Random(seed)
     this.venue = new venues[court](seed)
     this.props = new Props(court, seed, props)
     this.ball.wind = this.venue.wind
-    this.seconds = seconds
+    this.seconds = twist === 'brisk' ? Math.min(seconds, 60) : seconds
     this.halves = halves
-
-    this.players = [...teams[home], ...teams[away]].map((id, i) => new Player(i, i < 2 ? 0 : 1, roster[id]))
+    if (twist === 'behind') this.score[1] = headStart
 
     this.control = pick
-    this.brains = this.players.map(player => new Brain(this, player, skills[player.side === 0 && human ? 'scrappy' : level]))
+    this.players = [...pair, ...teams[away]].map((id, i) => this.field(i, id, gear[i]))
+    this.brains = this.players.map(player => this.coach(player))
     this.before = this.players.map(() => none)
-    for (const player of this.players) {
-      if (player.side === 1) player.pace = skills[level].pace
-    }
+
+    this.props.fan = wearer(this.players, 'ticket')
+    if (twist === 'market') this.props.stockUp(4, 0.35)
+    else if (this.props.fan) this.props.stockUp(3, 0.6)
     this.lineUp()
   }
 
-  // Gets ready for a tip-off, with every hoop back on its own ladder.
+  private field(index: number, id: PlayerId, gear?: readonly GearId[]) {
+    const player = new Player(index, index < 2 ? 0 : 1, roster[id], gear)
+    if (player.side === 1) player.pace = skills[this.level].pace
+    if (this.twist === 'spring') player.spring = 1.2
+    return player
+  }
+
+  private coach(player: Player) {
+    return new Brain(this, player, skills[player.side === 0 && this.human ? 'scrappy' : this.level])
+  }
+
+  // Swaps somebody out between the halves. Whoever comes on puts on the same gear.
+  substitute(index: number, id: PlayerId) {
+    const old = this.players[index]!
+    if (old.traits.id === id) return
+    const player = this.field(index, id, old.gear)
+    this.bench.push(old)
+    this.players = this.players.map(other => other === old ? player : other)
+    this.brains = this.players.map(other => this.coach(other))
+    this.props.fan = wearer(this.players, 'ticket')
+  }
+
+  // Gets ready for a tip-off, normally with every hoop back on its own ladder.
   private lineUp() {
     for (const side of [0, 1] as const) {
       const pair = this.players.filter(player => player.side === side)
@@ -150,7 +187,10 @@ export class Match {
       guard!.line(-heading(side) * 3.4, heading(side) * 1.7)
     }
     this.props.clear()
-    for (const hoop of this.hoops) hoop.hang(hoop.home)
+    for (const hoop of this.hoops) {
+      if (this.twist !== 'stay' || this.half === 1) hoop.hang(hoop.home)
+      else if (hoop.carrier) hoop.release(0, 0, 0)
+    }
 
     Object.assign(this.ball, { x: 0, y: ballRadius, z: 0, vx: 0, vy: 0, vz: 0 })
     this.ball.release('loose')
@@ -207,6 +247,11 @@ export class Match {
   // How high to shoot. Without a hoop there is only the boards to aim at.
   aim(side: Side, high: boolean) {
     return this.target(side, high)?.y ?? 3.6
+  }
+
+  // Extra points for a basket that starts at this hoop.
+  perk(hoop: Hoop) {
+    return this.twist === 'lofty' && hoop.perch?.board === boardCount - 1 ? loft : 0
   }
 
   // A call stands for a moment, in case the ball is still on its way to the teammate.
@@ -359,6 +404,7 @@ export class Match {
     player.t += dt
     player.cooldown = Math.max(0, player.cooldown - dt)
     player.shield = Math.max(0, player.shield - dt)
+    player.pep = Math.max(0, player.pep - dt)
     player.crouch = Math.max(0, player.crouch - dt)
     // Two people on one pair of legs share them.
     if (player.above || player.below) {
@@ -468,7 +514,8 @@ export class Match {
     const drop = -player.vy
     if (player.fall(dt)) {
       this.venue.land(this, player, drop)
-      player.soaring = player.leapt = false
+      player.soaring = false
+      player.flaps = 0
       if (player.action === 'attack' && attacks[player.attack].lasts > 1) {
         if (player.attack === 'stomp') this.quake(player)
         player.begin('free')
@@ -476,6 +523,7 @@ export class Match {
       if (player.action === 'jump' || player.action === 'shoot') player.begin('free')
       if (player.standing) player.crouch = crouch
       this.cue('land', player, player.standing ? 1 : 2)
+      if (player.wears('boots') && player.standing && drop > 6) this.shudder(player)
     }
     this.bound(player)
   }
@@ -637,6 +685,14 @@ export class Match {
     }
   }
 
+  // Diving boots shake every rival close by, without costing them the ball.
+  private shudder(player: Player) {
+    this.cue('stomp', player)
+    for (const rival of this.rivals(player)) {
+      if (rival.standing && rival.y < 0.25 && !rival.shield && rival.distance(player) < tremor) this.rock(rival, player.bearing(rival), 2.2)
+    }
+  }
+
   private dropBags() {
     if (!this.bags.length) return
     for (const bag of this.bags) {
@@ -668,7 +724,8 @@ export class Match {
 
     // The ball comes loose from a fall, a follow-up or someone much stronger. Attacks
     // from standing mostly just rock a steady handler back.
-    const loose = floored || this.random.next() < attack.strips || rival.action === 'stagger' || rival.action === 'charge' || edge > 2
+    const sticky = rival.wears('toffee')
+    const loose = floored || !sticky && (this.random.next() < attack.strips || rival.action === 'stagger' || rival.action === 'charge' || edge > 2)
     if (this.holder === rival && loose) {
       this.spill(rival, angle)
       player.stats.steals++
@@ -685,6 +742,9 @@ export class Match {
     player.vz *= 0.3
     this.stall = floored ? 0.07 : 0.045
     this.cue('hit', rival, force)
+    if (!rival.wears('urchin') || player.y > 0.3) return
+    this.rock(player, angle + Math.PI, 2.6)
+    this.cue('prick', player)
   }
 
   // Rocks someone on their feet, without costing them the ball.
@@ -882,8 +942,9 @@ export class Match {
 
       const receiving = ball.flight === 'pass' && player.side === this.last?.side
       const span = receiving ? 0.85 : ball.flight === 'pass' || skipping ? 0.5 : 0.64
+      const extra = player.wears('mitts') ? longArms : 0
       const distance = player.distance(ball)
-      if (distance > span || ball.y > player.reach || distance >= near) continue
+      if (distance > span + extra || ball.y > player.reach + extra || distance >= near) continue
       near = distance
       best = player
     }
@@ -940,7 +1001,7 @@ export class Match {
     if (this.stopped) return
     const { side } = hoop.perch!
     const first = this.tally === null
-    const tally = this.tally ??= { side, by, value, hoops: 0, bonus }
+    const tally = this.tally ??= { side, by, value, hoops: 0, bonus: bonus + this.perk(hoop) }
     tally.hoops++
     const total = worth(tally.value, tally.hoops) + tally.bonus
     const points = first ? total : worth(tally.value, tally.hoops) - worth(tally.value, tally.hoops - 1)
@@ -948,15 +1009,21 @@ export class Match {
     if (tally.by) tally.by.stats.points += points
 
     if (first) {
-      if (by && value === 3) by.stats.threes++
+      if (by && value > 2) by.stats.threes++
       if (by && this.feed?.to === by && this.time < this.feed.until) this.feed.from.stats.assists++
       this.feed = this.shot = null
       this.claim = { side: other(side), until: this.time + 4 }
     }
 
     const at = { x: heading(side) * hoopX, y: hoop.y, z: 0 }
-    this.cue(first ? 'score' : 'stack', at, side, total, tally.hoops, tally.by)
-    if (first && bonus) this.cue('limelight', at, side)
+    this.cue(first ? 'score' : 'stack', at, side, total, tally.hoops, tally.by).far = value > 2
+    if (!first) return
+    if (bonus) this.cue('limelight', at, side)
+    const pair = this.players.filter(player => player.side === side)
+    const radio = wearer(pair, 'radio')
+    if (!radio) return
+    for (const player of pair) player.pep = groove
+    this.cue('tune', radio)
   }
 
   // Ends a drop once the ball lands or is caught, so that every hoop counts at the buzzer.

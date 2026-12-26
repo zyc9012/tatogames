@@ -1,6 +1,7 @@
 import { attacks } from './attacks.ts'
 import { ballRadius, type Point } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, type Side } from './court.ts'
+import type { GearId } from './gear.ts'
 import type { Hoop } from './hoops.ts'
 import { rideSpeed, type Prop } from './props.ts'
 import type { AttackId, Traits } from './roster.ts'
@@ -66,8 +67,14 @@ export class Player {
   readonly index: number
   readonly side: Side
   readonly traits: Traits
+  // What they have on, which only the cup hands out.
+  readonly gear: readonly GearId[]
   // Scales top speed. Easier opponents run a little slower.
   pace = 1
+  // Scales the take-off of every jump.
+  spring = 1
+  // Seconds left of running to a catchy tune.
+  pep = 0
 
   x = 0
   y = 0
@@ -125,22 +132,37 @@ export class Player {
   attack: AttackId = 'shove'
   // Seconds left in a crouch, after landing or getting up.
   crouch = 0
-  // Whether the second jump has been used since leaving the floor.
-  leapt = false
+  // Jumps made in the air since leaving the floor.
+  flaps = 0
   // Shooting for the top hoop rather than the lowest board.
   high = false
 
   stats: Stats = { points: 0, dunks: 0, threes: 0, assists: 0, boards: 0, steals: 0, blocks: 0 }
 
-  constructor(index: number, side: Side, traits: Traits) {
+  constructor(index: number, side: Side, traits: Traits, gear: readonly GearId[] = []) {
     this.index = index
     this.side = side
     this.traits = traits
+    this.gear = gear
+  }
+
+  wears(id: GearId) {
+    return this.gear.includes(id)
+  }
+
+  // Whether every jump in the air has been used up.
+  get leapt() {
+    return this.flaps >= (this.wears('kite') ? 2 : 1)
+  }
+
+  // How far from the top of a jump a release still counts as perfect, in seconds.
+  get knack() {
+    return this.wears('watch') ? 0.09 : 0.04
   }
 
   // Metres per second at a run.
   get topSpeed() {
-    return (5 + 0.32 * this.traits.speed) * this.pace
+    return (5 + 0.32 * this.traits.speed) * this.pace * (this.pep > 0 ? 1.13 : 1)
   }
 
   get walkSpeed() {
@@ -158,16 +180,17 @@ export class Player {
     if (action === 'attack') return attacks[this.attack].lasts
     if (!(action in lasts)) return 1
     const slow = this.standing ? 1 : 1.24 - 0.08 * this.traits.grit
-    return lasts[action as keyof typeof lasts] * slow
+    const warm = this.wears('thermos') && (action === 'down' || action === 'rise') ? 0.5 : 1
+    return lasts[action as keyof typeof lasts] * slow * warm
   }
 
-  // Whether the third step has just landed.
+  // Whether enough steps have landed for a skill.
   get primed() {
-    return this.steps === 3
+    return this.steps >= (this.wears('socks') ? 2 : 3)
   }
 
   get jumpSpeed() {
-    return 8 + 0.2 * this.traits.hops
+    return (8 + 0.2 * this.traits.hops) * this.spring
   }
 
   // Seconds from take-off to the top of a jump, the ideal release for a shot.
@@ -203,7 +226,7 @@ export class Player {
     Object.assign(this, {
       x, z, y: 0, vx: 0, vy: 0, vz: 0, facing: heading(this.side) * Math.PI / 2,
       hoop: null, cooldown: 0, shield: 0, running: false, runUp: 0, soaring: false, slide: 0,
-      crouch: 0, leapt: false, prop: null, ring: null, ride: null, above: null, below: null,
+      crouch: 0, flaps: 0, pep: 0, prop: null, ring: null, ride: null, above: null, below: null,
     })
   }
 
@@ -231,7 +254,8 @@ export class Player {
 
   jump(action: 'jump' | 'shoot') {
     this.begin(action)
-    this.soaring = this.leapt = false
+    this.soaring = false
+    this.flaps = 0
     this.takeOff(this.jumpSpeed)
   }
 
@@ -243,7 +267,7 @@ export class Player {
   // Jumps again in mid-air, a little lower and in any direction.
   jumpAgain(action: 'jump' | 'shoot', { x, z }: Input) {
     this.begin(action)
-    this.leapt = true
+    this.flaps++
     const push = Math.hypot(x, z)
     if (push > 0.1) {
       const speed = Math.max(this.walkSpeed * 0.9, Math.hypot(this.vx, this.vz))
@@ -256,7 +280,8 @@ export class Player {
   // Lifted by the drain, keeping hold of whatever they carry.
   blast(speed: number) {
     this.begin('jump')
-    this.soaring = this.leapt = true
+    this.soaring = true
+    this.flaps = Infinity
     this.takeOff(speed)
   }
 

@@ -1,10 +1,10 @@
 import { ballGravity, type Point } from './ball.ts'
-import { heading, hoopDistance, hoopX, shotValue } from './court.ts'
+import { heading, hoopDistance, hoopX } from './court.ts'
 import { emptyHands } from './handling.ts'
 import { slotHeight, type Hoop } from './hoops.ts'
 import type { Match } from './match.ts'
 import type { Input, Leap, Player } from './player.ts'
-import { dunkHoop, dunkRange, feetFor, spread } from './shooting.ts'
+import { dunkHoop, dunkRange, feetFor, spread, valueFrom } from './shooting.ts'
 
 // The share of an alley-oop leap at which the ball reaches the player's hands.
 const meet = 0.7
@@ -102,7 +102,7 @@ export function jumpAgain(match: Match, player: Player, input: Input) {
   if (player.leapt) return
   const hoop = match.holder === player ? stepUp(match, player) : null
   if (hoop) {
-    player.leapt = true
+    player.flaps = Infinity
     player.begin('dunk')
     player.leap = plan(player, hoop, false)
     match.cue('hop', player)
@@ -134,7 +134,7 @@ export function release(match: Match, player: Player) {
   const sigma = spread(match, player, late, target)
 
   match.drop(player)
-  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late, skill: null, bonus: match.venue.bonus(player) }
+  match.shot = { by: player, value: valueFrom(player), late, skill: null, bonus: match.venue.bonus(player) }
 
   const y = match.aim(player.side, player.high)
   let seconds = 0.76 + 0.08 * range
@@ -150,7 +150,7 @@ export function release(match: Match, player: Player) {
   // Following through keeps the jump going without the ball.
   player.action = 'jump'
   player.struck = true
-  match.cue('shoot', player, Math.abs(late) < 0.04 ? 1 : 0)
+  match.cue('shoot', player, Math.abs(late) < player.knack ? 1 : 0)
 }
 
 // Lays out the flight to a spot just in front of the rim, on the player's own side of it.

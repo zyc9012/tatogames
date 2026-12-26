@@ -635,7 +635,7 @@ export class View {
     group.position.set(me.x + me.vx * lag, 0, me.z + me.vz * lag)
     ring.rotation.y = me.facing
     ring.scale.setScalar(pulse)
-    arcs.forEach((arc, i) => arc.material.color.set(holding && i < me.steps ? 0x3fe0f5 : 0xffe04d))
+    arcs.forEach((arc, i) => arc.material.color.set(holding && (i < me.steps || me.primed) ? 0x3fe0f5 : 0xffe04d))
     pointer.material.color.set(primed ? 0x3fe0f5 : 0xffe04d)
     const head = me.above ?? me
     chevron.position.y = head.y + head.traits.height * 1.02 + 0.5 + (reduceMotion.matches ? 0 : 0.05 * Math.sin(this.clock * 5))
