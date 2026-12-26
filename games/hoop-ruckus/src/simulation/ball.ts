@@ -1,4 +1,5 @@
-import { board, halfLength, halfWidth, hoopX, rimHeight, rimRadius, rimTube, type Side } from './court.ts'
+import { board, halfLength, halfWidth, heading, hoopX, rimRadius, rimTube } from './court.ts'
+import type { Hoop } from './hoops.ts'
 
 export const ballRadius = 0.17
 export const ballGravity = 10.5
@@ -53,9 +54,9 @@ export class Ball {
 
   // Drops a dunked ball through the net, which takes the pace off it. Without
   // that it would bounce back over everyone's reach.
-  sink(end: number) {
+  sink(end: number, rim: number) {
     this.release('loose')
-    Object.assign(this, { x: end * hoopX, y: rimHeight - 0.12, z: 0, vx: 0, vy: -3.6, vz: 0 })
+    Object.assign(this, { x: end * hoopX, y: rim - 0.12, z: 0, vx: 0, vy: -3.6, vz: 0 })
     this.net = 0.32
     this.touched = true
   }
@@ -69,8 +70,8 @@ export class Ball {
     }
   }
 
-  // Advances the free ball and returns the side whose hoop it dropped through.
-  step(dt: number, hit: Hit): Side | null {
+  // Advances the free ball and returns the hoop it dropped through, if any.
+  step(dt: number, hit: Hit, hoops: readonly Hoop[]): Hoop | null {
     const before = this.y
     this.age += dt
 
@@ -85,16 +86,22 @@ export class Ball {
       this.vx *= Math.exp(-14 * dt)
       this.vz *= Math.exp(-14 * dt)
       this.vy = Math.max(this.vy, -3.6)
+
+      // The net also funnels the ball to the middle, so it falls cleanly into the hoop below.
+      const center = 1 - Math.exp(-11 * dt)
+      this.x += (Math.sign(this.x) * hoopX - this.x) * center
+      this.z -= this.z * center
     }
 
     this.ground(dt, hit)
     this.walls(hit)
 
-    if (Math.abs(this.x) < 7.6 || this.y < 2.3 || this.y > 4.5) return null
+    if (Math.abs(this.x) < 7.6 || this.y < 1.9 || this.y > 6.4) return null
 
     const end = this.x > 0 ? 1 : -1
     this.backboard(end, hit)
-    this.rim(end, hit)
+    const rims = hoops.filter(hoop => hoop.perch && heading(hoop.perch.side) === end)
+    for (const hoop of rims) this.rim(end, hoop.y, hit)
 
     // The ball can settle between the rim and the board. Tip it back into play.
     this.stuck = this.speed < 0.7 ? this.stuck + dt : 0
@@ -106,10 +113,11 @@ export class Ball {
     }
 
     const inside = Math.hypot(this.x - end * hoopX, this.z) < rimRadius
-    if (!inside || before < rimHeight || this.y >= rimHeight) return null
+    const passed = inside && rims.find(hoop => before >= hoop.y && this.y < hoop.y)
+    if (!passed) return null
 
     this.net = 0.32
-    return end > 0 ? 0 : 1
+    return passed
   }
 
   private ground(dt: number, hit: Hit) {
@@ -169,14 +177,14 @@ export class Ball {
     }, ballRadius, 0.64, 'board', hit)
   }
 
-  private rim(end: number, hit: Hit) {
+  private rim(end: number, height: number, hit: Hit) {
     const dx = this.x - end * hoopX
     const distance = Math.hypot(dx, this.z)
     if (distance < 1e-6) return
 
     this.collide({
       x: end * hoopX + dx / distance * rimRadius,
-      y: rimHeight,
+      y: height,
       z: this.z / distance * rimRadius,
     }, ballRadius + rimTube, 0.5, 'rim', hit)
   }

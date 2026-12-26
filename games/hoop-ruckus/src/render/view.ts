@@ -7,6 +7,7 @@ import { buildLido } from '../maps/lido/scene.ts'
 import { sunDirection } from '../maps/lido/sky.ts'
 import { ballRadius } from '../simulation/ball.ts'
 import { heading, hoopX } from '../simulation/court.ts'
+import { hangHoops, type Hoop } from '../simulation/hoops.ts'
 import type { Cue, Match } from '../simulation/match.ts'
 import { lasts, type Player } from '../simulation/player.ts'
 import { roster, teams, type PlayerId, type TeamId } from '../simulation/roster.ts'
@@ -25,6 +26,10 @@ const dust = [0xf3e4c8, 0xe6d3b0]
 
 // How far from mid-court the edge of the picture may reach, in metres.
 const halfPan = 12.6
+// The hoops as they start, for the main menu.
+const display = hangHoops()
+// Where a dunker's hands meet the rim, from the height of their feet.
+const slam = ({ x, y, player }: Cue) => ({ x, y: y + player!.traits.height * 1.2 - 0.2 })
 const teamOf = (id: PlayerId): TeamId => teams.puddle.includes(id) ? 'puddle' : 'deep'
 
 const spot = new Vector3()
@@ -163,6 +168,7 @@ export class View {
       })
     }
 
+    this.hang(display, dt)
     this.marker.group.visible = this.mate.visible = this.trail.mesh.visible = false
     this.particles.mesh.visible = this.waves.group.visible = false
     this.lido.crowd.update(seconds, 0.12)
@@ -237,31 +243,30 @@ export class View {
       case 'shoot':
         this.hot = cue.power === 1
         break
-      case 'swish': this.lido.hoops[cue.x > 0 ? 0 : 1].hit(1); break
-      case 'rim': case 'board': this.lido.hoops[cue.x > 0 ? 0 : 1].rattle(cue.power); break
+      case 'swish': this.ring(match, cue)?.hit(1); break
+      case 'rim': case 'board': this.ring(match, cue)?.rattle(cue.power); break
       case 'leap':
         waves.add(cue.x, cue.z, cue.power ? 1.7 : 0.8, cue.power ? 0x8fe9ee : 0xfff6d8)
         particles.burst(floor, cue.power ? 24 : 8, cue.power ? water : dust, { size: 0.08, up: cue.power ? 3.5 : 0.8, out: 2, life: 0.6, weight: cue.power ? 9 : -0.3 })
         this.hot = cue.power === 1
         break
       case 'dunk':
-        this.lido.hoops[cue.player!.side].hit(2)
+        this.ring(match, slam(cue))?.hit(2)
         this.shake = Math.max(this.shake, 0.16)
         this.zoom = 1
         break
       case 'cannonball':
-        this.lido.hoops[cue.player!.side].hit(2.6)
+        this.ring(match, slam(cue))?.hit(2.6)
         for (const [up, out] of [[8, 3.2], [5, 5.5], [2.6, 7.5]] as const) particles.burst({ ...floor, y: 0.3 }, 34, water, { size: 0.12, up, out, life: 1, weight: 13 })
         waves.add(cue.x, cue.z, 4.6, 0x8fe9ee, 0.7)
         waves.add(cue.x, cue.z, 3, 0xffffff, 0.5)
         this.shake = 0.36
         this.zoom = 1.5
         break
-      case 'score': {
+      case 'score': case 'stack': {
         this.cheer = 1
-        this.lido.hoops[cue.power as 0 | 1].hit(0.8)
-        const hoop = { x: heading(cue.power as 0 | 1) * hoopX, y: 2.7, z: 0 }
-        particles.burst(hoop, 16, kitColors[cue.power === 0 ? match.home : match.home === 'puddle' ? 'deep' : 'puddle'], { size: 0.06, up: 2.4, out: 2.2, life: 0.8 })
+        this.ring(match, cue)?.hit(0.8)
+        particles.burst({ x: cue.x, y: cue.y - 0.3, z: 0 }, 14, kitColors[cue.power === 0 ? match.home : match.home === 'puddle' ? 'deep' : 'puddle'], { size: 0.06, up: 2.4, out: 2.2, life: 0.8 })
         for (const player of match.players) if (player.side === cue.power) this.actors[player.traits.id].joy = 1.15
         break
       }
@@ -317,12 +322,30 @@ export class View {
     this.particles.mesh.visible = this.waves.group.visible = true
     this.particles.update(dt)
     this.waves.update(dt)
-    for (const hoop of this.lido.hoops) hoop.update(dt)
+    this.hang(match.hoops, dt)
 
     this.cheer += ((match.winner !== null ? 0.9 : 0.12) - this.cheer) * (1 - Math.exp(-1.1 * dt))
     this.lido.crowd.update(this.clock, this.cheer)
     this.follow(match, dt)
     this.draw()
+  }
+
+  // The hoop closest to where something happened.
+  private ring(match: Match, at: { x: number; y: number }) {
+    const near = match.stack(at.x > 0 ? 0 : 1).reduce<Hoop | null>((a, b) => a && Math.abs(a.y - at.y) <= Math.abs(b.y - at.y) ? a : b, null)
+    return near && this.lido.rings[near.id]!
+  }
+
+  private hang(hoops: readonly Hoop[], dt: number) {
+    for (const hoop of hoops) {
+      const { group, update } = this.lido.rings[hoop.id]!
+      group.visible = hoop.perch !== null
+      if (!hoop.perch) continue
+      const end = heading(hoop.perch.side)
+      group.position.set(end * hoopX, hoop.y, 0)
+      group.rotation.y = end > 0 ? 0 : Math.PI
+      update(dt)
+    }
   }
 
   private animate(player: Player, match: Match, dt: number, lag: number) {
@@ -416,7 +439,7 @@ export class View {
     if (!shown) return
 
     const holding = match.holder === me
-    const primed = holding && ready(me)
+    const primed = holding && ready(match, me)
     const pulse = reduceMotion.matches ? 1 : 1 + 0.06 * Math.sin(this.clock * (primed ? 26 : 5))
     group.position.set(me.x + me.vx * lag, 0, me.z + me.vz * lag)
     ring.rotation.y = me.facing

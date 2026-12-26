@@ -118,8 +118,8 @@ function hoopArms(deck: Placer, end: number) {
   deck.at()
   const from = halfLength + 1.55
   for (const z of [-0.45, 0.45]) {
-    deck.add(pole, navy, { x: end * (from + board.x + board.depth) / 2, y: 3.72, z, w: 0.06, h: from - board.x - board.depth, d: 0.06, roll: Math.PI / 2 })
-    deck.add(pole, navy, { x: end * (from + board.x + board.depth) / 2, y: 3.14, z, w: 0.05, h: from - board.x - board.depth, d: 0.05, roll: Math.PI / 2 })
+    deck.add(pole, navy, { x: end * (from + board.x + board.depth) / 2, y: 4.86, z, w: 0.06, h: from - board.x - board.depth, d: 0.06, roll: Math.PI / 2 })
+    deck.add(pole, navy, { x: end * (from + board.x + board.depth) / 2, y: 2.9, z, w: 0.06, h: from - board.x - board.depth, d: 0.05, roll: Math.PI / 2 })
   }
 }
 

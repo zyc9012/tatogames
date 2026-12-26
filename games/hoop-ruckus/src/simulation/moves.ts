@@ -1,15 +1,17 @@
 import type { Point } from './ball.ts'
-import { heading, hoopDistance, hoopX, rimHeight, shotValue } from './court.ts'
+import { heading, hoopDistance, hoopX, shotValue } from './court.ts'
+import type { Hoop } from './hoops.ts'
 import type { Match } from './match.ts'
 import type { Input, Leap, Player } from './player.ts'
-import { dunkRange, spread } from './shooting.ts'
+import { dunkHoop, dunkRange, feetFor, spread } from './shooting.ts'
 
 // The share of an alley-oop leap at which the ball reaches the player's hands.
 const meet = 0.7
 
 const between = (a: number, b: number, share: number) => a + (b - a) * share
 
-export const hoopOf = (player: Player): Point => ({ x: heading(player.side) * hoopX, y: rimHeight, z: 0 })
+// The spot on the floor under the hoops a player shoots at.
+export const hoopOf = (player: Player) => ({ x: heading(player.side) * hoopX, z: 0 })
 
 export function shove(match: Match, player: Player) {
   // Lean into the closest rival in front, so a slightly wide angle still connects.
@@ -51,19 +53,20 @@ export function pass(match: Match, player: Player) {
   // An open teammate near the rim gets a lob to finish in the air.
   const range = hoopDistance(mate.side, mate.x, mate.z)
   const space = Math.min(...match.rivals(mate).map(rival => rival.standing ? rival.distance(mate) : 9))
+  const hoop = dunkHoop(match, mate)
   const oop = mate.action === 'free' && range < 3.3 && space > 1.05 &&
     hoopDistance(player.side, player.x, player.z) > 2.8
 
   match.drop(player)
 
-  if (oop) {
-    const leap = plan(mate, false)
+  if (hoop && oop) {
+    const leap = plan(mate, hoop, false)
     leap.oop = true
     const flight = 0.84
     const at = leapAt(mate, leap, meet)
 
     ball.launch({ x: at.x, y: at.y + mate.traits.height * 1.15, z: at.z }, flight, 'pass')
-    match.oop = { player: mate, at: match.time + flight - meet * leap.seconds }
+    match.oop = { player: mate, hoop, at: match.time + flight - meet * leap.seconds }
     match.cue('lob', player)
   } else {
     // Lead a moving teammate, and arc over anyone standing in the lane.
@@ -85,14 +88,15 @@ export function pass(match: Match, player: Player) {
 }
 
 export function shoot(match: Match, player: Player) {
-  if (player.distance(hoopOf(player)) >= dunkRange(player)) {
+  const hoop = dunkHoop(match, player)
+  if (!hoop || player.distance(hoopOf(player)) >= dunkRange(player)) {
     player.jump('shoot')
     match.cue('jump', player)
     return
   }
 
   player.begin('dunk')
-  player.leap = plan(player, false)
+  player.leap = plan(player, hoop, false)
   match.cue('leap', player)
 }
 
@@ -108,9 +112,9 @@ export function release(match: Match, player: Player) {
 
   ball.launch({
     x: hoop.x + random.normal() * sigma,
-    y: hoop.y,
+    y: match.aim(player.side),
     z: random.normal() * sigma,
-  }, 0.68 + 0.078 * range, 'shot')
+  }, 0.76 + 0.08 * range, 'shot')
 
   // Following through keeps the jump going without the ball.
   player.action = 'jump'
@@ -119,16 +123,17 @@ export function release(match: Match, player: Player) {
 }
 
 // Lays out the flight to a spot just in front of the rim, on the player's own side of it.
-export function plan(player: Player, cannonball: boolean): Leap {
-  const hoop = hoopOf(player)
+export function plan(player: Player, hoop: Hoop, cannonball: boolean): Leap {
+  const goal = hoopOf(player)
   const side = heading(player.side)
-  const angle = Math.atan2(player.z - hoop.z, Math.max(0.35, side * (hoop.x - player.x)))
-  const range = player.distance(hoop)
+  const angle = Math.atan2(player.z - goal.z, Math.max(0.35, side * (goal.x - player.x)))
+  const range = player.distance(goal)
 
   return {
     from: { x: player.x, z: player.z },
-    to: { x: hoop.x - side * Math.cos(angle) * 0.62, z: Math.sin(angle) * 0.62 },
+    to: { x: goal.x - side * Math.cos(angle) * 0.62, z: Math.sin(angle) * 0.62 },
     seconds: cannonball ? 0.86 + 0.05 * range : 0.44 + 0.07 * range,
+    hoop,
     cannonball,
     oop: false,
   }
@@ -136,7 +141,7 @@ export function plan(player: Player, cannonball: boolean): Leap {
 
 // The player's feet part of the way through a leap, where 1 is the slam.
 export function leapAt(player: Player, leap: Leap, share: number): Point {
-  const feet = rimHeight + 0.2 - player.traits.height * 1.2
+  const feet = feetFor(player, leap.hoop.y)
   const arc = leap.cannonball ? 5.4 : 1.5
   return {
     x: between(leap.from.x, leap.to.x, share),

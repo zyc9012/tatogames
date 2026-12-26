@@ -3,7 +3,7 @@ import { shotValue } from './court.ts'
 import type { Match } from './match.ts'
 import { hoopOf, plan } from './moves.ts'
 import type { Player } from './player.ts'
-import { skillSpread } from './shooting.ts'
+import { dunkHoop, skillSpread } from './shooting.ts'
 
 // Metres per second. Slow enough to see coming and step around.
 const surge = 7.6
@@ -17,7 +17,7 @@ export function useSkill(match: Match, player: Player) {
 
   if (skill === 'cannonball') {
     player.begin('dunk')
-    player.leap = plan(player, true)
+    player.leap = plan(player, match.stack(player.side).at(-1)!, true)
     match.cue('leap', player, 1)
     return
   }
@@ -32,7 +32,7 @@ export function useSkill(match: Match, player: Player) {
   const range = player.distance(hoop)
   // Falling almost straight down leaves a Cloudburst more of the rim to aim at.
   const sigma = skillSpread(player) * (skill === 'cloudburst' ? 0.8 : 1)
-  const target = { x: hoop.x + random.normal() * sigma, y: hoop.y, z: random.normal() * sigma }
+  const target = { x: hoop.x + random.normal() * sigma, y: match.aim(player.side), z: random.normal() * sigma }
 
   match.drop(player)
   match.shot = { by: player, value, late: 0, skill }
@@ -50,7 +50,7 @@ export function useSkill(match: Match, player: Player) {
   const middle = { x: (ball.x + hoop.x) / 2, y: ballRadius, z: (ball.z + hoop.z) / 2 }
   ball.launch(middle, Math.max(0.2, range / 24), 'shot')
   // A high second arc, because a flat one clips the front of the rim.
-  ball.hop = { from: middle, to: target, seconds: 1.12 + 0.03 * range }
+  ball.hop = { from: middle, to: target, seconds: 1.24 + 0.03 * range }
   player.begin('pass')
   match.cue('pass', player)
 }
@@ -72,10 +72,10 @@ export function charge(match: Match, player: Player, dt: number) {
     match.floor(rival, angle, 6)
   }
 
-  const hoop = hoopOf(player)
-  if (player.distance(hoop) < 1.6) {
+  const hoop = dunkHoop(match, player)
+  if (hoop && player.distance(hoopOf(player)) < 1.6) {
     player.begin('dunk')
-    player.leap = plan(player, false)
+    player.leap = plan(player, hoop, false)
     match.cue('leap', player)
   } else if (player.t > 1.4) player.begin('free')
 }

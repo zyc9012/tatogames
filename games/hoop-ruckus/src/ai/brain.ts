@@ -2,7 +2,7 @@ import { ballRadius } from '../simulation/ball.ts'
 import { halfWidth, heading, hoopDistance, hoopX, other } from '../simulation/court.ts'
 import type { Match } from '../simulation/match.ts'
 import { gravity, idle, type Input, type Player } from '../simulation/player.ts'
-import { dunkRange, expected, ready } from '../simulation/shooting.ts'
+import { dunkHoop, dunkRange, expected, ready } from '../simulation/shooting.ts'
 
 export type Level = 'chill' | 'scrappy' | 'ruthless'
 interface Spot { x: number; z: number }
@@ -122,7 +122,7 @@ export class Brain {
     const threatened = gap < 1.3 && !guard.cooldown && Math.abs(guard.offAxis(me)) < 1
     if (threatened && !me.cooldown && this.chance(skill.dodge, dt)) return { ...run, shove: true }
     if (!me.primed) this.showing = null
-    else if (ready(me)) {
+    else if (ready(match, me)) {
       this.showing ??= random.next() < skill.flair
       if (this.showing) return { ...run, shoot: true }
     }
@@ -136,7 +136,7 @@ export class Brain {
 
     // Finish at the rim.
     const open = match.lane(me, hoop)
-    if (range < dunkRange(me) - 0.1 && (open > 0.7 || random.next() < 0.3 + 0.15 * this.held)) return shoot()
+    if (dunkHoop(match, me) && range < dunkRange(me) - 0.1 && (open > 0.7 || random.next() < 0.3 + 0.15 * this.held)) return shoot()
 
     const mate = match.mate(me)
     const space = mate.distance(this.nearest(mate))
@@ -307,7 +307,7 @@ export class Brain {
     // A Cloudburst hangs long enough to get under the hoop and go up as it drops.
     if (match.shot?.skill === 'cloudburst' && !ball.touched) {
       const end = heading(match.shot.by.side) * hoopX
-      const top = me.traits.height * 1.27 + me.jumpSpeed ** 2 / (2 * gravity)
+      const top = me.traits.height * 1.27 + me.jumpSpeed ** 2 / (2 * gravity) + 1
       const due = match.shot.by.side !== me.side && ball.vy < 0 && ball.at(me.apex).y < top && me.distance({ x: end, z: 0 }) < 0.9
       return this.go({ x: end - Math.sign(end) * 0.45, z: me.index % 2 ? 0.4 : -0.4 }, { shoot: due && this.chance(1 + 8 * skill.contest, dt) })
     }

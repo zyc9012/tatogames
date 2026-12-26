@@ -268,7 +268,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   align-items: center;
   justify-content: space-between;
   gap: .6em;
-  padding: .4em .9em;
+  padding: .3em .9em .95em;
 }
 
 .side .name { font-weight: 800; line-height: 1.1; }
@@ -276,6 +276,17 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
 .score { font-size: 2.35em; line-height: 1; }
 .side[data-team="puddle"] .score { color: #d8371f; }
 .side[data-team="deep"] .score { color: var(--violet); }
+
+/* One small ring for each hoop hanging at the end this side shoots at. */
+.hoops { position: absolute; left: .95em; bottom: .32em; display: flex; gap: .22em; }
+.away .hoops { left: auto; right: .95em; }
+.hoops i { width: .72em; height: .42em; border: .13em solid #132a3f38; border-radius: 50%; }
+.hoops[data-count="1"] i:nth-child(-n+1),
+.hoops[data-count="2"] i:nth-child(-n+2),
+.hoops[data-count="3"] i:nth-child(-n+3),
+.hoops[data-count="4"] i:nth-child(-n+4),
+.hoops[data-count="5"] i:nth-child(-n+5),
+.hoops[data-count="6"] i:nth-child(-n+6) { border-color: #f0552a; }
 
 #clock {
   display: grid;

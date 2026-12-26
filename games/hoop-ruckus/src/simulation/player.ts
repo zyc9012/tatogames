@@ -1,5 +1,6 @@
 import { ballRadius, type Point } from './ball.ts'
 import { heading, hoopX, type Side } from './court.ts'
+import type { Hoop } from './hoops.ts'
 import type { Traits } from './roster.ts'
 
 export type Action =
@@ -41,6 +42,8 @@ export interface Leap {
   from: { x: number; z: number }
   to: { x: number; z: number }
   seconds: number
+  // The hoop being dunked on.
+  hoop: Hoop
   cannonball: boolean
   // An alley-oop leaves the ground without the ball and meets it on the way.
   oop: boolean

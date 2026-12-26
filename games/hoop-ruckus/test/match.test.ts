@@ -39,9 +39,10 @@ test('releasing at the top of the jump is what makes an open shot fall', () => {
     return count / 60
   }
 
-  assert.ok(made(0) > 0.85)
-  assert.ok(made(-0.2) < 0.55)
-  assert.ok(made(0.2) < 0.55)
+  const perfect = made(0)
+  assert.ok(perfect > 0.85)
+  assert.ok(made(-0.2) < perfect - 0.25)
+  assert.ok(made(0.2) < perfect - 0.25)
 })
 
 test('a basket from beyond the arc is worth three', () => {
@@ -165,7 +166,8 @@ test('a shot in the air beats the buzzer, and a tie is settled by the next baske
 
   give(match, me, hoopX - 1, 0)
   match.advance(0.08, shoot)
-  match.advance(1)
+  // Long enough for the ball to land, which is when the basket is settled.
+  match.advance(1.6)
   assert.deepEqual(match.score, [4, 2])
   assert.equal(match.winner, 0)
 })

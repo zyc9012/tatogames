@@ -69,6 +69,12 @@ export function announce(cue: Cue, match: Match, t: Words) {
       element('announce').textContent = t.scored(player ? t.players[player.traits.id] : t.teams[team], cue.points, ...match.score)
       break
     }
+    case 'stack': {
+      const team = cue.power === 0 ? match.home : rival(match.home)
+      flash(`${t.stacked(cue.hoops)} +${cue.points}`, `${toneOf(match, cue.power)}${cue.hoops > 2 ? ' big' : ''}`)
+      element('announce').textContent = t.scored(player ? t.players[player.traits.id] : t.teams[team], cue.points, ...match.score)
+      break
+    }
     case 'block': flash(calls.block, toneOf(match, player!.side)); break
     case 'ankles': flash(calls.ankles, toneOf(match, player!.side)); break
     case 'slam': flash(calls.slam, toneOf(match, player!.side === 0 ? 1 : 0)); break
@@ -85,6 +91,13 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
     side.dataset.team = team
     set(side.querySelector('.name')!, t.teams[team])
     set(side.querySelector('.score')!, String(points))
+
+    const hoops = side.querySelector<HTMLElement>('.hoops')!
+    const count = String(match.stack(i as 0 | 1).length)
+    if (hoops.dataset.count !== count) {
+      hoops.dataset.count = count
+      hoops.setAttribute('aria-label', t.hoops(t.teams[team], Number(count)))
+    }
   })
 
   set(clock, match.overtime ? t.overtime : time(match.clock))
@@ -97,7 +110,7 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   // The three action buttons do different jobs with and without the ball.
   const me = match.players[match.control]!
   const holding = match.holder === me
-  const offer = offered(me)
+  const offer = offered(match, me)
   const labels = holding
     ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: t.spin }
     : { pass: t.change, shoot: t.jump, shove: t.shove }

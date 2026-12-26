@@ -6,10 +6,10 @@ export const halfLength = 11
 export const halfWidth = 6
 
 export const hoopX = 9.4
-export const rimHeight = 3
 export const rimRadius = 0.32
 export const rimTube = 0.025
-export const board = { x: 9.86, depth: 0.08, halfWidth: 0.86, bottom: 2.86, top: 4 }
+// The three backboards share one face, so the ball treats them as a single tall panel.
+export const board = { x: 9.86, depth: 0.08, halfWidth: 0.86, bottom: 2.32, top: 5.75 }
 
 // The arc runs into the side walls before it reaches the baseline.
 export const arcRadius = 6.2

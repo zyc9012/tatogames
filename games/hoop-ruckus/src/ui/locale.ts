@@ -28,6 +28,8 @@ const en = {
     block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', overtime: 'Next basket wins!',
   },
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
+  hoops: (team: string, count: number) => `${team}: ${count} of 6 hoops`,
+  stacked: (count: number) => count === 6 ? 'Clean sweep!' : `${count} hoops!`,
   overtime: 'Next basket',
 
   paused: 'Match paused', won: 'You win!', lost: 'You lose', resume: 'Resume', retry: 'Play again', menu: 'Main menu',
@@ -40,6 +42,7 @@ const en = {
   keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z switches player, L or C shoves.',
   touchHelp: 'Touch: drag anywhere on the left to walk, and push the stick to its edge to run. The three buttons on the right show what they do at that moment.',
   scoring: 'Scoring',
+  stackHelp: 'Three backboards climb the ladder at each end, and each has room for two hoops. A ball scores for every hoop it drops through, so a shot in at the top is worth the most. A walking dunk reaches the lowest board and a running one the middle.',
   shotHelp: 'Hold Shoot to jump and let go at the top, when the marker crosses the bright band. Shots from outside the arc are worth 3. Press Shoot on the run near the hoop to dunk.',
   oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop.',
   ruckus: 'Ruckus',
@@ -81,6 +84,8 @@ const zh: typeof en = {
     block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', overtime: '下一球定胜负！',
   },
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
+  hoops: (team, count) => `${team}：篮筐 ${count} / 6`,
+  stacked: count => count === 6 ? '六筐全穿！' : `${count} 筐连穿！`,
   overtime: '一球定胜负',
 
   paused: '比赛暂停', won: '你赢了！', lost: '你输了', resume: '继续比赛', retry: '再来一场', menu: '返回主菜单',
@@ -93,6 +98,7 @@ const zh: typeof en = {
   keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 换人，L 或 C 推人。',
   touchHelp: '触屏：在左侧任意位置拖动来行走，把摇杆推到边缘即可跑动。右侧三个按钮会显示当前的作用。',
   scoring: '得分',
+  stackHelp: '两端的梯子上各有三块篮板，每块可以挂两个篮筐。球每穿过一个篮筐就得一次分，所以从最上面投进得分最多。走动中扣篮只能够到最低的篮板，跑动中能扣到中间那块。',
   shotHelp: '按住投篮起跳，标记经过亮色区域（最高点）时松开。三分线外命中得 3 分。跑动中靠近篮筐按投篮即可扣篮。',
   oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。',
   ruckus: '混战',

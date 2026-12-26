@@ -1,6 +1,7 @@
 import type { Match } from './match.ts'
 import { hoopDistance, shotValue } from './court.ts'
-import type { Player } from './player.ts'
+import { slotHeight } from './hoops.ts'
+import { gravity, type Player } from './player.ts'
 import type { SkillId } from './roster.ts'
 
 // How wide the ball can miss the center of the rim and still drop cleanly.
@@ -18,16 +19,26 @@ const reach: Record<SkillId, readonly [number, number]> = {
   skip: [2.6, 12], cannonball: [0, 7], cloudburst: [3, 10], undertow: [2.4, 7.5],
 }
 
-export function ready(player: Player) {
+export function ready(match: Match, player: Player) {
   const [near, far] = reach[player.traits.skill]
   const range = hoopDistance(player.side, player.x, player.z)
-  return player.primed && range >= near && range <= far
+  return player.primed && range >= near && range <= far && match.stack(player.side).length > 0
 }
 
 // What pressing shoot would do from here.
-export function offered(player: Player): 'shoot' | 'dunk' | 'skill' {
-  if (ready(player)) return 'skill'
-  return hoopDistance(player.side, player.x, player.z) < dunkRange(player) ? 'dunk' : 'shoot'
+export function offered(match: Match, player: Player): 'shoot' | 'dunk' | 'skill' {
+  if (ready(match, player)) return 'skill'
+  return dunkHoop(match, player) && hoopDistance(player.side, player.x, player.z) < dunkRange(player) ? 'dunk' : 'shoot'
+}
+
+// How high the feet must be to slam a ball through a rim.
+export const feetFor = (player: Player, rim: number) => Math.max(0, rim + 0.2 - player.traits.height * 1.2)
+
+// The hoop a player would dunk on from here: the top one on the highest board
+// they can jump to. It takes a run to get above the lowest board.
+export function dunkHoop(match: Match, player: Player) {
+  const lift = player.jumpSpeed ** 2 / (2 * gravity) * (player.running || player.action === 'charge' ? 1 : 0.6)
+  return match.stack(player.side).filter(hoop => feetFor(player, slotHeight(hoop.perch!.board, 0)) <= lift).at(-1) ?? null
 }
 
 // How far a clean, unhurried shot strays: wider from far out, tighter for good shooters.
@@ -65,7 +76,7 @@ export function odds(sigma: number) {
   return 1 - Math.exp(-forgiveness * forgiveness / (2 * sigma * sigma))
 }
 
-// Points a player can expect from an ordinary jump shot where they stand.
+// Points per hoop a player can expect from an ordinary jump shot where they stand.
 export function expected(match: Match, shooter: Player, late = 0.07) {
   return odds(spread(match, shooter, late)) * shotValue(shooter.side, shooter.x, shooter.z)
 }
