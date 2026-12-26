@@ -1,6 +1,6 @@
 import {
   DirectionalLight, Fog, HemisphereLight, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera,
-  PMREMGenerator, Quaternion, Scene, Vector3, WebGLRenderer, type Mesh, type Texture,
+  PMREMGenerator, Quaternion, Scene, Vector3, WebGLRenderer, type Mesh, type Texture, type WebGLRenderTarget,
 } from 'three'
 
 import { scenes } from '../maps/scenes.ts'
@@ -62,6 +62,7 @@ export class View {
   private court: CourtId | null = null
   private built: CourtId | null = null
   private stage: Stage | null = null
+  private glow: WebGLRenderTarget | null = null
   // Players are built the first time they are needed.
   private actors = new Map<PlayerId, Actor>()
   private kits = new Map<TeamId, Texture>()
@@ -145,8 +146,10 @@ export class View {
     const sky = new Scene()
     sky.add(stage.sky)
     const pmrem = new PMREMGenerator(this.renderer)
-    this.scene.environment?.dispose()
-    this.scene.environment = pmrem.fromScene(sky, 0, 1, 400).texture
+    // Freeing only the texture would leave the target it was drawn into behind.
+    this.glow?.dispose()
+    this.glow = pmrem.fromScene(sky, 0, 1, 400)
+    this.scene.environment = this.glow.texture
     pmrem.dispose()
     stage.group.add(stage.sky)
 

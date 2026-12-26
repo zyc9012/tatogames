@@ -87,7 +87,7 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
 
   // Along the floor, up the ladder and over the top.
   creeper(match, player) {
-    const target = fling(match, player, 1.3)
+    const target = fling(match, player, 1.25)
     const end = heading(player.side)
     const { ball } = match
     const way = player.bearing(hoopOf(player))
@@ -106,17 +106,17 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
   // Everyone on the other side who is close enough sneezes helplessly.
   pollen(match, player) {
     for (const rival of match.rivals(player)) {
-      if (rival.distance(player) > 4.6 || !rival.standing) continue
+      if (rival.distance(player) > 5 || !rival.standing) continue
       rival.begin('stagger')
-      rival.t = -1.1
+      rival.t = -1.3
       match.cue('sneeze', rival)
     }
-    player.jump('jump')
+    player.begin('pass')
   },
 
   // Out of sight for a while, then straight down the middle.
   overdue(match, player) {
-    const target = fling(match, player, 1)
+    const target = fling(match, player, 0.8)
     const { ball } = match
     ball.follow([
       { to: { x: ball.x, y: 13, z: ball.z }, seconds: 0.7, glide: true },
