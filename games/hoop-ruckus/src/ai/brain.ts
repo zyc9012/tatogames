@@ -2,6 +2,8 @@ import { ballRadius } from '../simulation/ball.ts'
 import { halfWidth, heading, hoopDistance, hoopX, other } from '../simulation/court.ts'
 import type { Match } from '../simulation/match.ts'
 import { gravity, idle, type Input, type Player } from '../simulation/player.ts'
+import { attacks, stance } from '../simulation/attacks.ts'
+import { stepUp } from '../simulation/moves.ts'
 import { dunkHoop, dunkRange, expected, ready } from '../simulation/shooting.ts'
 
 export type Level = 'chill' | 'scrappy' | 'ruthless'
@@ -54,8 +56,9 @@ export class Brain {
   private held = 0
   private wanted = 1
   private releaseAt = 0
-  // Whether this shot goes for the top hoop.
+  // Whether this shot goes for the top hoop, and whether it turns into a second jump at the rim.
   private high = false
+  private climbing = false
   // Seconds since a rival went up, and whether this player has answered yet.
   private alert = 0
   private answered = false
@@ -85,6 +88,8 @@ export class Brain {
 
     if (holder === me) return this.attack(dt)
     this.held = 0
+    const pounce = this.pounce(dt)
+    if (pounce) return pounce
 
     // A pass on its way comes before everything else.
     const passing = ball.flight === 'pass' && !ball.touched ? match.last : null
@@ -96,6 +101,18 @@ export class Brain {
     if (side === undefined) return this.chase(dt)
     if (side !== me.side) return this.defend(dt, holder ?? match.mate(passing!))
     return this.support()
+  }
+
+  // Attacks that only fit a moment: coming down beside a rival, or out of a crouch next to one.
+  private pounce(dt: number): Input | null {
+    const { match, me, skill } = this
+    const falling = me.action === 'jump' && me.vy < 0 && match.holder !== null
+    if (me.cooldown || me.hoop || !(falling || (me.action === 'free' && me.crouch > 0))) return null
+
+    const rival = this.nearest(me)
+    const { reach, arc } = attacks[me.traits.attacks[stance(me)]]
+    if (!rival.standing || rival.shield || me.distance(rival) > reach || Math.abs(me.offAxis(rival)) > arc) return null
+    return this.chance(skill.shove * 3, dt) ? this.go(rival, { shove: true }) : null
   }
 
   // Whether the teammate is the person playing. They may be busy with plans of
@@ -159,7 +176,10 @@ export class Brain {
     const mate = match.mate(me)
     const able = me.action === 'free' || me.action === 'shoot' || me.action === 'jump'
     if (this.partnered && match.calling && mate.standing && able) return { ...idle, pass: true }
-    if (me.action === 'shoot') return { ...idle, z: this.high ? -1 : 0, shoot: me.t < this.releaseAt }
+    if (me.action === 'shoot') {
+      const again = this.climbing && me.t > me.peak * 0.7 && stepUp(match, me) !== null
+      return { ...idle, z: this.high ? -1 : 0, shoot: me.t < this.releaseAt, shove: again }
+    }
 
     const hoop = { x: heading(me.side) * hoopX, z: 0 }
     const range = me.distance(hoop)
@@ -185,6 +205,7 @@ export class Brain {
 
     const shoot = () => {
       this.releaseAt = me.apex + random.normal() * skill.timing
+      this.climbing = range < 3.2 && random.next() < skill.flair
       return { ...run, shoot: true }
     }
 
@@ -463,6 +484,10 @@ export class Brain {
     const peak = me.traits.height * 1.27 + ballRadius + me.jumpSpeed ** 2 / (2 * gravity)
     const falling = ball.vy < 0 && ball.y > me.traits.height * 1.05 + ballRadius && ball.at(me.apex).y < peak - 0.1
     if (falling && me.distance(ball.at(me.apex)) < 0.8 && this.chance(2 + 14 * skill.contest, dt)) return this.go(ball, { shoot: true })
+
+    // A rebound that falls too short of the first jump can still be met with the second.
+    if (me.action === 'jump' && !me.leapt && me.vy < 2 && me.distance(ball) < 0.9 && ball.y > me.reach &&
+      ball.at(0.3).y < me.secondLift + me.traits.height * 1.27 && this.chance(9 * skill.contest, dt)) return this.go(ball, { shoot: true })
 
     const rival = this.nearest(me)
     if (rival.standing && !rival.shield && !me.cooldown && me.distance(rival) < 1 && me.distance(ball) > 0.9 &&

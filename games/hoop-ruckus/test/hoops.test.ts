@@ -148,7 +148,7 @@ test('hanging on a rim pulls it off and climbing reaches the top board, unless a
 
     if (interrupted) {
       place(rival, me.x + 0.7, 0, -Math.PI / 2)
-      rival.begin('shove')
+      rival.begin('attack')
       rival.t = 0.05
     }
     match.advance(1.4, pass)

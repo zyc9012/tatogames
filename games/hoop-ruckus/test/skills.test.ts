@@ -93,12 +93,12 @@ test('an Undertow sweeps aside a rival in front but loses the ball to a shove fr
 
     if (from === 'front') place(rival, me.x + 0.8, 0, -Math.PI / 2)
     else place(rival, me.x + 0.25, 0.8, Math.PI)
-    rival.begin('shove')
+    rival.begin('attack')
     rival.t = 0.05
     match.advance(step * 2)
 
     assert.equal(match.holder, from === 'front' ? me : null)
-    assert.equal(rival.action, from === 'front' ? 'down' : 'shove')
+    assert.equal(rival.action, from === 'front' ? 'down' : 'attack')
   }
 })
 

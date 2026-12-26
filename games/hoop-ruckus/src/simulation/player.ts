@@ -1,10 +1,11 @@
+import { attacks } from './attacks.ts'
 import { ballRadius, type Point } from './ball.ts'
 import { heading, hoopX, type Side } from './court.ts'
 import type { Hoop } from './hoops.ts'
-import type { Traits } from './roster.ts'
+import type { AttackId, Traits } from './roster.ts'
 
 export type Action =
-  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'charge' | 'grab' | 'shove' | 'spin' | 'stagger' | 'down' | 'rise'
+  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'charge' | 'grab' | 'attack' | 'spin' | 'stagger' | 'down' | 'rise'
 
 export interface Input { x: number; z: number; run: boolean; shoot: boolean; pass: boolean; shove: boolean }
 export const idle: Input = { x: 0, z: 0, run: false, shoot: false, pass: false, shove: false }
@@ -16,15 +17,17 @@ const runRatio = 1.4
 // Metres per running step, and how far past the third one a skill can still be fired.
 const stepLength = 1.25
 const grace = 2.1
+// Take-off speed of a second jump, as a share of the first.
+const secondJump = 0.8
 export const playerRadius = 0.34
 
 // Seconds each grounded action lasts before control returns.
-export const lasts = { pass: 0.2, shove: 0.42, spin: 0.38, stagger: 0.55, down: 0.95, rise: 0.36, hang: 0.34 }
+const lasts = { pass: 0.2, spin: 0.38, stagger: 0.55, down: 0.95, rise: 0.36, hang: 0.34 }
 
 // How much of a player's speed they can steer with, and how quickly (m/s²).
 const control: Record<Action, readonly [number, number]> = {
   free: [1, 42], pass: [0.75, 30], spin: [1.18, 46], jump: [1, 6], shoot: [0.6, 5],
-  dunk: [0, 0], hang: [0, 0], charge: [0, 0], grab: [0, 0], shove: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
+  dunk: [0, 0], hang: [0, 0], charge: [0, 0], grab: [0, 0], attack: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
 }
 
 export interface Stats {
@@ -100,8 +103,12 @@ export class Player {
   soaring = false
   // Metres run across wet tiles without a break.
   slide = 0
-  // Whether the last shove began at a run. Those hit harder.
-  charging = false
+  // The attack under way, or the last one.
+  attack: AttackId = 'shove'
+  // Seconds left in a crouch, after landing or getting up.
+  crouch = 0
+  // Whether the second jump has been used since leaving the floor.
+  leapt = false
   // Shooting for the top hoop rather than the lowest board.
   high = false
 
@@ -124,6 +131,16 @@ export class Player {
 
   get steps() {
     return Math.min(3, Math.floor(this.runUp / stepLength))
+  }
+
+  // Seconds the current action takes. Grit shortens every stumble and fall.
+  get length() {
+    const { action, leap } = this
+    if (leap) return leap.seconds
+    if (action === 'attack') return attacks[this.attack].lasts
+    if (!(action in lasts)) return 1
+    const slow = this.standing ? 1 : 1.24 - 0.08 * this.traits.grit
+    return lasts[action as keyof typeof lasts] * slow
   }
 
   // Whether the third step has just landed.
@@ -168,6 +185,7 @@ export class Player {
     Object.assign(this, {
       x, z, y: 0, vx: 0, vy: 0, vz: 0, facing: heading(this.side) * Math.PI / 2,
       hoop: null, cooldown: 0, shield: 0, running: false, runUp: 0, soaring: false, slide: 0,
+      crouch: 0, leapt: false,
     })
   }
 
@@ -181,14 +199,32 @@ export class Player {
 
   jump(action: 'jump' | 'shoot') {
     this.begin(action)
-    this.soaring = false
+    this.soaring = this.leapt = false
     this.takeOff(this.jumpSpeed)
+  }
+
+  // How high a second jump would carry the feet from here.
+  get secondLift() {
+    return this.y + (this.jumpSpeed * secondJump) ** 2 / (2 * gravity)
+  }
+
+  // Jumps again in mid-air, a little lower and in any direction.
+  jumpAgain(action: 'jump' | 'shoot', { x, z }: Input) {
+    this.begin(action)
+    this.leapt = true
+    const push = Math.hypot(x, z)
+    if (push > 0.1) {
+      const speed = Math.max(this.walkSpeed * 0.9, Math.hypot(this.vx, this.vz))
+      this.vx = x / push * speed
+      this.vz = z / push * speed
+    }
+    this.takeOff(this.jumpSpeed * secondJump)
   }
 
   // Lifted by the drain, keeping hold of whatever they carry.
   blast(speed: number) {
     this.begin('jump')
-    this.soaring = true
+    this.soaring = this.leapt = true
     this.takeOff(speed)
   }
 
@@ -200,7 +236,8 @@ export class Player {
 
   // Applies steering, gravity and turning. Leaps follow their own path in the match.
   move(input: Input, dt: number, holding: boolean, focus: { x: number; z: number }) {
-    const [grip, response] = control[this.action]
+    const airborne = this.y > 0
+    const [grip, response] = this.action === 'attack' && airborne ? [0, 1.5] : control[this.action]
     const push = Math.hypot(input.x, input.z)
     const scale = push > 1 ? 1 / push : 1
     const flying = this.action === 'jump' || this.action === 'shoot'

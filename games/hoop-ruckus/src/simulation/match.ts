@@ -1,11 +1,12 @@
 import { Brain, skills, type Level } from '../ai/brain.ts'
+import { attacks, connects, crouch, strike } from './attacks.ts'
 import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
 import { dangle, dropHoop, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
 import { Hazards } from './hazards.ts'
 import { hangHoops, worth, type Hoop } from './hoops.ts'
-import { airShot, leapAt, pass, plan, release, shoot, shove, spin } from './moves.ts'
-import { idle, lasts, Player, playerRadius, type Input } from './player.ts'
+import { airShot, jumpAgain, leapAt, pass, plan, release, shoot, spin } from './moves.ts'
+import { idle, Player, playerRadius, type Input } from './player.ts'
 import { Random } from './random.ts'
 import { rival, roster, teams, type SkillId, type TeamId } from './roster.ts'
 import { ready } from './shooting.ts'
@@ -15,7 +16,7 @@ export const step = 1 / 120
 export const countdown = 3
 
 export type CueType =
-  'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'land' | 'pass' | 'lob' | 'catch' |
+  'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'hop' | 'land' | 'stomp' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
   'hung' | 'stolen' | 'gurgle' | 'geyser' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
@@ -289,6 +290,7 @@ export class Match {
     player.t += step
     player.cooldown = Math.max(0, player.cooldown - step)
     player.shield = Math.max(0, player.shield - step)
+    player.crouch = Math.max(0, player.crouch - step)
     const holding = this.holder === player
     if (player.action === 'free' || player.action === 'shoot') player.high = input.z < -0.4
 
@@ -303,7 +305,7 @@ export class Match {
         else if (pressed.shoot) {
           player.jump(player.hoop ? 'shoot' : 'jump')
           this.cue('jump', player)
-        } else if (pressed.shove && !player.cooldown) shove(this, player)
+        } else if (pressed.shove && !player.cooldown) strike(this, player)
         else if (pressed.pass) {
           const offer = handOffer(this, player)
           if (offer === 'drop') dropHoop(player)
@@ -318,6 +320,8 @@ export class Match {
       case 'jump':
         if (holding && pressed.pass) pass(this, player)
         else if (holding && pressed.shoot) airShot(this, player)
+        else if (holding ? pressed.shove : pressed.shoot && !player.hoop) jumpAgain(this, player, input)
+        else if (!holding && !player.hoop && pressed.shove && !player.cooldown) strike(this, player)
         else if (!holding && !player.hoop && input.pass) grab(this, player)
         break
 
@@ -329,7 +333,8 @@ export class Match {
         if (holding && pressed.pass) {
           player.action = 'jump'
           pass(this, player)
-        } else if ((holding || player.hoop) && (player.t > 0.1 && !input.shoot || player.t > player.peak * 1.75)) {
+        } else if (holding && pressed.shove && !player.leapt) jumpAgain(this, player, input)
+        else if ((holding || player.hoop) && (player.t > 0.1 && !input.shoot || player.t > player.peak * 1.75)) {
           if (player.hoop) throwHoop(this, player)
           else release(this, player)
         }
@@ -345,26 +350,42 @@ export class Match {
         return
 
       case 'hang':
-        if (player.t < lasts.hang) return
+        if (player.t < player.length) return
         if (player.grip?.perch && player.grip.wear >= 1) shed(this, player.grip)
         player.begin('jump')
         player.struck = true
         break
 
       case 'down':
-        if (player.t >= lasts.down) player.begin('rise')
+        if (player.t >= player.length) player.begin('rise')
+        break
+
+      case 'attack':
+        // A dive that finds nobody ends flat on the floor. In the air an attack lasts until landing.
+        if (player.t < player.length || player.y > 0) break
+        if (attacks[player.attack].flops && !player.struck) {
+          player.begin('down')
+          player.t = 0.4
+        } else player.begin('free')
         break
 
       default:
-        if (player.t >= lasts[player.action]) player.begin('free')
+        if (player.t < player.length) break
+        if (player.action === 'rise') player.crouch = crouch
+        player.begin('free')
     }
 
     const { steps } = player
     player.move(input, step, holding, holding ? { x: heading(player.side) * hoopX, z: 0 } : this.ball)
     if (holding && player.steps > steps) this.cue('step', player, player.steps)
     if (player.fall(step)) {
-      player.soaring = false
+      player.soaring = player.leapt = false
+      if (player.action === 'attack' && attacks[player.attack].lasts > 1) {
+        if (player.attack === 'stomp') this.quake(player)
+        player.begin('free')
+      }
       if (player.action === 'jump' || player.action === 'shoot') player.begin('free')
+      if (player.standing) player.crouch = crouch
       this.cue('land', player, player.standing ? 1 : 2)
     }
     this.bound(player)
@@ -488,31 +509,31 @@ export class Match {
     }
   }
 
-  // Collects every shove that lands this step before applying any, so that two
-  // players who shove each other both feel it.
+  // Collects every attack that lands this step before applying any, so that two
+  // players who hit each other both feel it.
   private contact() {
     const hits: [Player, Player][] = []
 
     for (const player of this.players) {
-      if (player.action !== 'shove' || player.struck || player.t < 0.04 || player.t > 0.22) continue
+      const { from, to, wide } = attacks[player.attack]
+      if (player.action !== 'attack' || player.struck || player.t < from || player.t > to) continue
 
-      for (const rival of this.rivals(player)) {
-        // Someone already stumbling can be hit again, which is how two players gang up.
-        if (!rival.standing && rival.action !== 'stagger') continue
-        // Someone hanging from a rim can be knocked off by the legs.
-        if (rival.shield > 0 || (rival.y > 0.6 && rival.action !== 'grab') || rival.leap?.cannonball) continue
-        // A charge has no guard from the side, and no opening from the front.
-        if (rival.action === 'charge' && Math.abs(rival.offAxis(player)) < 0.75) continue
-        if (player.distance(rival) > 1 || Math.abs(player.offAxis(rival)) > 1) continue
-        hits.push([player, rival])
-        player.struck = true
-        break
-      }
+      const caught = this.rivals(player).filter(rival => connects(player, rival))
+      for (const rival of wide ? caught : caught.slice(0, 1)) hits.push([player, rival])
+      if (caught.length) player.struck = true
     }
 
     for (const [player, rival] of hits) {
       if (rival.action === 'spin') this.dodge(player, rival)
       else this.knock(player, rival)
+    }
+  }
+
+  // A stomp shakes everyone standing close by when it lands.
+  private quake(player: Player) {
+    this.cue('stomp', player)
+    for (const rival of this.rivals(player)) {
+      if (connects(player, rival)) this.knock(player, rival)
     }
   }
 
@@ -525,12 +546,13 @@ export class Match {
   private knock(player: Player, rival: Player) {
     const angle = player.bearing(rival)
     const edge = player.traits.power - rival.traits.power
-    const force = 3.6 + 0.7 * player.traits.power - 0.4 * rival.traits.power + (player.charging ? 2.2 : 0)
-    const floored = force > 6.4 || rival.y > 0.05
+    const attack = attacks[player.attack]
+    const force = attack.force + 0.7 * player.traits.power - 0.4 * rival.traits.power
+    const floored = attack.floors || force > 6.4 || rival.y > 0.05
 
-    // The ball comes loose from a shove on the run, a follow-up or someone much
-    // stronger. A shove from standing only rocks a steady handler back.
-    const loose = floored || player.charging || rival.action === 'stagger' || rival.action === 'charge' || edge > 2
+    // The ball comes loose from a fall, a follow-up or someone much stronger. Attacks
+    // from standing mostly just rock a steady handler back.
+    const loose = floored || this.random.next() < attack.strips || rival.action === 'stagger' || rival.action === 'charge' || edge > 2
     if (this.holder === rival && loose) {
       this.spill(rival, angle)
       player.stats.steals++
@@ -540,7 +562,7 @@ export class Match {
     dropHoop(rival, angle)
     rival.vx = Math.sin(angle) * Math.max(2.4, force)
     rival.vz = Math.cos(angle) * Math.max(2.4, force)
-    if (floored) rival.vy = 2.4
+    if (floored) rival.vy = Math.max(2.4, attack.lift)
     rival.begin(floored ? 'down' : 'stagger')
 
     player.vx *= 0.3

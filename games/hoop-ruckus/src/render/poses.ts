@@ -1,4 +1,7 @@
 import type { Action } from '../simulation/player.ts'
+import type { AttackId } from '../simulation/roster.ts'
+import { attackPoses } from './attack-poses.ts'
+import { clamp01, ease, mix, pair } from './easing.ts'
 import type { BoneName } from './skeleton.ts'
 
 // Joint angles in radians, about each joint's own x, y and z.
@@ -6,7 +9,7 @@ import type { BoneName } from './skeleton.ts'
 // Limbs hang along -y, so a negative x swings an arm or leg forward and a
 // positive x bends a knee. On the left (+x) a positive z lifts the arm out to
 // the side; on the right it is a negative z. Trunk joints lean forward on +x.
-type Angles = readonly [number, number, number]
+export type Angles = readonly [number, number, number]
 
 export interface Pose {
   joints: Partial<Record<BoneName, Angles>>
@@ -23,9 +26,12 @@ export interface Pose {
 
 export interface Motion {
   action: Action
+  attack: AttackId
   // Seconds into the action, and its length if it has one.
   t: number
   length: number
+  // Just landed or just up, and still low.
+  crouched: boolean
   // Metres per second over the floor, and phase of the stride in radians.
   speed: number
   running: boolean
@@ -43,14 +49,7 @@ export interface Motion {
   passed: number
 }
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
-const ease = (value: number) => { const t = clamp01(value); return t * t * (3 - 2 * t) }
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
-
-// Arms or legs given once and mirrored, with `lead` choosing the side that goes first.
-const pair = (left: BoneName, right: BoneName, [x, y, z]: Angles) => ({ [left]: [x, y, z], [right]: [x, -y, -z] })
-
-function stand({ clock, guarding, holding, mood }: Motion): Pose {
+function stand({ clock, guarding, holding, mood, crouched }: Motion): Pose {
   const breath = Math.sin(clock * 2.2)
 
   if (mood === 'joy') {
@@ -78,7 +77,7 @@ function stand({ clock, guarding, holding, mood }: Motion): Pose {
   }
 
   // Low, wide stances on both sides of the ball.
-  const crouch = guarding ? 0.62 : holding ? 0.45 : 0.24
+  const crouch = crouched ? 1.05 : guarding ? 0.62 : holding ? 0.45 : 0.24
   return {
     joints: {
       spine: [0.12 + crouch * 0.28 + 0.015 * breath, 0, 0], chest: [0.05 + 0.02 * breath, 0, 0], head: [-0.12 - crouch * 0.24, 0, 0],
@@ -184,20 +183,6 @@ function hang({ t }: Motion): Pose {
   }
 }
 
-function shove({ t }: Motion): Pose {
-  const thrust = ease(t / 0.07) * (1 - ease((t - 0.24) / 0.18))
-  return {
-    joints: {
-      spine: [0.2 + 0.32 * thrust, 0, 0], chest: [0.1 + 0.16 * thrust, 0, 0], head: [-0.2 - 0.2 * thrust, 0, 0],
-      ...pair('armL', 'armR', [mix(-0.5, -1.62, thrust), 0, 0.14]), ...pair('foreL', 'foreR', [mix(-2.1, -0.08, thrust), 0, 0]),
-      ...pair('handL', 'handR', [-1.15 * thrust, 0, 0]),
-      legL: [mix(-0.3, -1.05, thrust), 0, 0.1], shinL: [mix(0.4, 0.95, thrust), 0, 0], footL: [0.05, 0, 0],
-      legR: [mix(0, 0.62, thrust), 0, -0.1], shinR: [0.32, 0, 0], footR: [0.3 * thrust, 0, 0],
-    },
-    mouth: 0.8 * thrust + 0.1, brow: -1,
-  }
-}
-
 function spin({ t, length }: Motion): Pose {
   const u = clamp01(t / length)
   return {
@@ -249,7 +234,7 @@ export function poseFor(motion: Motion): Pose {
     case 'dunk': return dunk(motion)
     case 'hang': case 'grab': return hang(motion)
     case 'charge': return barge(motion)
-    case 'shove': return shove(motion)
+    case 'attack': return attackPoses[motion.attack](motion)
     case 'spin': return spin(motion)
     case 'stagger': return stagger(motion)
     case 'down': return down(motion)

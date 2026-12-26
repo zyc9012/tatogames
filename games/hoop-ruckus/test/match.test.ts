@@ -91,7 +91,7 @@ test('running is faster than walking, takes longer to stop and carries a jump fu
 
 test('a shove on the run or a follow-up frees the ball, and a spin leaves the shover stumbling', () => {
   for (const how of ['standing', 'running', 'follow-up', 'spin'] as const) {
-    const { match, me, rival } = practice()
+    const { match, me, rival } = practice({ home: 'deep' })
     give(match, rival, 0, 0)
     place(me, -0.9, 0)
     if (how === 'running') Object.assign(me, { running: true, vx: me.topSpeed })
@@ -103,18 +103,18 @@ test('a shove on the run or a follow-up frees the ball, and a spin leaves the sh
     assert.equal(cues.includes('strip'), how === 'running' || how === 'follow-up', how)
     assert.equal(cues.includes('ankles'), how === 'spin', how)
     assert.equal(match.holder, how === 'standing' || how === 'spin' ? rival : null, how)
-    assert.equal(me.action, how === 'spin' ? 'stagger' : 'shove', how)
+    assert.equal(me.action, how === 'spin' ? 'stagger' : 'attack', how)
   }
 })
 
 test('being shoved into the pool wall puts a player on the floor', () => {
-  const { match, me, rival } = practice()
+  const { match, me, rival } = practice({ home: 'deep' })
   match.holder = null
   Object.assign(match.ball, { x: 8, z: 5 })
   place(me, 0, -halfWidth + 1.35, Math.PI)
   place(rival, 0, -halfWidth + 0.45)
 
-  // Without a run-up, Juno only staggers someone of Sable's build in the open.
+  // Without a run-up, Sable only staggers someone in the open.
   match.advance(0.1, shove)
   assert.equal(rival.action, 'stagger')
   match.advance(0.15)

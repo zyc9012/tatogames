@@ -8,7 +8,7 @@ import { sunDirection } from '../maps/lido/sky.ts'
 import { ballRadius } from '../simulation/ball.ts'
 import { hangHoops, type Hoop } from '../simulation/hoops.ts'
 import type { Cue, Match } from '../simulation/match.ts'
-import { lasts, type Player } from '../simulation/player.ts'
+import type { Player } from '../simulation/player.ts'
 import { roster, teams, type PlayerId, type TeamId } from '../simulation/roster.ts'
 import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
@@ -36,7 +36,7 @@ const axis = new Vector3()
 const turn = new Quaternion()
 
 const resting: Motion = {
-  action: 'free', t: 0, length: 1, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
+  action: 'free', attack: 'shove', t: 0, length: 1, crouched: false, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
   holding: false, guarding: false, cannonball: false, mood: 'none', passed: 9,
 }
 
@@ -232,6 +232,14 @@ export class View {
         break
       case 'bounce':
         if (cue.power > 4) particles.burst(floor, 4, dust, { size: 0.045, up: 0.5, out: 0.9, life: 0.3, weight: -0.3 })
+        break
+      case 'hop':
+        particles.burst({ x: cue.x, y: cue.y + 0.05, z: cue.z }, 9, [0xffffff, 0xf3e4c8], { size: 0.06, up: -0.4, out: 2, life: 0.3, weight: 0 })
+        break
+      case 'stomp':
+        waves.add(cue.x, cue.z, 1.6, 0xfff2d9)
+        particles.burst(floor, 18, dust, { size: 0.09, up: 1.4, out: 3, life: 0.45, weight: 2 })
+        this.shake = Math.max(this.shake, 0.1)
         break
       case 'lunge': case 'spin':
         particles.burst(floor, 6, dust, { size: 0.07, up: 0.6, out: 1.4, life: 0.4, weight: -0.4 })
@@ -430,12 +438,11 @@ export class View {
     if (match.winner !== null) mood = match.winner === player.side ? 'joy' : 'gloom'
     else if (actor.joy > 0 && speed < 1) mood = 'joy'
 
-    const length = player.leap?.seconds ?? (player.action in lasts ? lasts[player.action as keyof typeof lasts] : 1)
     rig.pose(poseFor({
-      action: player.action, t: player.t + lag, length, speed, running: player.running, stride: actor.stride, clock: this.clock + player.index * 2.3,
+      action: player.action, attack: player.attack, t: player.t + lag, length: player.length, crouched: player.crouch > 0, speed, running: player.running, stride: actor.stride, clock: this.clock + player.index * 2.3,
       airborne: !grounded, rising: player.vy > 0, holding, guarding: holder !== null && holder.side !== player.side,
       cannonball: player.leap?.cannonball ?? false, mood, passed: actor.passed,
-    }), dt, player.action === 'shove' ? 42 : 22)
+    }), dt, player.action === 'attack' ? 42 : 22)
 
     const x = player.x + player.vx * lag
     const z = player.z + player.vz * lag

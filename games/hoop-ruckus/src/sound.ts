@@ -195,6 +195,8 @@ export function play(cue: Cue) {
     case 'board': tone(out, 'triangle', 190, 120, now, 0.18, 0.4); hiss(out, 'lowpass', 1300, 500, now, 0.07, 0.25); break
     case 'rim': for (const [f, l] of [[523, 0.16], [811, 0.12], [1330, 0.08]] as const) tone(out, 'sine', f, f * 0.995, now, 0.34, l); break
     case 'jump': hiss(out, 'bandpass', 900, 2100, now, 0.09, 0.13); break
+    case 'hop': hiss(out, 'bandpass', 1300, 3000, now, 0.1, 0.17); break
+    case 'stomp': tone(out, 'sine', 90, 30, now, 0.26, 0.9); hiss(out, 'lowpass', 900, 120, now, 0.18, 0.5); break
     case 'land': tone(out, 'sine', 110, 52, now, power > 1 ? 0.2 : 0.09, power > 1 ? 0.5 : 0.18); break
     case 'pass': case 'lob': hiss(out, 'bandpass', 700, 1900, now, 0.12, 0.28); break
     case 'catch': tone(out, 'sine', 230, 130, now, 0.06, 0.24); hiss(out, 'lowpass', 1500, 600, now, 0.04, 0.22); break

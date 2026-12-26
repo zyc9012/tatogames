@@ -1,7 +1,7 @@
 import { ballGravity, type Point } from './ball.ts'
 import { heading, hoopDistance, hoopX, shotValue } from './court.ts'
 import { dropHoop } from './handling.ts'
-import type { Hoop } from './hoops.ts'
+import { slotHeight, type Hoop } from './hoops.ts'
 import type { Match } from './match.ts'
 import type { Input, Leap, Player } from './player.ts'
 import { dunkHoop, dunkRange, feetFor, spread } from './shooting.ts'
@@ -13,27 +13,6 @@ const between = (a: number, b: number, share: number) => a + (b - a) * share
 
 // The spot on the floor under the hoops a player shoots at.
 export const hoopOf = (player: Player) => ({ x: heading(player.side) * hoopX, z: 0 })
-
-export function shove(match: Match, player: Player) {
-  // Lean into the closest rival in front, so a slightly wide angle still connects.
-  let aim = player.facing
-  let near = 1.9
-  for (const rival of match.rivals(player)) {
-    const distance = player.distance(rival)
-    if (!rival.standing || distance >= near || Math.abs(player.offAxis(rival)) > 1.5) continue
-    near = distance
-    aim = player.bearing(rival)
-  }
-
-  player.charging = player.running
-  const lunge = player.charging ? 7.6 : 5.6
-  player.facing = aim
-  player.vx = Math.sin(aim) * lunge
-  player.vz = Math.cos(aim) * lunge
-  player.cooldown = 1.1
-  player.begin('shove')
-  match.cue('lunge', player)
-}
 
 export function spin(match: Match, player: Player, input: Input) {
   const push = Math.hypot(input.x, input.z)
@@ -101,6 +80,27 @@ export function shoot(match: Match, player: Player) {
   player.begin('dunk')
   player.leap = plan(player, hoop, false)
   match.cue('leap', player)
+}
+
+// The hoop a second jump would let someone holding the ball dunk on, if they are close enough.
+export function stepUp(match: Match, player: Player) {
+  if (player.leapt || player.distance(hoopOf(player)) > 2.9) return null
+  return match.stack(player.side).filter(hoop => feetFor(player, slotHeight(hoop.perch!.board, 0)) <= player.secondLift).at(-1) ?? null
+}
+
+// Jumps again in mid-air. Near the hoops and with the ball, that becomes a dunk.
+export function jumpAgain(match: Match, player: Player, input: Input) {
+  if (player.leapt) return
+  const hoop = match.holder === player ? stepUp(match, player) : null
+  if (hoop) {
+    player.leapt = true
+    player.begin('dunk')
+    player.leap = plan(player, hoop, false)
+    match.cue('hop', player)
+    return
+  }
+  player.jumpAgain(player.action === 'shoot' ? 'shoot' : 'jump', input)
+  match.cue('hop', player)
 }
 
 // Shoots in mid-air. From the top of the jet that means a dunk on the highest hoop.

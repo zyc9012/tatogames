@@ -2,6 +2,7 @@ import type { Cue, Match } from '../simulation/match.ts'
 import type { Stats } from '../simulation/player.ts'
 import { rival } from '../simulation/roster.ts'
 import { handOffer } from '../simulation/handling.ts'
+import { stance } from '../simulation/attacks.ts'
 import { offered } from '../simulation/shooting.ts'
 import type { Words } from './locale.ts'
 
@@ -133,10 +134,13 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   const holding = match.holder === me
   const offer = offered(match, me)
   const labels = holding
-    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: t.spin }
+    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.y > 0.02 ? t.again : t.spin }
     : me.action === 'grab'
-      ? { pass: t.pull, shoot: t.climb, shove: t.shove }
-      : { pass: t[handOffer(match, me)], shoot: me.hoop ? t.throw : t.jump, shove: t.shove }
+      ? { pass: t.pull, shoot: t.climb, shove: t.fight }
+      : {
+        pass: t[handOffer(match, me)], shoot: me.hoop ? t.throw : me.y > 0.02 ? t.again : t.jump,
+        shove: t.attacks[me.traits.attacks[stance(me)]],
+      }
   for (const [action, items] of Object.entries(hints)) {
     for (const item of items) set(item, labels[action as keyof typeof labels])
   }

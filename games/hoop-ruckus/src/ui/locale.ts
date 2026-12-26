@@ -1,6 +1,6 @@
 import type { Level } from '../ai/brain.ts'
 import type { Plan } from '../simulation/match.ts'
-import type { PlayerId, SkillId, TeamId } from '../simulation/roster.ts'
+import type { AttackId, PlayerId, SkillId, TeamId } from '../simulation/roster.ts'
 
 const en = {
   first: 'Hoop', second: 'Ruckus', tagline: '2-on-2 at the bottom of a drained pool',
@@ -21,7 +21,11 @@ const en = {
 
   move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', pass: 'Pass', spin: 'Spin',
   lift: 'Pick up', drop: 'Drop', grab: 'Grab', pull: 'Keep holding', climb: 'Climb', throw: 'Throw',
-  jump: 'Jump', call: 'Call for it', shove: 'Shove', stick: 'Move with this stick',
+  jump: 'Jump', call: 'Call for it', again: 'Jump again', fight: 'Fight', stick: 'Move with this stick',
+  attacks: {
+    shove: 'Shove', bump: 'Hip bump', swat: 'Swat', tackle: 'Tackle', slide: 'Slide', dive: 'Dive',
+    stomp: 'Stomp', kick: 'Flying kick', whirl: 'Whirl', heave: 'Heave', sweep: 'Sweep', spring: 'Spring',
+  } as Record<AttackId, string>,
   touchTip: 'Drag on the left to walk, all the way out to run',
   plan: 'Teammate', plans: { free: 'Free play', attack: 'Attack', guard: 'Guard', fetch: 'Fetch hoops' } as Record<Plan, string>,
 
@@ -43,7 +47,7 @@ const en = {
 
   goal: 'Outscore the other pair over two halves. Your team shoots at the hoop on the right. The pool walls keep the ball in play, so there is no out of bounds and there are no fouls. A tie is settled by the next basket.',
   controls: 'Controls',
-  keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z calls for a pass, L or C shoves. You play the same person all match, and your teammate plays for themselves.',
+  keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z calls for a pass, L or C fights. You play the same person all match, and your teammate plays for themselves.',
   touchHelp: 'Touch: drag anywhere on the left to walk, and push the stick to its edge to run. The three buttons on the right show what they do at that moment.',
   scoring: 'Scoring',
   stackHelp: 'Three backboards climb the ladder at each end, and each has room for two hoops. The first hoop a ball drops through is worth 2 points, or 3 from outside the arc, and every further hoop adds 1. A walking dunk reaches the lowest board and a running one the middle. At half-time every hoop goes back to its own ladder.',
@@ -51,7 +55,8 @@ const en = {
   oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop, or call for the ball there and finish one yourself. Hold the ball too long and both rivals close in on you, which leaves your teammate free.',
   planHelp: 'Press Q or U, or tap the Teammate button, to change what your teammate does. Attack keeps them near the hoops, waiting for a pass. Guard keeps them back to protect your end. Fetch hoops sends them after fallen hoops and the ones on the other ladder.',
   ruckus: 'Ruckus',
-  shoveHelp: 'A shove on the run knocks the ball loose. From standing it only rocks a steady player back, but shove them again while they stumble and they lose it. Running into the wall floors anyone. Spin just as a shove arrives and the shover stumbles instead.',
+  fightHelp: 'Every player has four attacks on the same button: one standing, one running, one in the air, and one out of the crouch just after landing or getting up. From standing, most only rock a steady player back, but hit them again while they stumble and they lose the ball. A running attack usually knocks it loose at once. Low moves pass under anyone in the air, and hitting the wall floors anybody. Spin just as an attack arrives and the attacker stumbles instead.',
+  airHelp: 'Everyone can jump a second time in the air. Without the ball, press Jump again. With it, press Spin: near the hoops that becomes a dunk on a higher board, if your player can reach it.',
   hoopsTitle: 'Stealing hoops',
   hoopsHelp: 'Dunks work a hoop loose until it drops, and a board holding two gives way sooner. Stand by a fallen hoop and press Pass to pick it up, then hold and release Shoot to throw it onto your own ladder, just like a shot. To pull a hoop off the other ladder, hold Pass underneath it. Press Jump while hanging to climb to the next one up. A shove makes anyone let go. Six hoops exist, so you can take all of theirs, and a side with none cannot score.',
   waterTitle: 'Water',
@@ -85,7 +90,11 @@ const zh: typeof en = {
 
   move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', pass: '传球', spin: '转身',
   lift: '捡起', drop: '放下', grab: '抓筐', pull: '按住别放', climb: '上爬', throw: '投掷',
-  jump: '起跳', call: '要球', shove: '推人', stick: '拖动摇杆移动',
+  jump: '起跳', call: '要球', again: '二段跳', fight: '动手', stick: '拖动摇杆移动',
+  attacks: {
+    shove: '推人', bump: '顶胯', swat: '拍打', tackle: '冲撞', slide: '滑铲', dive: '飞扑',
+    stomp: '跺地', kick: '飞踢', whirl: '旋臂', heave: '上掀', sweep: '扫腿', spring: '弹射',
+  },
   touchTip: '在左侧拖动行走，推到边缘跑动',
   plan: '队友', plans: { free: '自由发挥', attack: '进攻', guard: '防守', fetch: '抢篮筐' },
 
@@ -107,7 +116,7 @@ const zh: typeof en = {
 
   goal: '比赛分上下两个半场，总分高的一方获胜。你的球队进攻右侧篮筐。泳池的墙会把球弹回场内，没有出界，也没有犯规。平局时，下一个进球定胜负。',
   controls: '操作',
-  keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 要球，L 或 C 推人。整场比赛你只操控自己选的球员，队友会自行行动。',
+  keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 要球，L 或 C 动手。整场比赛你只操控自己选的球员，队友会自行行动。',
   touchHelp: '触屏：在左侧任意位置拖动来行走，把摇杆推到边缘即可跑动。右侧三个按钮会显示当前的作用。',
   scoring: '得分',
   stackHelp: '两端的梯子上各有三块篮板，每块可以挂两个篮筐。球穿过的第一个篮筐得 2 分，三分线外得 3 分，之后每多穿一个再加 1 分。走动中扣篮只能够到最低的篮板，跑动中能扣到中间那块。中场休息时，所有篮筐都会回到原来的梯子上。',
@@ -115,7 +124,8 @@ const zh: typeof en = {
   oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。你在篮下空位时要球，也能亲自完成。持球太久，两名对手会一起围上来，这时队友就空了。',
   planHelp: '按 Q 或 U，或点一下“队友”按钮，可以改变队友的打法。“进攻”让他守在篮下等传球；“防守”让他留在后场保护你们这一端；“抢篮筐”让他去捡掉落的篮筐，或抢对方梯子上的。',
   ruckus: '混战',
-  shoveHelp: '跑动中推人能把球撞掉。站着推只会让站稳的对手后退，但趁他踉跄时再推一次，球就会掉。把人推到墙上会直接撞倒。在对方推来的瞬间转身，踉跄的就是他。',
+  fightHelp: '每名球员都有四种招式，用同一个键：站立、跑动、空中，以及刚落地或刚起身蹲着的那一瞬间。站着出招大多只会让站稳的对手后退，但趁他踉跄时再来一下，球就会掉。跑动中的招式通常能直接把球撞掉。低位招式打不到空中的人，被打到墙上则必定倒地。在对方出招的瞬间转身，踉跄的就是他。',
+  airHelp: '每个人都能在空中再跳一次。没有球时再按一次起跳；持球时按转身。如果离篮筐够近、跳得够高，就会变成更高一块篮板上的扣篮。',
   hoopsTitle: '抢篮筐',
   hoopsHelp: '扣篮会让篮筐松动，直到掉落；挂了两个篮筐的篮板掉得更快。站在掉落的篮筐旁按传球捡起，再像投篮一样按住并松开投篮键，把它扔上自己的梯子。想拽下对方的篮筐，就在它下方按住传球。悬挂时按起跳可爬到上面一个。被推就会松手。全场共六个篮筐，可以全部抢走，而一个都没有的球队无法得分。',
   waterTitle: '水',
