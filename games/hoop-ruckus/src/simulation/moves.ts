@@ -103,11 +103,24 @@ export function shoot(match: Match, player: Player) {
   match.cue('leap', player)
 }
 
+// Shoots in mid-air. From the top of the jet that means a dunk on the highest hoop.
+export function airShot(match: Match, player: Player) {
+  const hoop = match.stack(player.side).at(-1)
+  if (!player.soaring || !hoop || player.distance(hoopOf(player)) > 10) {
+    release(match, player)
+    return
+  }
+
+  player.begin('dunk')
+  player.leap = plan(player, hoop, false)
+  match.cue('leap', player, 1)
+}
+
 export function release(match: Match, player: Player) {
   const { ball, random } = match
   const hoop = hoopOf(player)
   const range = player.distance(hoop)
-  const late = player.t - player.apex
+  const late = player.t - player.peak
   const sigma = spread(match, player, late)
 
   match.drop(player)
@@ -133,7 +146,7 @@ export function plan(player: Player, hoop: Hoop, cannonball: boolean): Leap {
   const range = player.distance(goal)
 
   return {
-    from: { x: player.x, z: player.z },
+    from: { x: player.x, y: player.y, z: player.z },
     to: { x: goal.x - side * Math.cos(angle) * 0.62, z: Math.sin(angle) * 0.62 },
     seconds: cannonball ? 0.86 + 0.05 * range : 0.44 + 0.07 * range,
     hoop,
@@ -148,7 +161,7 @@ export function leapAt(player: Player, leap: Leap, share: number): Point {
   const arc = leap.cannonball ? 5.4 : 1.5
   return {
     x: between(leap.from.x, leap.to.x, share),
-    y: feet * share + arc * share * (1 - share),
+    y: between(leap.from.y, feet, share) + arc * share * (1 - share),
     z: between(leap.from.z, leap.to.z, share),
   }
 }

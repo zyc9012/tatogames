@@ -89,6 +89,8 @@ export function announce(cue: Cue, match: Match, t: Words) {
       element('announce').textContent = `${calls[cue.type]} ${t.hoops(t.teams[team], cue.points)}`
       break
     }
+    case 'gurgle': flash(calls.drain, 'hint'); break
+    case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'overtime': flash(calls.overtime, 'perfect big'); break
   }
 }
@@ -136,9 +138,9 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   if (!shooting) return
   const { x, y } = project(me.x, me.y + me.traits.height * 0.75, me.z)
   gauge.style.translate = `${Math.round(x)}px ${Math.round(y)}px`
-  gauge.style.setProperty('--at', String(Math.min(1, me.t / (me.apex * 1.75))))
-  gauge.style.setProperty('--from', String((me.apex - 0.04) / (me.apex * 1.75)))
-  gauge.style.setProperty('--band', String(0.08 / (me.apex * 1.75)))
+  gauge.style.setProperty('--at', String(Math.min(1, me.t / (me.peak * 1.75))))
+  gauge.style.setProperty('--from', String((me.peak - 0.04) / (me.peak * 1.75)))
+  gauge.style.setProperty('--band', String(0.08 / (me.peak * 1.75)))
 }
 
 // Everything a player did, weighed roughly by how much each play is worth.

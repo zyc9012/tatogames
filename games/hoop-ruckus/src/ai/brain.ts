@@ -102,11 +102,18 @@ export class Brain {
     return this.match.random.next() < perSecond * dt
   }
 
+  // Whether it is safe to run: nobody sprints over wet tiles they can see.
+  private get dry() {
+    const { hazards } = this.match
+    const { x, z, vx, vz } = this.me
+    return !hazards.wet({ x, z }) && !hazards.wet({ x: x + vx * 0.25, z: z + vz * 0.25 })
+  }
+
   // Runs to anything far away, walks the last stretch and eases off at the end.
   private go(to: Spot, press: Partial<Input> = {}): Input {
     const distance = this.me.distance(to)
     const effort = distance < 0.12 ? 0 : Math.min(1, distance / 0.5) / distance
-    return { ...idle, x: (to.x - this.me.x) * effort, z: (to.z - this.me.z) * effort, run: distance > 1.5, ...press }
+    return { ...idle, x: (to.x - this.me.x) * effort, z: (to.z - this.me.z) * effort, run: distance > 1.5 && this.dry, ...press }
   }
 
   private nearest(to: Player) {
@@ -125,6 +132,8 @@ export class Brain {
     const guard = this.nearest(me)
     const gap = guard.standing ? me.distance(guard) : 9
     const run = this.drive(hoop)
+    // Anyone thrown up by the drain with the ball goes for the top board.
+    if (me.action === 'jump' && me.soaring) return { ...run, shoot: me.vy < 6 }
     if (me.action !== 'free') return run
 
     // With nothing to shoot at, keep the ball safe while a teammate fetches a hoop.
@@ -189,9 +198,16 @@ export class Brain {
       z += ux * side * weight
     }
 
+    // Give a gurgling drain a wide berth.
+    const center = Math.hypot(me.x, me.z)
+    if (this.match.hazards.risky && center < 2.2) {
+      x += me.x / (center || 1) * 1.6
+      z += (me.z || 0.1) / (center || 1) * 1.6
+    }
+
     const length = Math.hypot(x, z) || 1
     // Sprint into open floor, and slow to a walk to pick a way past a defender.
-    const run = distance > 6 || this.match.lane(me, to) > 0.9
+    const run = (distance > 6 || this.match.lane(me, to) > 0.9) && this.dry
     return { ...idle, x: x / length, z: z / length, run }
   }
 

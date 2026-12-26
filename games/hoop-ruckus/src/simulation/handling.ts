@@ -78,7 +78,7 @@ export function dropHoop(player: Player, angle: number | null = null) {
 export function throwHoop(match: Match, player: Player) {
   const hoop = player.hoop!
   const goal = hoopOf(player)
-  const late = player.t - player.apex
+  const late = player.t - player.peak
   const sigma = spread(match, player, late)
   const dx = match.random.normal() * sigma
   const dz = match.random.normal() * sigma

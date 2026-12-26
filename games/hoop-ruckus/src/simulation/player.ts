@@ -39,7 +39,7 @@ export interface Stats {
 
 // One leap at the rim. Cannonballs start further out and cannot be stopped.
 export interface Leap {
-  from: { x: number; z: number }
+  from: { x: number; y: number; z: number }
   to: { x: number; z: number }
   seconds: number
   // The hoop being dunked on.
@@ -94,6 +94,12 @@ export class Player {
   runUp = 0
   // Speed over the floor at take-off, which the jump carries through the air.
   private launch = 0
+  // Seconds from take-off to the top of the current jump.
+  peak = 0
+  // Thrown up by the drain, high enough to dunk on the top board.
+  soaring = false
+  // Metres run across wet tiles without a break.
+  slide = 0
   // Whether the last shove began at a run. Those hit harder.
   charging = false
 
@@ -164,8 +170,21 @@ export class Player {
 
   jump(action: 'jump' | 'shoot') {
     this.begin(action)
+    this.soaring = false
+    this.takeOff(this.jumpSpeed)
+  }
+
+  // Lifted by the drain, keeping hold of whatever they carry.
+  blast(speed: number) {
+    this.begin('jump')
+    this.soaring = true
+    this.takeOff(speed)
+  }
+
+  private takeOff(speed: number) {
     this.launch = Math.hypot(this.vx, this.vz)
-    this.vy = this.jumpSpeed
+    this.vy = speed
+    this.peak = speed / gravity
   }
 
   // Applies steering, gravity and turning. Leaps follow their own path in the match.

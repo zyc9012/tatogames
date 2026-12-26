@@ -169,6 +169,7 @@ export class View {
     }
 
     this.hang(display, dt)
+    this.lido.water.update(null, seconds, 1)
     this.marker.group.visible = this.mate.visible = this.trail.mesh.visible = false
     this.particles.mesh.visible = this.waves.group.visible = false
     this.lido.crowd.update(seconds, 0.12)
@@ -283,6 +284,16 @@ export class View {
         waves.add(cue.x, cue.z, 1.1, 0xc9f8f6)
         particles.burst(floor, 20, water, { size: 0.07, up: 4.2, out: 1.8, life: 0.6, weight: 12 })
         break
+      case 'geyser':
+        waves.add(0, 0, 2.2, 0xc9f8f6, 0.6)
+        particles.burst({ x: 0, y: 0.2, z: 0 }, 40, water, { size: 0.09, up: 10, out: 1.3, life: 1, weight: 12 })
+        this.shake = Math.max(this.shake, 0.12)
+        this.cheer = Math.max(this.cheer, 0.6)
+        break
+      case 'slip':
+        particles.burst(floor, 22, water, { size: 0.075, up: 2.6, out: 2.8, life: 0.6 })
+        waves.add(cue.x, cue.z, 1.1, 0xc9f8f6)
+        break
       case 'loose':
         particles.burst(cue, 14, [0xff8a3d, 0xffe04d, 0xffffff], { size: 0.06, up: 2.4, out: 2.6, life: 0.5 })
         this.shake = Math.max(this.shake, 0.08)
@@ -335,11 +346,27 @@ export class View {
     this.particles.update(dt)
     this.waves.update(dt)
     this.hang(match.hoops, dt)
+    this.splash(match, dt)
 
     this.cheer += ((match.winner !== null ? 0.9 : 0.12) - this.cheer) * (1 - Math.exp(-1.1 * dt))
     this.lido.crowd.update(this.clock, this.cheer)
     this.follow(match, dt)
     this.draw()
+  }
+
+  // Keeps the drain bubbling or spouting, and the open inlets running.
+  private splash({ hazards }: Match, dt: number) {
+    this.lido.water.update(hazards, this.clock, dt)
+    if (dt === 0) return
+
+    if (hazards.drain === 'gurgling') {
+      this.particles.burst({ x: 0, y: 0.08, z: 0 }, 1, water, { size: 0.06, up: 1.6, out: 0.8, life: 0.45, weight: 6 })
+    } else if (hazards.drain === 'erupting') {
+      this.particles.burst({ x: 0, y: 4.2, z: 0 }, 2, water, { size: 0.09, up: 1.8, out: 2.4, life: 0.9, weight: 11 })
+    }
+    for (const { x, left } of hazards.floods) {
+      if (left > 0) this.particles.burst({ x, y: 0.42, z: -5.7 }, 1, water, { size: 0.06, up: 0.5, out: 1, life: 0.45, weight: 9 })
+    }
   }
 
   // The hoop closest to where something happened.

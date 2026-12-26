@@ -2,8 +2,9 @@ import { Brain, skills, type Level } from '../ai/brain.ts'
 import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
 import { dangle, dropHoop, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
+import { Hazards } from './hazards.ts'
 import { hangHoops, type Hoop } from './hoops.ts'
-import { leapAt, pass, plan, release, shoot, shove, spin } from './moves.ts'
+import { airShot, leapAt, pass, plan, release, shoot, shove, spin } from './moves.ts'
 import { idle, lasts, Player, playerRadius, type Input } from './player.ts'
 import { Random } from './random.ts'
 import { rival, roster, teams, type SkillId, type TeamId } from './roster.ts'
@@ -17,7 +18,7 @@ export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'land' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
   'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
-  'hung' | 'stolen' | 'overtime' | 'buzzer'
+  'hung' | 'stolen' | 'gurgle' | 'geyser' | 'launch' | 'flood' | 'slip' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
@@ -41,6 +42,7 @@ export class Match {
   readonly players: readonly Player[]
   readonly ball = new Ball()
   readonly hoops: readonly Hoop[] = hangHoops()
+  readonly hazards: Hazards
   readonly random: Random
   readonly human: boolean
   readonly home: TeamId
@@ -83,6 +85,7 @@ export class Match {
     this.home = home
     this.human = human
     this.random = new Random(seed)
+    this.hazards = new Hazards(seed)
     this.clock = seconds
 
     this.players = [...teams[home], ...teams[rival(home)]].map((id, i) => new Player(i, i < 2 ? 0 : 1, roster[id]))
@@ -191,6 +194,7 @@ export class Match {
     this.contact()
     this.moveBall()
     moveHoops(this, step)
+    if (this.winner === null) this.hazards.step(this, step)
     this.runClock()
   }
 
@@ -255,6 +259,7 @@ export class Match {
 
       case 'jump':
         if (holding && pressed.pass) pass(this, player)
+        else if (holding && pressed.shoot) airShot(this, player)
         else if (!holding && !player.hoop && input.pass) grab(this, player)
         break
 
@@ -266,7 +271,7 @@ export class Match {
         if (holding && pressed.pass) {
           player.action = 'jump'
           pass(this, player)
-        } else if ((holding || player.hoop) && (player.t > 0.1 && !input.shoot || player.t > player.apex * 1.75)) {
+        } else if ((holding || player.hoop) && (player.t > 0.1 && !input.shoot || player.t > player.peak * 1.75)) {
           if (player.hoop) throwHoop(this, player)
           else release(this, player)
         }
@@ -300,6 +305,7 @@ export class Match {
     player.move(input, step, holding, holding ? { x: heading(player.side) * hoopX, z: 0 } : this.ball)
     if (holding && player.steps > steps) this.cue('step', player, player.steps)
     if (player.fall(step)) {
+      player.soaring = false
       if (player.action === 'jump' || player.action === 'shoot') player.begin('free')
       this.cue('land', player, player.standing ? 1 : 2)
     }
@@ -497,6 +503,17 @@ export class Match {
     this.cue('hit', player, speed)
   }
 
+  // A runner's feet go from under them on wet tiles.
+  slip(player: Player) {
+    const angle = Math.atan2(player.vx, player.vz)
+    if (this.holder === player) this.spill(player, angle)
+    dropHoop(player, angle)
+    player.vy = 1.6
+    player.begin('down')
+    player.slide = 0
+    this.cue('slip', player)
+  }
+
   // Pops the ball out of someone's hands, roughly the way they were knocked.
   private spill(player: Player, angle: number) {
     this.drop(player)
@@ -536,6 +553,8 @@ export class Match {
     const passed = ball.step(step, (surface, speed) => {
       this.cue(surface === 'floor' ? 'bounce' : surface, ball, speed)
       if (surface !== 'floor') return
+      // Water swallows most of a bounce.
+      if (this.hazards.wet(ball)) ball.vy *= 0.45
       this.shot = null
       this.settle()
     }, this.hoops)
