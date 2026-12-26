@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import type { Pontoon } from '../src/maps/pontoon/rules.ts'
 import type { Roof } from '../src/maps/roof/rules.ts'
+import type { Roundhouse } from '../src/maps/roundhouse/rules.ts'
 import { Match, step } from '../src/simulation/match.ts'
 import { homes, teams, type CourtId, type TeamId } from '../src/simulation/roster.ts'
 import { place, practice, types } from './practice.ts'
@@ -97,4 +98,44 @@ test('a sheet stops a flat pass, but not one that goes over it', () => {
     assert.equal(types(match).includes('flap'), !high)
     assert.equal(match.ball.x > sheet.x, high)
   }
+})
+
+test('the turntable rings first, then carries whoever stands on it half way round', () => {
+  const { match, me, rival } = visit('roundhouse')
+  const shed = match.venue as Roundhouse
+  for (const vent of shed.vents) vent.left = 99
+  Object.assign(shed, { state: 'still', left: 0.01 })
+  // Flat on their backs, so that only the table moves them.
+  for (const [player, x] of [[me, 2], [rival, 6]] as const) {
+    player.begin('down')
+    Object.assign(player, { t: -1e6, x, z: 0 })
+  }
+
+  match.advance(1.3)
+  assert.ok(types(match).includes('bell'))
+  assert.ok(Math.hypot(me.x - 2, me.z) < 1e-6)
+
+  match.advance(4.6)
+  assert.ok(types(match).includes('turn'))
+  assert.ok(Math.hypot(me.x + 2, me.z) < 0.05)
+  assert.ok(Math.hypot(rival.x - 6, rival.z) < 1e-6)
+})
+
+test('a vent hisses before it throws people back, and anyone clear of it is safe', () => {
+  const { match, me, rival } = visit('roundhouse')
+  const shed = match.venue as Roundhouse
+  const [vent, spare] = shed.vents
+  spare!.left = 99
+  Object.assign(vent!, { state: 'quiet', left: 0.01 })
+  place(me, vent!.x + 0.5, vent!.z)
+  place(rival, vent!.x + 3, vent!.z)
+  rival.begin('down')
+  rival.t = -1e6
+
+  match.advance(0.8)
+  assert.ok(types(match).includes('hiss') && me.standing)
+  assert.ok(shed.danger(me) !== null && shed.danger(rival) === null)
+  match.advance(0.4)
+  assert.ok(types(match).includes('steam'))
+  assert.equal(me.action, 'stagger')
 })

@@ -113,7 +113,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
       break
     }
     case 'gurgle': flash(calls.drain, 'hint'); break
-    case 'stir': flash(calls.stir, 'hint'); break
+    case 'stir': case 'bell': flash(calls[cue.type], 'hint'); break
     case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'overtime': flash(calls.overtime, 'perfect big'); break
     case 'half': flash(t.interval, 'perfect big'); break

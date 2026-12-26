@@ -6,4 +6,5 @@ export const scenes: Record<CourtId, () => Promise<{ build: () => Stage }>> = {
   lido: () => import('./lido/scene.ts'),
   pontoon: () => import('./pontoon/scene.ts'),
   roof: () => import('./roof/scene.ts'),
+  roundhouse: () => import('./roundhouse/scene.ts'),
 }

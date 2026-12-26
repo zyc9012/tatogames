@@ -242,6 +242,10 @@ export function play(cue: Cue) {
     case 'stir': hiss(out, 'bandpass', 260, 620, now, 1.3, 0.22, 0.6); break
     case 'gust': hiss(out, 'bandpass', 420, 900, now, 3.6, 0.34, 0.5); hiss(out, 'bandpass', 700, 300, now + 1.6, 3, 0.26, 0.6); break
     case 'flap': hiss(out, 'lowpass', 1500, 300, now, 0.2, 0.5); hiss(out, 'bandpass', 500, 300, now + 0.12, 0.16, 0.3); break
+    case 'bell': for (let i = 0; i < 5; i++) { tone(out, 'triangle', 1180, 1170, now + i * 0.26, 0.24, 0.15); tone(out, 'sine', 2360, 2340, now + i * 0.26, 0.14, 0.07) } break
+    case 'turn': tone(out, 'sawtooth', 48, 62, now, 3.8, 0.12); hiss(out, 'lowpass', 340, 520, now, 3.8, 0.4, 0.5); break
+    case 'hiss': hiss(out, 'highpass', 3600, 5200, now, 1, 0.1); break
+    case 'steam': hiss(out, 'bandpass', 2600, 1200, now, 0.95, 0.6, 0.4); break
     case 'gurgle': for (let i = 0; i < 9; i++) tone(out, 'sine', 120 + i % 3 * 45, 260 + i % 4 * 60, now + i * 0.16, 0.12, 0.2); break
     case 'geyser': hiss(out, 'bandpass', 420, 2800, now, 1.2, 0.7, 0.5); tone(out, 'sine', 70, 40, now, 0.5, 0.6); break
     case 'launch': tone(out, 'sine', 260, 1040, now, 0.42, 0.18); break
