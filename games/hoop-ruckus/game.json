@@ -5,13 +5,14 @@
     "en": "Hoop Ruckus"
   },
   "description": {
-    "zh": "冬歇的海边小镇，八支球队、八个会捣乱的球场，二对二街球打成一团。",
-    "en": "2-on-2 streetball in a seaside town shut for the winter: eight teams, and eight courts that join in."
+    "zh": "冬歇的海边小镇，八支球队、八个会捣乱的球场，二对二街球打成一团。可打七天的淡季杯，也能最多四人同屏。",
+    "en": "2-on-2 streetball in a seaside town shut for the winter: eight teams, eight courts that join in, a week-long cup, and up to four people on one screen."
   },
   "category": "arcade",
   "controls": [
     "keyboard",
-    "touch"
+    "touch",
+    "gamepad"
   ],
   "icon": "icon.svg",
   "published": false

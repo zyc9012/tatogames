@@ -74,7 +74,7 @@ export function pass(match: Match, player: Player) {
 
   player.facing = player.bearing(mate)
   if (player.y === 0) player.begin('pass')
-  match.called = -Infinity
+  match.called[player.side] = -Infinity
 }
 
 export function shoot(match: Match, player: Player) {

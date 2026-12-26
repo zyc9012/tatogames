@@ -233,7 +233,10 @@ option { color: var(--ink); background: var(--cream); }
 
 .switch button { min-height: max(38px, 2.4em); border-radius: .85em; }
 .switch button[aria-pressed=true] { background: var(--cream); color: var(--ink); }
-.events { margin-bottom: .6em; }
+.top { display: flex; gap: .5em; margin-bottom: .6em; }
+.events { flex: 1; grid-auto-columns: auto; }
+.events button { padding: 0 .4em; font-size: .95em; white-space: nowrap; }
+#crowd { padding: 0 .85em; border-radius: 1.1em; white-space: nowrap; color: var(--sun); background: var(--panel); }
 .levels { margin-top: .75em; }
 
 /* The week of the cup */
@@ -441,7 +444,25 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   paint-order: stroke fill;
 }
 
-#gauge {
+/* Numbered tags over the heads of several people, colored like the rings at their feet */
+[data-person="1"] { --person: #ffe04d; }
+[data-person="2"] { --person: #ff8fd0; }
+[data-person="3"] { --person: #b7f04a; }
+[data-person="4"] { --person: #ffffff; }
+#tags span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  padding: 0 .5em;
+  border: .14em solid var(--ink);
+  border-radius: .5em;
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--person);
+}
+
+.gauge {
   position: absolute;
   left: 2.6em;
   top: -3.4em;
@@ -453,14 +474,14 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   overflow: hidden;
 }
 
-#gauge i {
+.gauge i {
   position: absolute;
   inset: auto 0 calc(var(--from) * 100%);
   height: calc(var(--band) * 100%);
   background: var(--aqua);
 }
 
-#gauge b {
+.gauge b {
   position: absolute;
   left: 0;
   right: 0;
@@ -482,7 +503,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
 }
 
 /* What the teammate has just been told to do */
-#order {
+.order {
   position: absolute;
   left: 0;
   top: 0;
@@ -523,6 +544,46 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   font-weight: 800;
   white-space: nowrap;
 }
+
+/* What the buttons do for each of several people */
+#cards {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5em;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+}
+
+#cards div { display: flex; align-items: center; gap: .8em; padding: .3em .8em .3em .3em; border-radius: .9em; font-size: .8em; font-weight: 800; white-space: nowrap; background: #12324ad9; }
+#cards b { padding: .1em .5em; border-radius: .5em; color: var(--ink); background: var(--person); }
+#cards div > span { display: flex; align-items: center; gap: .3em; }
+#cards div > span > span { min-width: 4.6em; }
+#cards .primed > span:nth-of-type(2), #cards .callable > span:nth-of-type(1) { color: var(--aqua); }
+#cards .quiet-pass > span:nth-of-type(1) { opacity: .45; }
+/* Four dots laid out like the buttons of a gamepad, with the one that counts filled in */
+kbd.pad {
+  position: relative;
+  min-width: 0;
+  width: 1.65em;
+  height: 1.65em;
+  padding: 0;
+  background:
+    radial-gradient(circle, #132a3f59 .19em, transparent .21em) 50% 12% / .5em .5em no-repeat,
+    radial-gradient(circle, #132a3f59 .19em, transparent .21em) 50% 88% / .5em .5em no-repeat,
+    radial-gradient(circle, #132a3f59 .19em, transparent .21em) 12% 50% / .5em .5em no-repeat,
+    radial-gradient(circle, #132a3f59 .19em, transparent .21em) 88% 50% / .5em .5em no-repeat, var(--cream);
+}
+
+kbd.pad::after { content: ""; position: absolute; width: .62em; height: .62em; border-radius: 50%; background: #d8371f; translate: -50% -50%; }
+kbd.pad.left::after { left: 25%; top: 50%; }
+kbd.pad.bottom::after { left: 50%; top: 75%; }
+kbd.pad.right::after { left: 75%; top: 50%; }
+.shared .hints, body:not(.shared) :is(#cards, #tags) { display: none; }
 
 .hints .plan { padding-left: 1em; border-left: 2px solid #ffffff38; }
 .hints .plan b { color: var(--sun); }
@@ -667,6 +728,16 @@ tbody tr { border-top: 1px solid #ffffff24; }
 .star { margin-left: .35em; color: var(--sun); }
 
 dialog.panel { width: min(93vw, 36em); max-height: 88dvh; overflow-y: auto; }
+#party { width: min(93vw, 32em); }
+.presets { margin-top: .8em; background: #0f2a3f; }
+.presets button { padding: 0 .2em; }
+#seats { margin: .8em 0 0; padding: 0; list-style: none; }
+#seats label { display: grid; grid-template-columns: 2.6em minmax(max-content, 1fr) minmax(0, 13em); align-items: center; gap: .7em; padding: .35em 0; }
+#seats li + li label { border-top: 1px solid #ffffff24; }
+#seats i { justify-self: start; padding: .05em .5em; border-radius: .5em; font-style: normal; font-weight: 900; color: var(--ink); background: var(--person); }
+#seats b { display: block; }
+#seats small { color: #c6dbe6; }
+#seats select { font-size: 1em; background-color: #0f2a3f; }
 dialog::backdrop { background: #0b2438c4; }
 dialog form { display: flex; align-items: center; justify-content: space-between; --size: 2.6rem; }
 dialog h2 { font-size: 1.6em; }
@@ -700,6 +771,7 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   h1:lang(zh) { font-size: 4.7em; }
   .brand p { margin: .7em 0 0; }
   #skill-note { display: none; }
+  #party { padding: 1.1em; font-size: .88rem; }
   #offers { grid-template-columns: 1fr; gap: .6em; }
   #offers li { display: grid; grid-template-columns: auto 1fr; gap: 0 .9em; justify-items: start; text-align: left; padding: .7em .8em; }
   #offers svg { grid-row: 1 / 3; align-self: center; width: 2.7em; height: 2.7em; }
@@ -718,6 +790,8 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   #count { top: 27%; font-size: 6em; }
   #stick { inset: 55% 45% 0 0; }
   .touch .hints { display: none; }
+  #cards div { gap: .5em; font-size: .74em; }
+  #cards div > span > span { min-width: 0; }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
@@ -730,7 +804,7 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   .stats { margin-top: .2em; gap: .1em .55em; }
   select, .switch button { min-height: 2.3em; }
   .levels { margin-top: .4em; }
-  .events { margin-bottom: .4em; }
+  .top { margin-bottom: .4em; }
   #week { padding: .5em .8em; }
   .today strong { margin-top: .35em; }
   #week .pair { margin-top: .35em; }

@@ -51,15 +51,14 @@ export function follow(top: Player) {
 }
 
 // Runs one half of a team-up, and returns where the legs should go. One of the two is in
-// charge of both: the person if there is one, and otherwise whoever is on top.
+// charge of both: the person if there is one, and otherwise whoever is on top. Two people
+// share it out: the one underneath walks, and either can press a button.
 export function share(match: Match, player: Player, input: Input, pressed: Press): Input {
   const top = player.below ? player : player.above!
   const bottom = top.below!
   const lead = match.plays(bottom) ? bottom : top
-  if (player === lead) {
-    bottom.steer = { x: input.x, z: input.z }
-    command(match, top, input, pressed)
-  }
+  if (player === lead) bottom.steer = { x: input.x, z: input.z }
+  if (player === lead || match.plays(player)) command(match, top, input, pressed)
   return { ...idle, ...bottom.steer }
 }
 

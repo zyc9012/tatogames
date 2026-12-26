@@ -51,9 +51,12 @@
       </div>
 
       <section class="launch">
-        <div class="switch events" role="group" data-label="chooseEvent">
-          <button data-event="match" data-text="single"></button>
-          <button data-event="cup" data-text="cup"></button>
+        <div class="top">
+          <div class="switch events" role="group" data-label="chooseEvent">
+            <button data-event="match" data-text="single"></button>
+            <button data-event="cup" data-text="cup"></button>
+          </div>
+          <button id="crowd" aria-haspopup="dialog"></button>
         </div>
 
         <section id="week" hidden>
@@ -132,11 +135,13 @@
       <p id="rule" hidden></p>
       <div id="call" aria-hidden="true"></div>
       <div id="count" aria-hidden="true"></div>
-      <div id="gauge" aria-hidden="true" hidden><i></i><b></b></div>
+      <div id="gauges" aria-hidden="true"></div>
       <div id="finder" aria-hidden="true" hidden><i></i></div>
-      <div id="order" aria-hidden="true" hidden></div>
+      <div id="orders" aria-hidden="true"></div>
+      <div id="tags" aria-hidden="true"></div>
       <p id="announce" class="quiet" role="status"></p>
 
+      <div id="cards" aria-hidden="true"></div>
       <div class="hints" aria-hidden="true">
         <span><kbd>J</kbd><span data-action="pass"></span></span>
         <span><kbd>K</kbd><span data-action="shoot"></span></span>
@@ -180,7 +185,23 @@
       <button id="menu" data-text="menu"></button>
     </section>
 
-    <dialog class="panel" aria-labelledby="instructions">
+    <dialog id="party" class="panel" aria-labelledby="party-title">
+      <form method="dialog">
+        <h2 id="party-title" data-text="party"></h2>
+        <button class="tool" data-label="close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
+      </form>
+      <p data-text="partyNote"></p>
+      <div class="switch presets">
+        <button data-preset="alone" data-text="alone"></button>
+        <button data-preset="together" data-text="together"></button>
+        <button data-preset="versus" data-text="versus"></button>
+      </div>
+      <ul id="seats"></ul>
+    </dialog>
+
+    <dialog id="help" class="panel" aria-labelledby="instructions">
       <form method="dialog">
         <h2 id="instructions" data-text="help"></h2>
         <button class="tool" data-label="close" autofocus>
@@ -192,6 +213,9 @@
       <h3 data-text="controls"></h3>
       <p data-text="keysHelp"></p>
       <p data-text="touchHelp"></p>
+      <p data-text="padHelp"></p>
+      <h3 data-text="couchTitle"></h3>
+      <p data-text="couchHelp"></p>
       <h3 data-text="scoring"></h3>
       <p data-text="stackHelp"></p>
       <p data-text="shotHelp"></p>

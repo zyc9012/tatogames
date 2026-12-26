@@ -45,6 +45,8 @@ export interface Setup {
   human?: boolean
   // Which of the home pair the person plays, for the whole match.
   pick?: 0 | 1
+  // The players of several people, by index, instead of just the one above.
+  people?: readonly number[]
   // Whether the crowd throws things in.
   props?: boolean
   // Who plays for the home side, if it is not the usual pair.
@@ -72,7 +74,9 @@ export class Match {
   readonly venue: Venue
   readonly props: Props
   readonly random: Random
-  readonly human: boolean
+  // The index of each person's player, first person first. These never change, whoever
+  // has the ball, and an empty list leaves it all to the computer.
+  readonly people: readonly number[]
   readonly home: TeamId
   readonly away: TeamId
   readonly court: CourtId
@@ -91,11 +95,10 @@ export class Match {
   overtime = false
   winner: Side | null = null
 
-  // Index of the person's player. It never changes, whoever has the ball.
-  readonly control: number
-  // When the person last called for a pass, and what they want from their teammate otherwise.
-  called = -Infinity
-  plan: Plan = 'free'
+  // When somebody on each side last called for a pass, and what they want from a
+  // teammate the computer plays.
+  readonly called: [number, number] = [-Infinity, -Infinity]
+  readonly orders: [Plan, Plan] = ['free', 'free']
   holder: Player | null = null
   last: Player | null = null
   shot: { by: Player; value: number; late: number; skill: SkillId | null; bonus?: number } | null = null
@@ -119,8 +122,9 @@ export class Match {
   private readonly level: Level
   private brains: Brain[]
   private before: Press[]
-  private taps: Press = { ...none }
-  private seen: Press = none
+  // What each person holds down, and the presses the simulation has yet to see, by index.
+  private inputs: Input[] = []
+  private taps: Press[] = []
   private tossed = false
 
   // Real seconds not yet simulated, and the share of a step owed in slow motion.
@@ -130,11 +134,11 @@ export class Match {
   private stall = 0
   private cues: Cue[] = []
 
-  constructor({ home = 'puddle', away = home === 'deep' ? 'puddle' : 'deep', court = 'lido', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0, props = true, pair = teams[home], gear = [], twist = null }: Setup = {}) {
+  constructor({ home = 'puddle', away = home === 'deep' ? 'puddle' : 'deep', court = 'lido', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0, people = human ? [pick] : [], props = true, pair = teams[home], gear = [], twist = null }: Setup = {}) {
     this.home = home
     this.away = away
     this.court = court
-    this.human = human
+    this.people = people
     this.level = level
     this.twist = twist
     this.random = new Random(seed)
@@ -145,7 +149,6 @@ export class Match {
     this.halves = halves
     if (twist === 'behind') this.score[1] = headStart
 
-    this.control = pick
     this.players = [...pair, ...teams[away]].map((id, i) => this.field(i, id, gear[i]))
     this.brains = this.players.map(player => this.coach(player))
     this.before = this.players.map(() => none)
@@ -158,13 +161,13 @@ export class Match {
 
   private field(index: number, id: PlayerId, gear?: readonly GearId[]) {
     const player = new Player(index, index < 2 ? 0 : 1, roster[id], gear)
-    if (player.side === 1) player.pace = skills[this.level].pace
+    if (player.side === 1 && !this.joined(1)) player.pace = skills[this.level].pace
     if (this.twist === 'spring') player.spring = 1.2
     return player
   }
 
   private coach(player: Player) {
-    return new Brain(this, player, skills[player.side === 0 && this.human ? 'scrappy' : this.level])
+    return new Brain(this, player, skills[this.joined(player.side) ? 'scrappy' : this.level])
   }
 
   // Swaps somebody out between the halves. Whoever comes on puts on the same gear.
@@ -195,7 +198,8 @@ export class Match {
     Object.assign(this.ball, { x: 0, y: ballRadius, z: 0, vx: 0, vy: 0, vz: 0 })
     this.ball.release('loose')
     this.holder = this.last = this.shot = this.oop = this.tally = this.claim = this.feed = this.drag = null
-    this.called = this.hot = -Infinity
+    this.called.fill(-Infinity)
+    this.hot = -Infinity
     this.encores = 0
     this.bags = []
     this.tossed = false
@@ -255,8 +259,8 @@ export class Match {
   }
 
   // A call stands for a moment, in case the ball is still on its way to the teammate.
-  get calling() {
-    return this.time - this.called < 1.2
+  calling(side: Side) {
+    return this.time - this.called[side] < 1.2
   }
 
   // Whether a player is moving at half speed.
@@ -266,7 +270,12 @@ export class Match {
 
   // Whether a person plays this player.
   plays(player: Player) {
-    return this.human && player.index === this.control
+    return this.people.includes(player.index)
+  }
+
+  // Whether anybody plays for a side. Computer players help people out at an even level.
+  joined(side: Side) {
+    return this.people.some(index => (index < 2 ? 0 : 1) === side)
   }
 
   // Remembers who set up a basket that may be about to happen.
@@ -316,10 +325,16 @@ export class Match {
   }
 
   // Runs whole steps of real time, so results never depend on the display's refresh rate.
-  advance(seconds: number, input: Input = idle) {
+  // Takes one input for each person, in the same order.
+  advance(seconds: number, ...inputs: readonly Input[]) {
     // Remember a tap that starts and ends before the next simulated step.
-    for (const key of ['shoot', 'pass', 'shove'] as const) this.taps[key] ||= input[key] && !this.seen[key]
-    this.seen = input
+    this.people.forEach((index, i) => {
+      const input = inputs[i] ?? idle
+      const seen = this.inputs[index] ?? none
+      const taps = this.taps[index] ??= { ...none }
+      for (const key of ['shoot', 'pass', 'shove'] as const) taps[key] ||= input[key] && !seen[key]
+      this.inputs[index] = input
+    })
 
     this.real += seconds
     while (this.real >= step - 1e-9) {
@@ -332,25 +347,25 @@ export class Match {
       this.owed += this.slow ? 0.5 : 1
       if (this.owed < 1) continue
       this.owed -= 1
-      this.tick(input)
+      this.tick()
     }
   }
 
-  private tick(input: Input) {
+  private tick() {
     // With nobody to press a button, half-time is over at once.
-    if (this.interval && !this.human) this.startSecondHalf()
+    if (this.interval && !this.people.length) this.startSecondHalf()
 
     const second = Math.ceil(-this.time)
     this.time += step
     if (this.time < 0) {
       if (Math.ceil(-this.time) !== second || this.time < step * 1.5 - countdown) this.cue('count', this.ball, Math.ceil(-this.time))
-      this.taps = { ...none }
+      this.taps = []
       return
     }
 
     if (!this.tossed) this.toss()
 
-    for (const player of this.players) this.act(player, input)
+    for (const player of this.players) this.act(player)
     this.separate()
     for (const player of this.players) if (player.below) follow(player)
     this.contact()
@@ -370,18 +385,19 @@ export class Match {
     this.cue('tip', this.ball)
   }
 
-  private act(player: Player, human: Input) {
+  private act(player: Player) {
     const mine = this.plays(player)
     let input = idle
     let pressed = none
 
     if (this.stopped) {
-      this.taps = { ...none }
+      this.taps = []
     } else if (mine) {
+      const held = this.inputs[player.index] ?? idle
       const receiving = this.ball.flight === 'pass' && !this.holder && this.last === this.mate(player)
-      input = receiving && Math.hypot(human.x, human.z) < 0.1 ? this.brains[player.index]!.receive() : human
-      pressed = this.taps
-      this.taps = { ...none }
+      input = receiving && Math.hypot(held.x, held.z) < 0.1 ? this.brains[player.index]!.receive() : held
+      pressed = this.taps[player.index] ?? none
+      this.taps[player.index] = { ...none }
     } else {
       const before = this.before[player.index]!
       input = this.brains[player.index]!.think(step)
@@ -444,7 +460,7 @@ export class Match {
             player.jump('jump')
             this.cue('jump', player)
           } else if (offer === 'teamUp') teamUp(this, player)
-          else if (mine) this.called = this.time
+          else if (mine) this.called[player.side] = this.time
         }
         break
 

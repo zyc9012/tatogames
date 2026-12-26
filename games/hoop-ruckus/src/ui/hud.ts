@@ -1,10 +1,12 @@
 import type { Cue, Match } from '../simulation/match.ts'
-import type { Stats } from '../simulation/player.ts'
+import type { Side } from '../simulation/court.ts'
+import type { Player, Stats } from '../simulation/player.ts'
 import { handOffer } from '../simulation/handling.ts'
 import { stance } from '../simulation/attacks.ts'
 import { offered } from '../simulation/shooting.ts'
 import { themes } from '../render/themes.ts'
 import type { TeamId } from '../simulation/roster.ts'
+import { keycaps, padCaps, type Device } from './devices.ts'
 import type { Words } from './locale.ts'
 
 const element = (id: string) => document.getElementById(id)!
@@ -12,9 +14,23 @@ const sides = [document.querySelector<HTMLElement>('.side.home')!, document.quer
 const clock = element('clock')
 const call = element('call')
 const count = element('count')
-const gauge = element('gauge')
 const finder = element('finder')
-const order = element('order')
+const cards = element('cards')
+const tags = element('tags')
+// One shot gauge for each person, and one label for the plan of each side.
+const gauges = [0, 1, 2, 3].map(() => {
+  const gauge = document.createElement('div')
+  gauge.className = 'gauge'
+  gauge.append(document.createElement('i'), document.createElement('b'))
+  element('gauges').append(gauge)
+  return gauge
+})
+const orders = [0, 1].map(() => {
+  const order = document.createElement('div')
+  order.className = 'order'
+  element('orders').append(order)
+  return { order, shown: null as string | null, until: 0 }
+})
 const planNames = document.querySelectorAll<HTMLElement>('[data-plan]')
 const hints = {
   pass: document.querySelectorAll<HTMLElement>('[data-action="pass"]'),
@@ -46,16 +62,44 @@ export const time = (seconds: number) => {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-// The teammate's plan on screen, and when its label over their head goes away again (ms).
-let shown: string | null = null
-let orderUntil = 0
+// Whether more than one person is playing, which gives each of them a tag and a card.
+let shared = false
 
-export function clearHud() {
+// Clears the last match away, and lays out a tag and a card for each of several people.
+export function clearHud(devices: readonly Device[], t: Words) {
   call.replaceChildren()
   count.textContent = ''
-  gauge.hidden = finder.hidden = order.hidden = true
-  shown = null
+  finder.hidden = true
+  for (const gauge of gauges) gauge.hidden = true
+  for (const label of orders) Object.assign(label, { shown: null, until: 0 })
   element('announce').textContent = ''
+
+  shared = devices.length > 1
+  document.body.classList.toggle('shared', shared)
+  tags.replaceChildren(...(shared ? devices : []).map((_, i) => {
+    const tag = document.createElement('span')
+    tag.dataset.person = String(i + 1)
+    tag.textContent = t.person(i + 1)
+    return tag
+  }))
+  cards.replaceChildren(...(shared ? devices : []).map((device, i) => {
+    const card = document.createElement('div')
+    card.dataset.person = String(i + 1)
+    // Touch buttons already say what they do.
+    card.hidden = device === 'touch'
+    const name = document.createElement('b')
+    name.textContent = t.person(i + 1)
+    const keys = keycaps[device]
+    card.append(name, ...(keys ?? padCaps).map(key => {
+      const item = document.createElement('span')
+      const cap = document.createElement('kbd')
+      if (keys) cap.textContent = key
+      else cap.className = `pad ${key}`
+      item.append(cap, document.createElement('span'))
+      return item
+    }))
+    return card
+  }))
 }
 
 function flash(text: string, tone: string) {
@@ -69,7 +113,7 @@ function flash(text: string, tone: string) {
 }
 
 // Which side of the match a call is good news for sets its color and its shape.
-const toneOf = (match: Match, side: number) => !match.human || side === 0 ? 'ours' : 'theirs'
+const toneOf = (match: Match, side: number) => !match.people.length || match.joined(side as Side) ? 'ours' : 'theirs'
 
 // The dunk that is about to score, until its points are known.
 let slam: { call: string; size: string } | null = null
@@ -81,7 +125,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
 
   switch (cue.type) {
     case 'shoot': {
-      if (!match.human || player?.index !== match.control || !match.shot) break
+      if (!player || !match.plays(player) || !match.shot) break
       const { late } = match.shot
       if (Math.abs(late) < player.knack) flash(t.perfect, 'perfect')
       else if (Math.abs(late) > 0.1) flash(late < 0 ? t.early : t.late, 'hint')
@@ -109,7 +153,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'slam': flash(calls.slam, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'steal': flash(calls.steal, toneOf(match, player!.side)); break
     case 'skill': if (player!.traits.skill !== 'cannonball') flash(`${t.skills[player!.traits.skill]}!`, toneOf(match, player!.side)); break
-    case 'toss': if (match.human && player?.index === match.control && cue.power) flash(t.perfect, 'perfect'); break
+    case 'toss': if (player && match.plays(player) && cue.power) flash(t.perfect, 'perfect'); break
     case 'loose': flash(calls.loose, 'hint'); break
     case 'hung': case 'stolen': {
       const team = cue.power === 0 ? match.home : match.away
@@ -120,7 +164,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'gurgle': flash(calls.drain, 'hint'); break
     case 'stir': case 'bell': case 'rattle': case 'chime': flash(calls[cue.type], 'hint'); break
     case 'limelight': flash(calls.limelight, 'perfect'); break
-    case 'shush': flash(match.human && cue.power === 0 ? calls.shush : calls.dark, 'perfect'); break
+    case 'shush': flash(match.joined(cue.power as Side) && !match.joined(cue.power ? 0 : 1) ? calls.shush : calls.dark, 'perfect'); break
     // Both ends sprout together, and once is enough.
     case 'sprout': if (cue.x > 0) flash(calls.sprout, 'hint'); break
     case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break
@@ -136,7 +180,32 @@ export function announce(cue: Cue, match: Match, t: Words) {
   }
 }
 
-export function updateHud(match: Match, t: Words, project: (x: number, y: number, z: number) => { x: number; y: number }) {
+// What each of the three buttons would do for somebody right now, whether a skill is
+// ready, and whether calling for the ball would get them anything.
+function jobs(match: Match, me: Player, t: Words) {
+  const top = me.below ? me : me.above
+  const holding = match.holder === me
+  const offer = offered(match, me)
+  const labels = top
+    ? { pass: t.hopDown, shoot: match.holder === top ? t.shoot : t.jump, shove: t.fling }
+    : holding
+    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.ride ? t.boost : me.y > 0.02 ? t.airJump : t.spin }
+    : me.ring
+      ? { pass: t.wriggle, shoot: t.wriggle, shove: t.wriggle }
+    : me.action === 'grab'
+      ? { pass: t.pull, shoot: t.climb, shove: t.fight }
+      : {
+        pass: t[handOffer(match, me)], shoot: me.hoop || me.prop ? t.throw : me.y > 0.02 ? t.airJump : t.jump,
+        shove: me.ride ? t.boost : t.attacks[me.traits.attacks[stance(me)]],
+      }
+  const calling = !holding && !me.ring && me.action !== 'grab' && handOffer(match, me) === 'call'
+  const open = calling && match.holder === match.mate(me)
+  return { labels, primed: holding && !top && offer === 'skill', open, quiet: calling && !open }
+}
+
+type Project = (x: number, y: number, z: number) => { x: number; y: number }
+
+export function updateHud(match: Match, t: Words, project: Project, devices: readonly Device[]) {
   match.score.forEach((points, i) => {
     const side = sides[i]!
     const team = i === 0 ? match.home : match.away
@@ -162,48 +231,36 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   const left = Math.ceil(-match.time)
   set(count, match.time < 0 ? String(left) : match.time < 0.7 ? t.go : '')
 
-  // The three action buttons do different jobs with and without the ball.
-  const me = match.players[match.control]!
-  const top = me.below ? me : me.above
-  const holding = match.holder === me
-  const offer = offered(match, me)
-  const labels = top
-    ? { pass: t.hopDown, shoot: match.holder === top ? t.shoot : t.jump, shove: t.fling }
-    : holding
-    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.ride ? t.boost : me.y > 0.02 ? t.airJump : t.spin }
-    : me.ring
-      ? { pass: t.wriggle, shoot: t.wriggle, shove: t.wriggle }
-    : me.action === 'grab'
-      ? { pass: t.pull, shoot: t.climb, shove: t.fight }
-      : {
-        pass: t[handOffer(match, me)], shoot: me.hoop || me.prop ? t.throw : me.y > 0.02 ? t.airJump : t.jump,
-        shove: me.ride ? t.boost : t.attacks[me.traits.attacks[stance(me)]],
-      }
+  // The buttons on screen belong to whoever touches them, and otherwise to the only person.
+  const people = match.people.map(index => match.players[index]!)
+  const me = people[Math.max(0, devices.indexOf('touch'))]!
+  const mine = jobs(match, me, t)
   for (const [action, items] of Object.entries(hints)) {
-    for (const item of items) set(item, labels[action as keyof typeof labels])
+    for (const item of items) set(item, mine.labels[action as keyof typeof hints])
   }
-  document.body.classList.toggle('primed', holding && !top && offer === 'skill')
-
-  // Calling only does something while the teammate has the ball.
-  const calling = !holding && !me.ring && me.action !== 'grab' && handOffer(match, me) === 'call'
-  const open = calling && match.holder === match.mate(me)
-  document.body.classList.toggle('callable', open)
-  document.body.classList.toggle('quiet-pass', calling && !open)
+  document.body.classList.toggle('primed', mine.primed)
+  document.body.classList.toggle('callable', mine.open)
+  document.body.classList.toggle('quiet-pass', mine.quiet)
+  if (shared) people.forEach((person, i) => shareCard(match, person, i, t, project))
 
   // A new plan shows over the teammate's head for a moment.
-  for (const name of planNames) set(name, t.plans[match.plan])
-  if (match.plan !== shown) {
-    if (shown !== null) orderUntil = performance.now() + 1600
-    shown = match.plan
-  }
-  order.hidden = performance.now() > orderUntil || match.stopped
-  if (!order.hidden) {
-    const mate = match.mate(me)
+  for (const name of planNames) set(name, t.plans[match.orders[me.side]])
+  orders.forEach((label, i) => {
+    const side = i as Side
+    const plan = match.orders[side]
+    const mate = match.players.find(player => player.side === side && !match.plays(player))
+    if (plan !== label.shown) {
+      if (label.shown !== null) label.until = performance.now() + 1600
+      label.shown = plan
+    }
+    const { order } = label
+    order.hidden = performance.now() > label.until || match.stopped || !mate || !match.joined(side)
+    if (order.hidden || !mate) return
     const head = project(mate.x, mate.y + mate.traits.height * 1.2, mate.z)
-    set(order, t.plans[match.plan])
+    set(order, t.plans[plan])
     const half = order.offsetWidth / 2 + 8
     order.style.translate = `${Math.round(Math.min(innerWidth - half, Math.max(half, head.x)))}px ${Math.round(head.y)}px`
-  }
+  })
 
   // The camera stays with the person, so point at the ball if it leaves the screen.
   const at = project(match.ball.x, match.ball.y, match.ball.z)
@@ -214,15 +271,35 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
     finder.classList.toggle('left', at.x < edge)
   }
 
-  // A jump-shot gauge beside the shooter: the marker climbs through the bright band at the top of the jump.
-  const shooting = match.human && (holding || me.hoop || me.prop) && me.action === 'shoot'
-  gauge.hidden = !shooting
-  if (!shooting) return
-  const { x, y } = project(me.x, me.y + me.traits.height * 0.75, me.z)
-  gauge.style.translate = `${Math.round(x)}px ${Math.round(y)}px`
-  gauge.style.setProperty('--at', String(Math.min(1, me.t / (me.peak * 1.75))))
-  gauge.style.setProperty('--from', String((me.peak - me.knack) / (me.peak * 1.75)))
-  gauge.style.setProperty('--band', String(2 * me.knack / (me.peak * 1.75)))
+  // A jump-shot gauge beside each shooter: the marker climbs through the bright band at the top of the jump.
+  gauges.forEach((gauge, i) => {
+    const shooter = people[i]
+    gauge.hidden = !(shooter?.action === 'shoot' && (match.holder === shooter || shooter.hoop || shooter.prop))
+    if (gauge.hidden || !shooter) return
+    const { x, y } = project(shooter.x, shooter.y + shooter.traits.height * 0.75, shooter.z)
+    gauge.style.translate = `${Math.round(x)}px ${Math.round(y)}px`
+    gauge.style.setProperty('--at', String(Math.min(1, shooter.t / (shooter.peak * 1.75))))
+    gauge.style.setProperty('--from', String((shooter.peak - shooter.knack) / (shooter.peak * 1.75)))
+    gauge.style.setProperty('--band', String(2 * shooter.knack / (shooter.peak * 1.75)))
+  })
+}
+
+// Keeps the tag over somebody's head, and their card up to date.
+function shareCard(match: Match, person: Player, i: number, t: Words, project: Project) {
+  const { labels, primed, open, quiet } = jobs(match, person, t)
+  const card = cards.children[i]!
+  const items = card.querySelectorAll('span > span')
+  const list = [labels.pass, labels.shoot, labels.shove]
+  items.forEach((item, k) => set(item, list[k]!))
+  card.classList.toggle('primed', primed)
+  card.classList.toggle('callable', open)
+  card.classList.toggle('quiet-pass', quiet)
+
+  const tag = tags.children[i] as HTMLElement
+  const head = person.above ?? person
+  const { x, y } = project(head.x, head.y + head.traits.height * 1.16, head.z)
+  tag.hidden = match.stopped
+  tag.style.translate = `${Math.round(x)}px ${Math.round(y)}px`
 }
 
 // Everything a player did, weighed roughly by how much each play is worth.

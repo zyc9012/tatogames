@@ -29,6 +29,8 @@ const kitColors = (team: TeamId) => [themes[team].base, themes[team].trim, theme
 const water = [0x8fe9ee, 0xc9f8f6, 0x4fc3d0, 0xffffff]
 const dust = [0xf3e4c8, 0xe6d3b0]
 
+// The rings of up to four people, in the order they joined. The page repeats these colors.
+const tints = [0xffe04d, 0xff8fd0, 0xb7f04a, 0xffffff]
 // How far from mid-court the edge of the picture may reach, in metres.
 const halfPan = 12.6
 // The hoops as they start, for the main menu.
@@ -82,10 +84,10 @@ export class View {
   private trail = new Trail()
   private skills = new SkillEffects()
   private props = new PropView()
-  private marker = buildMarker()
-  private mate = buildMateMarker()
+  private markers = tints.map(buildMarker)
+  private helpers = [buildMateMarker(), buildMateMarker()]
   private beacons = display.map(buildBeacon)
-  private sight = buildSight()
+  private sights = tints.map(buildSight)
 
   private width = 1
   private height = 1
@@ -117,7 +119,7 @@ export class View {
     Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11, near: 5, far: 60 })
     this.scene.add(
       this.sun, this.sun.target, this.ambient, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.skills.group, this.props.group,
-      this.marker.group, this.mate, this.sight, ...this.beacons,
+      ...this.markers.map(({ group }) => group), ...this.helpers, ...this.sights, ...this.beacons,
     )
     this.resize()
   }
@@ -235,6 +237,7 @@ export class View {
 
     if (!this.stage) return
     this.cast(pair)
+    const marker = this.markers[0]!
     pair.forEach((one, i) => {
       const { rig } = this.actor(one)
       const dribbling = i === 0
@@ -246,9 +249,9 @@ export class View {
         rig.reach('L', null, dt)
         return
       }
-      this.marker.group.position.set(0.75, 0, 0.35)
-      this.marker.ring.rotation.y = -0.42
-      this.marker.ring.scale.setScalar(1)
+      marker.group.position.set(0.75, 0, 0.35)
+      marker.ring.rotation.y = -0.42
+      marker.ring.scale.setScalar(1)
       const beat = seconds * 1.75 % 1
       const s = 1 - Math.abs(1 - 2 * beat)
       const top = roster[one.id].height * 0.5
@@ -267,10 +270,10 @@ export class View {
     this.hang(display, dt)
     this.stage.update(null, seconds, dt, this.effects)
     // The ring is enough up close, where the arrow would cover the title.
-    this.marker.group.visible = true
-    this.marker.chevron.visible = false
-    for (const part of [...this.marker.arcs, this.marker.pointer]) part.material.color.set(0xffe04d)
-    this.mate.visible = this.trail.mesh.visible = this.sight.visible = false
+    for (const { group } of this.markers) group.visible = group === marker.group
+    marker.chevron.visible = false
+    for (const part of [...marker.arcs, marker.pointer]) part.material.color.set(marker.tint)
+    for (const mesh of [...this.helpers, ...this.sights, this.trail.mesh]) mesh.visible = false
     this.particles.mesh.visible = this.waves.group.visible = false
     this.stage.crowd.update(seconds, 0.12)
 
@@ -507,7 +510,7 @@ export class View {
     }
     this.trail.update(dt, this.hot ? this.ball.position : null, skill && trails[skill] ? trails[skill] : cannonball || surging || skill ? 0x8fe9ee : 0xffd23d)
 
-    this.markers(match, lag)
+    this.mark(match, lag)
     this.skills.update(match, this.clock)
     this.props.update(match, this.clock, dt, reduceMotion.matches)
     this.particles.mesh.visible = this.waves.group.visible = true
@@ -644,52 +647,71 @@ export class View {
     rig.reach('L', { x: ball.x + cos * grip, y: ball.y - 0.03, z: ball.z - sin * grip }, dt, 40)
   }
 
-  private markers(match: Match, lag: number) {
-    const { group, ring, arcs, pointer, chevron } = this.marker
-    const me = match.players[match.control]!
-    const mate = match.mate(me)
-    const shown = match.human && !match.stopped
-    group.visible = chevron.visible = this.mate.visible = shown
-    const goal = shown && me.action === 'shoot' && match.holder === me ? match.target(me.side, me.high) : null
-    this.sight.visible = goal !== null
-    if (goal) this.sight.position.set(goal.x, goal.y, goal.z)
-    if (!shown) return
+  // A ring under everybody a person plays, and a dashed one under whoever helps them.
+  private mark(match: Match, lag: number) {
+    const people = match.stopped ? [] : match.people.map(index => match.players[index]!)
+    this.markers.forEach(({ group, ring, arcs, pointer, chevron, tint }, i) => {
+      const me = people[i]
+      const sight = this.sights[i]!
+      const goal = me?.action === 'shoot' && match.holder === me ? match.target(me.side, me.high) : null
+      sight.visible = goal !== null
+      if (goal) sight.position.set(goal.x, goal.y, goal.z)
+      group.visible = me !== undefined
+      if (!me) return
 
-    const holding = match.holder === me
-    const primed = holding && ready(match, me)
-    const pulse = reduceMotion.matches ? 1 : 1 + 0.06 * Math.sin(this.clock * (primed ? 26 : 5))
-    group.position.set(me.x + me.vx * lag, 0, me.z + me.vz * lag)
-    ring.rotation.y = me.facing
-    ring.scale.setScalar(pulse)
-    arcs.forEach((arc, i) => arc.material.color.set(holding && (i < me.steps || me.primed) ? 0x3fe0f5 : 0xffe04d))
-    pointer.material.color.set(primed ? 0x3fe0f5 : 0xffe04d)
-    const head = me.above ?? me
-    chevron.position.y = head.y + head.traits.height * 1.02 + 0.5 + (reduceMotion.matches ? 0 : 0.05 * Math.sin(this.clock * 5))
-    this.mate.position.set(mate.x + mate.vx * lag, 0.024, mate.z + mate.vz * lag)
+      const holding = match.holder === me
+      const primed = holding && ready(match, me)
+      const pulse = reduceMotion.matches ? 1 : 1 + 0.06 * Math.sin(this.clock * (primed ? 26 : 5))
+      group.position.set(me.x + me.vx * lag, 0, me.z + me.vz * lag)
+      ring.rotation.y = me.facing
+      ring.scale.setScalar(pulse)
+      arcs.forEach((arc, step) => arc.material.color.set(holding && (step < me.steps || me.primed) ? 0x3fe0f5 : tint))
+      pointer.material.color.set(primed ? 0x3fe0f5 : tint)
+
+      // With more people than one, the page puts a numbered tag there instead.
+      const head = me.above ?? me
+      chevron.visible = people.length === 1
+      chevron.position.y = head.y + head.traits.height * 1.02 + 0.5 + (reduceMotion.matches ? 0 : 0.05 * Math.sin(this.clock * 5))
+    })
+
+    const mates = people.map(me => match.mate(me)).filter(mate => !match.plays(mate))
+    this.helpers.forEach((ring, i) => {
+      const mate = mates[i]
+      ring.visible = mate !== undefined
+      if (mate) ring.position.set(mate.x + mate.vx * lag, 0.024, mate.z + mate.vz * lag)
+    })
   }
 
   private follow(match: Match, dt: number) {
     const aspect = this.width / this.height
     const portrait = aspect < 1
-    const me = match.players[match.control]!
+    const people = match.people.map(index => match.players[index]!)
     const { ball } = match
 
-    // The person's player stays on screen wherever the ball goes. The view widens as
-    // the two drift apart, and favors the player once they no longer both fit.
+    // Everybody a person plays stays on screen wherever the ball goes. The view widens as
+    // they drift apart from it, and favors the people once they no longer all fit.
     const far = 18.8
     const depth = (z: number) => (18.4 - 0.943 * z) / 19
     const base = Math.max(portrait ? 4.9 : 6.4, far * Math.tan(MathUtils.degToRad(15.5)) * aspect)
-    const both = match.human ? (Math.abs(ball.x - me.x) / 2 + 1.6) / Math.min(depth(me.z), depth(ball.z)) : 0
-    const wide = MathUtils.clamp(both, base, base * (portrait ? 1.45 : 1.2))
+    const [left, right] = [Math.min(...people.map(({ x }) => x)), Math.max(...people.map(({ x }) => x))]
+    const back = Math.min(...[...people, ball].map(({ z }) => depth(z)))
+    const all = people.length ? ((Math.max(right, ball.x) - Math.min(left, ball.x)) / 2 + 1.6) / back : 0
+    const crowd = people.length > 1 ? ((right - left) / 2 + 1.4) / back : 0
+    const wide = MathUtils.clamp(all, base, Math.max(crowd, base * (portrait ? 1.45 : 1.2)))
     this.span = this.span && dt ? this.span + (wide - this.span) * (1 - Math.exp(-2.6 * dt)) : wide
 
     // Hold back so that neither end of the pool runs off the screen.
     const half = this.span
     const limit = Math.max(0, halfPan - half)
-    const room = Math.max(0.5, half * depth(me.z) - 1)
-    const lean = match.human ? MathUtils.clamp(ball.x * 0.6 + me.x * 0.4, me.x - room * 0.8, me.x + room * 0.8) : ball.x
+    const room = Math.max(0.5, half * back - 1)
+    // Between these the camera can stand without losing anybody. The sides only cross
+    // while the picture is still widening, and then it stays in the middle.
+    const middle = (left + right) / 2
+    const hold = (at: number, share: number) => people.length
+      ? MathUtils.clamp(at, Math.min(middle, right - room * share), Math.max(middle, left + room * share)) : at
+    const lean = hold(people.length ? ball.x * 0.6 + middle * 0.4 : ball.x, 0.8)
     this.focus += (MathUtils.clamp(lean, -limit, limit) - this.focus) * (1 - Math.exp(-4.2 * dt))
-    if (match.human) this.focus = MathUtils.clamp(this.focus, me.x - room, me.x + room)
+    this.focus = hold(this.focus, 1)
 
     this.zoom = Math.max(0, this.zoom - dt * 2.2)
     this.shake *= Math.exp(-7 * dt)

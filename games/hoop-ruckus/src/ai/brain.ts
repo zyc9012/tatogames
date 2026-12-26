@@ -207,12 +207,12 @@ export class Brain {
   // their own, so their partner covers any job they are not already on top of.
   private get partnered() {
     const { match, me } = this
-    return match.human && match.mate(me).index === match.control
+    return match.plays(match.mate(me))
   }
 
   // What the person wants from this player, if they are on the same side.
   private get plan() {
-    return this.partnered ? this.match.plan : 'free'
+    return this.partnered ? this.match.orders[this.me.side] : 'free'
   }
 
   // Whether this player should bring the ball in after a basket.
@@ -269,7 +269,7 @@ export class Brain {
     // The person gets the ball when they call for it, even out of a jump shot.
     const mate = match.mate(me)
     const able = me.action === 'free' || me.action === 'shoot' || me.action === 'jump'
-    if (this.partnered && match.calling && mate.standing && able) return { ...idle, pass: true }
+    if (this.partnered && match.calling(me.side) && mate.standing && able) return { ...idle, pass: true }
     if (me.action === 'shoot') {
       const again = this.climbing && me.t > me.peak * 0.7 && stepUp(match, me) !== null
       return { ...idle, z: this.high ? -1 : 0, shoot: me.t < this.releaseAt, shove: again }

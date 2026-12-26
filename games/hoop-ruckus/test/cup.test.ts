@@ -21,7 +21,7 @@ test('every team can play a whole week against the other seven, ending at home',
         // Whoever they play beside, the person keeps the same player and their own gear.
         cup = { ...cup, mate: friends(cup).at(-1)! }
         const match = new Match(todays(cup))
-        const me = match.players[match.control]!
+        const me = match.players[match.people[0]!]!
         assert.equal(me.traits.id, captain(cup))
         assert.deepEqual([me.gear, match.mate(me).gear], cup.gear)
         assert.equal(match.mate(me).traits.id, cup.mate)

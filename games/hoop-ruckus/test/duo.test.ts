@@ -45,7 +45,7 @@ test('the stronger teammate goes underneath, the ball goes up, and the person st
       landed = juno!.y === 0
     }
     assert.ok(landed && match.holder === juno)
-    assert.equal(match.control, me.index)
+    assert.equal(match.people[0], me.index)
   }
 })
 

@@ -8,16 +8,19 @@ import { View, type Cast } from './render/view.ts'
 import { Match, plans, type Setup } from './simulation/match.ts'
 import { homes, roster, teams, type CourtId, type TeamId } from './simulation/roster.ts'
 import { enableSound, play, playGroove } from './sound.ts'
-import { controls, release } from './ui/controls.ts'
+import { assign, controls, gamepads, release } from './ui/controls.ts'
+import type { Device } from './ui/devices.ts'
 import { announce, badge, clearHud, showResults, updateHud } from './ui/hud.ts'
 import { words } from './ui/locale.ts'
+import { alone, pairUp, people, sit, type Seats } from './ui/party.ts'
 import { isFriend, showBench, showPrizes, showWeek } from './ui/week.ts'
 
 type Mode = 'home' | 'play' | 'paused' | 'interval' | 'finish' | 'prize'
 
 const element = (id: string) => document.getElementById(id)!
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!
-const help = document.querySelector('dialog')!
+const help = document.querySelector<HTMLDialogElement>('#help')!
+const party = document.querySelector<HTMLDialogElement>('#party')!
 const languages = document.querySelectorAll<HTMLButtonElement>('.languages button')
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 const events = document.querySelectorAll<HTMLButtonElement>('[data-event]')
@@ -52,11 +55,23 @@ let newBest = false
 let beaten: Cup | null = null
 // Whether the button that ends a cup early has been pressed once.
 let leaving = false
+// Who plays with what. Only kept until the page closes, because gamepads come and go.
+let seats: Seats = alone
+let playing: Device[] = ['solo']
+let padLost = false
 let ended = 0
 let last = 0
 let animation = 0
 
-const advance = controls(() => mode === 'play')
+const advance = controls({
+  playing: () => mode === 'play',
+  plan: changePlan,
+  // Pauses a match, and otherwise does what the big button does.
+  menu: () => {
+    if (mode === 'play') pause()
+    else if (!help.open && !party.open) proceed()
+  },
+})
 
 function status() {
   const t = words[language]
@@ -73,6 +88,7 @@ function status() {
 
   let notice = languageError || storageError ? t.storage : ''
   if (courtError) notice = t.courtError
+  if (padLost && mode === 'paused') notice = t.padLost
   if (unavailable) notice = context ? t.interrupted : t.webgl
   element('notice').textContent = notice
 }
@@ -96,6 +112,66 @@ function agenda() {
   const level = cup?.level ?? profile.level
   const { wins, margin } = profile.records[level]
   element('record').textContent = cupping ? t.cupsWon(profile.cups[level], t.levels[level]) : t.record(wins, margin)
+}
+
+// Everything there is to play with here and now.
+const around = (): Device[] => [
+  'left', 'right', ...(navigator.maxTouchPoints > 0 ? ['touch' as const] : []), ...gamepads().map(({ index }) => `pad${index}` as Device).slice(0, 4),
+]
+
+const joined = () => people(seats, profile.pick, profile.event === 'cup')
+
+// Who plays with what, in the dialog and on the button that opens it.
+function invite() {
+  const t = words[language]
+  const cup = profile.event === 'cup'
+  const { home, away, pair = teams[home!] } = setup()
+  const pick = running()?.pick ?? profile.pick
+  const cast = [pair[pick], pair[pick ? 0 : 1], ...teams[away!]]
+  const roles = [t.you, t.plan, t.rival, t.rival]
+  const all = joined()
+  button('crowd').textContent = t.partyCount(all.length)
+
+  const shape = all.length === 1 ? 'alone' : all.length === 2 ? seats[1] ? 'together' : 'versus' : ''
+  for (const preset of document.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
+    preset.setAttribute('aria-pressed', String(preset.dataset.preset === shape))
+    preset.hidden = cup && preset.dataset.preset === 'versus'
+  }
+
+  const free = around()
+  let number = 0
+  element('seats').replaceChildren(...cast.slice(0, cup ? 2 : 4).map((id, seat) => {
+    const device = seats[seat] ?? null
+    const row = document.createElement('label')
+    const mark = document.createElement('i')
+    if (device) mark.dataset.person = String(++number)
+    mark.textContent = device ? t.person(number) : ''
+    mark.hidden = !device
+    const who = document.createElement('span')
+    who.style.gridColumn = '2'
+    const name = document.createElement('b')
+    name.textContent = t.players[id]
+    const role = document.createElement('small')
+    role.textContent = roles[seat]!
+    who.append(name, role)
+
+    const select = document.createElement('select')
+    const names = (one: Device) => one.startsWith('pad') ? t.gamepad(Number(one.slice(3)) + 1) : t.devices[one as keyof typeof t.devices]
+    if (seat) select.append(new Option(t.devices.none, '', false, !device))
+    else if (all.length === 1) select.append(new Option(t.devices.solo, 'solo', false, device === 'solo'))
+    // A gamepad that has gone quiet stays on the list for as long as somebody holds it.
+    for (const one of device && device !== 'solo' && !free.includes(device) ? [...free, device] : free) select.append(new Option(names(one), one, false, one === device))
+    select.disabled = seat === 0 && all.length === 1
+    select.addEventListener('change', () => {
+      seats = sit(seats, seat, (select.value || null) as Device | null, around())
+      invite()
+      element('seats').querySelectorAll('select')[seat]?.focus()
+    })
+    row.append(mark, who, select)
+    const item = document.createElement('li')
+    item.append(row)
+    return item
+  }))
 }
 
 function choices() {
@@ -147,6 +223,7 @@ function choices() {
     choice.setAttribute('aria-pressed', String(level === profile.level))
   }
   agenda()
+  invite()
 }
 
 function summary() {
@@ -162,7 +239,9 @@ function summary() {
   if (mode !== 'finish' && mode !== 'interval') return
 
   const over = beaten !== null && beaten.day === week - 1
-  const result = over ? t.cupWon : beaten ? t.dayWon(t.days[beaten.day]!) : match.winner === 0 ? t.won : t.lost
+  // With people on both sides nobody at the screen simply wins or loses.
+  const verdict = match.joined(1) ? t.teamWon(t.teams[match.winner === 0 ? match.home : match.away]) : match.winner === 0 ? t.won : t.lost
+  const result = over ? t.cupWon : beaten ? t.dayWon(t.days[beaten.day]!) : verdict
   element('headline').textContent = mode === 'interval' ? t.interval : result
   showResults(match, t, newBest)
 
@@ -225,7 +304,7 @@ function draw(now: number, dt: number) {
     return
   }
   view.play(match, dt)
-  updateHud(match, words[language], (x, y, z) => view.project(x, y, z))
+  updateHud(match, words[language], (x, y, z) => view.project(x, y, z), playing)
 }
 
 function show(next: Mode) {
@@ -261,13 +340,15 @@ function tick(now: number) {
 
   if (mode === 'play') {
     advance(match, last, Math.max(last, now))
+    // A gamepad can pause the match from in there.
+    if (mode !== 'play') return
     last = Math.max(last, now)
 
     for (const cue of match.drain()) {
       view?.react(cue, match)
       announce(cue, match, words[language])
-      // Only the person's own steps tick, or the count would be impossible to follow.
-      if (cue.type !== 'step' || cue.player?.index === match.control) play(cue)
+      // Only people's own steps tick, or the count would be impossible to follow.
+      if (cue.type !== 'step' || (cue.player && match.plays(cue.player))) play(cue)
     }
     draw(now, dt)
 
@@ -284,7 +365,7 @@ function tick(now: number) {
         return
       }
     }
-  } else if (now - last >= 1000 / 45 && !help.open) {
+  } else if (now - last >= 1000 / 45 && !help.open && !party.open) {
     last = now
     draw(now, dt)
   }
@@ -296,7 +377,8 @@ function tick(now: number) {
 function settle() {
   const cup = running()
   const won = match.winner === 0
-  if (!cup) newBest = won && recordResult(profile.level, match.score[0] - match.score[1])
+  // A match between people says nothing about the level.
+  if (!cup) newBest = won && !match.joined(1) && recordResult(profile.level, match.score[0] - match.score[1])
   else if (won) {
     beaten = cup
     const next = win(cup)
@@ -312,6 +394,15 @@ function take(cup: Cup) {
   profile.cup = cup
   save()
   home()
+}
+
+// What the biggest button on screen does.
+function proceed() {
+  if (mode === 'paused') resume()
+  else if (mode === 'interval') playOn()
+  else if (mode === 'home') setOff()
+  else if (mode === 'finish' && beaten) button(running() ? 'claim' : 'menu').click()
+  else if (mode === 'finish') start()
 }
 
 // Back to the menu, which may have moved on to another day and another court.
@@ -336,11 +427,14 @@ function start() {
   if (!context || context.isContextLost()) return
 
   if (!view?.showing(setup().court)) return
-  match = new Match({ ...setup(), seed: Math.floor(Math.random() * 2 ** 32) })
-  match.plan = profile.plan
+  const all = joined()
+  playing = all.map(({ device }) => device)
+  assign(playing)
+  match = new Match({ ...setup(), people: all.map(({ index }) => index), seed: Math.floor(Math.random() * 2 ** 32) })
+  match.orders[0] = profile.plan
   ended = 0
   newBest = false
-  clearHud()
+  clearHud(playing, words[language])
   view?.begin(match)
   enableSound(profile.sound)
   show('play')
@@ -358,16 +452,20 @@ function playOn() {
   }
   match.startSecondHalf()
   ended = 0
-  clearHud()
+  clearHud(playing, words[language])
   view?.begin(match)
   enableSound(profile.sound)
   show('play')
 }
 
-function changePlan() {
-  if (mode !== 'play') return
-  match.plan = plans[(plans.indexOf(match.plan) + 1) % plans.length]!
-  profile.plan = match.plan
+// Two people on one side sort it out between themselves.
+function changePlan(person: number) {
+  const me = match.players[match.people[person] ?? -1]
+  if (mode !== 'play' || !me || match.plays(match.mate(me))) return
+  const { side } = me
+  match.orders[side] = plans[(plans.indexOf(match.orders[side]) + 1) % plans.length]!
+  if (person) return
+  profile.plan = match.orders[side]
   save()
 }
 
@@ -377,6 +475,7 @@ function pause() {
 
 function resume() {
   if (mode !== 'paused' || !context || context.isContextLost()) return
+  padLost = false
   enableSound(profile.sound)
   show('play')
 }
@@ -506,10 +605,28 @@ button('menu').addEventListener('click', home)
 button('pause').addEventListener('click', pause)
 button('resume').addEventListener('click', resume)
 button('play-on').addEventListener('click', playOn)
-button('plan').addEventListener('click', changePlan)
+button('plan').addEventListener('click', () => changePlan(Math.max(0, playing.indexOf('touch'))))
+button('crowd').addEventListener('click', () => party.showModal())
+for (const preset of document.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
+  preset.addEventListener('click', () => {
+    seats = preset.dataset.preset === 'alone' ? alone : pairUp(preset.dataset.preset === 'versus', around())
+    invite()
+  })
+}
+
+window.addEventListener('gamepadconnected', invite)
+window.addEventListener('gamepaddisconnected', event => {
+  const lost = `pad${event.gamepad.index}` as Device
+  // Hold the match for somebody whose gamepad has gone, and free the seat at the menu.
+  if (mode === 'play' && playing.includes(lost)) {
+    padLost = true
+    pause()
+  } else if (mode === 'home') seats = seats.includes(lost) ? sit(seats, seats.indexOf(lost), seats[0] === lost ? 'left' : null, around()) : seats
+  invite()
+})
 
 window.addEventListener('keydown', event => {
-  if (help.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
+  if (help.open || party.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
 
   // Arrow keys inside a list pick from the list.
   if (event.target instanceof HTMLSelectElement) return
@@ -520,8 +637,6 @@ window.addEventListener('keydown', event => {
   } else if (mode === 'home' && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
     event.preventDefault()
     choosePlayer(profile.pick ? 0 : 1)
-  } else if (mode === 'play' && (event.code === 'KeyQ' || event.code === 'KeyU')) {
-    changePlan()
   } else if (event.code === 'Escape' || event.code === 'KeyP') {
     if (mode === 'paused') resume()
     else if (mode === 'play') pause()
@@ -533,11 +648,7 @@ window.addEventListener('keydown', event => {
     // During play the space bar shoots, which the controls handle.
     if (mode === 'play') return
     event.preventDefault()
-    if (mode === 'paused') resume()
-    else if (mode === 'interval') playOn()
-    else if (mode === 'home') setOff()
-    else if (mode === 'finish' && beaten) button(running() ? 'claim' : 'menu').click()
-    else if (mode === 'finish') start()
+    proceed()
   }
 })
 

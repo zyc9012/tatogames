@@ -182,7 +182,7 @@ test('the person keeps the same player through every pass, and gets the ball by 
   match.advance(0.02, { ...idle, pass: true })
   match.advance(0.7, { ...idle, z: -1 })
   assert.equal(match.holder, mate)
-  assert.equal(match.control, me.index)
+  assert.equal(match.people[0], me.index)
   assert.ok(me.z < -1)
 
   let returned = false
@@ -192,7 +192,7 @@ test('the person keeps the same player through every pass, and gets the ball by 
     returned = match.holder === me
   }
   assert.ok(returned)
-  assert.equal(match.control, me.index)
+  assert.equal(match.people[0], me.index)
 })
 
 test('a teammate brings the ball in when the person is nearer but does nothing', () => {
@@ -247,7 +247,7 @@ test('a teammate told to fetch crosses the court for a fallen hoop, and otherwis
     hoop.release(0, 0, 0)
     Object.assign(hoop, { x: -5, y: 0.06, z: 0, age: 1 })
 
-    match.plan = plan
+    match.orders[0] = plan
     match.advance(2.6)
     assert.equal(mate.hoop === hoop, plan === 'fetch', plan)
   }
@@ -258,7 +258,7 @@ test('rivals close in on someone who sits on the ball, even the steadiest player
     for (let seed = 1; seed <= 4; seed++) {
       const match = new Match({ level, seed, home: 'puddle', pick: 1 })
       match.advance(3 + step)
-      const me = match.players[match.control]!
+      const me = match.players[match.people[0]!]!
       give(match, me, -10.6, 5.6)
 
       let kept = 0

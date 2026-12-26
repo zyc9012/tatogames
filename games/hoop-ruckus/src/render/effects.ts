@@ -119,8 +119,8 @@ function flat(geometry: BufferGeometry) {
   return geometry.rotateX(-Math.PI / 2)
 }
 
-// The ring and pointer under the person's player, plus a chevron overhead.
-export function buildMarker() {
+// The ring and pointer under a person's player, plus a chevron overhead.
+export function buildMarker(tint = 0xffe04d) {
   const group = new Group()
   const arrow = new Shape()
   arrow.moveTo(-0.16, -0.6)
@@ -130,7 +130,7 @@ export function buildMarker() {
 
   // Three arcs light up with the steps of a run-up. Laid flat, the arrow's -y
   // becomes +z, which is the way the player faces.
-  const paint = () => new MeshBasicMaterial({ color: 0xffe04d, transparent: true, opacity: 0.95, depthWrite: false })
+  const paint = () => new MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.95, depthWrite: false })
   const third = Math.PI * 2 / 3
   const arcs = [0, 1, 2].map(i => new Mesh(flat(new RingGeometry(0.46, 0.57, 18, 1, -Math.PI / 2 + i * third + 0.07, third - 0.14)), paint()))
   const pointer = new Mesh(flat(new ShapeGeometry(arrow)), paint())
@@ -146,7 +146,7 @@ export function buildMarker() {
   chevron.add(outline)
   chevron.rotation.x = Math.PI
   group.add(ring, chevron)
-  return { group, ring, arcs, pointer, chevron }
+  return { group, ring, arcs, pointer, chevron, tint }
 }
 
 // Rings the hoop the person is aiming at.
