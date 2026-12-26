@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { hoopX } from '../src/simulation/court.ts'
-import { step, type Setup } from '../src/simulation/match.ts'
+import { heading, hoopX } from '../src/simulation/court.ts'
+import { Match, step, type Setup } from '../src/simulation/match.ts'
 import { idle } from '../src/simulation/player.ts'
-import { roster, type PlayerId } from '../src/simulation/roster.ts'
-import { give, place, practice, shoot, types } from './practice.ts'
+import { roster, teams, type PlayerId, type TeamId } from '../src/simulation/roster.ts'
+import { ready } from '../src/simulation/shooting.ts'
+import { give, place, practice, shoot, sideline, types } from './practice.ts'
 
 const run = { ...idle, x: 1, run: true }
 const everyone = Object.keys(roster) as PlayerId[]
@@ -50,16 +51,60 @@ test('shoot fires the skill on the third step and takes an ordinary shot before 
   }
 })
 
-test('left alone, every skill nearly always scores', () => {
-  for (const id of everyone) {
-    let made = 0
-    for (let seed = 1; seed <= 30; seed++) {
-      const { match, me } = primed(id, 6, { seed })
-      match.advance(step, { ...run, shoot: true })
-      match.advance(4)
-      if (match.score[0] === 2 && me.stats.points === 2) made++
+// Fires a skill from a spot on the court, measured towards the hoops the player shoots at,
+// and returns whether it went in. Nobody else is around. Null means it is out of range.
+function fire(id: PlayerId, x: number, z: number, { seed = 3, away = false, prepare = (_match: Match) => {} } = {}) {
+  const team = (Object.keys(teams) as TeamId[]).find(name => teams[name].includes(id))!
+  const other = team === 'puddle' ? 'deep' : 'puddle'
+  const index = teams[team].indexOf(id) + (away ? 2 : 0)
+  const match = new Match({ home: away ? other : team, away: away ? team : other, people: [index], seed, halves: 1, props: false })
+  match.advance(3 + step)
+  for (const player of match.players) sideline(player)
+
+  const me = match.players[index]!
+  const end = heading(me.side)
+  give(match, me, end * x, z)
+  me.facing = me.bearing({ x: end * hoopX, z: 0 })
+  Object.assign(me, { running: true, runUp: 4, vx: Math.sin(me.facing) * me.topSpeed, vz: Math.cos(me.facing) * me.topSpeed })
+  prepare(match)
+  if (!ready(match, me)) return null
+
+  match.advance(step, { ...idle, x: end, run: true, shoot: true })
+  // An Updraft needs one more press at the top, and a Pollen Puff and the like keep the ball.
+  match.advance(0.3)
+  match.advance(step, { ...idle, shoot: roster[id].skill === 'updraft' })
+  for (let t = 0; t < 7 && !match.score[me.side]; t += 0.25) match.advance(0.25)
+  return match.score[me.side] > 0
+}
+
+// The skills that send the ball at the hoops, rather than keep hold of it.
+const aimed = everyone.filter(id => !['pollen', 'sandbag', 'halftime'].includes(roster[id].skill))
+
+test('left alone, a skill goes in from anywhere in its range, however far from the middle line', () => {
+  for (const id of aimed) {
+    let tried = 0
+    for (const x of [-2, 0.5, 3, 5.5, 7.5, 9, 10.2]) {
+      for (const z of [-5.4, -2.7, 0, 1.4, 4]) {
+        for (const away of [false, true]) {
+          const scored = fire(id, x, z, { away, seed: 3 + tried })
+          if (scored === null) continue
+          tried++
+          assert.ok(scored, `${roster[id].skill} from ${x}, ${z}${away ? ' for the away side' : ''}`)
+        }
+      }
     }
-    assert.ok(made >= 24, `${id} made ${made} of 30`)
+    assert.ok(tried > 20, `${id} fired ${tried} times`)
+  }
+})
+
+test('neither wind nor a shut hoop further up spoils the aim of a skill', () => {
+  for (const id of aimed) {
+    for (const [x, z] of [[2.5, -4], [4, 0], [5, 3]] as const) {
+      const windy = fire(id, x, z, { prepare: match => Object.assign(match.venue.wind, { x: -2.9, z: 1.5 }) })
+      assert.notEqual(windy, false, `${roster[id].skill} in the wind`)
+      const under = fire(id, x, z, { prepare: match => { match.stack(0).at(-1)!.vine = 1 } })
+      assert.notEqual(under, false, `${roster[id].skill} under a shut hoop`)
+    }
   }
 })
 

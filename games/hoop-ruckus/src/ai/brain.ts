@@ -40,6 +40,10 @@ export const skills: Record<Level, Skill> = {
   ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, patience: 6, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, flair: 0.75, greed: 0.26, pace: 1 },
 }
 
+// How often computer players fire a skill when they could, next to their usual flair. One
+// goes in unless somebody stops it, so using every chance would decide most matches.
+const restraint = 0.24
+
 // Places to get open, as metres from the hoop and radians off the court's long axis.
 const spots = [[1.8, 0.9], [1.8, -0.9], [4.3, 1], [4.3, -1], [6.7, 0.6], [6.7, -0.6], [6.8, 0]] as const
 
@@ -294,7 +298,7 @@ export class Brain {
     if (threatened && !me.cooldown && this.chance(skill.dodge, dt)) return { ...run, shove: true }
     if (!me.primed) this.showing = null
     else if (ready(match, me)) {
-      this.showing ??= this.useful && random.next() < skill.flair
+      this.showing ??= this.useful && random.next() < skill.flair * restraint
       if (this.showing) return { ...run, shoot: true }
     }
     if (this.wait > 0) return run

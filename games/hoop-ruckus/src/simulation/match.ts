@@ -14,7 +14,7 @@ import { Props, type PropKind } from './props.ts'
 import { Random } from './random.ts'
 import { roster, teams, type CourtId, type PlayerId, type SkillId, type TeamId } from './roster.ts'
 import { ready } from './shooting.ts'
-import { rush, useSkill } from './skills.ts'
+import { finish, rush, useSkill } from './skills.ts'
 import { headStart, loft, type TwistId } from './twists.ts'
 
 export const step = 1 / 120
@@ -868,12 +868,12 @@ export class Match {
   // Sends a missed Encore back up for another try, once it has dropped below the rims.
   private takeBow() {
     const { ball, shot } = this
-    if (!this.encores || shot?.skill !== 'encore' || this.tally || ball.vy > 0 || !ball.touched) return
+    if (!this.encores || shot?.skill !== 'encore' || this.tally || ball.vy > 0 || ball.leg) return
     const hoop = this.target(shot.by.side, true)
-    if (!hoop || ball.y > hoop.y - 0.4 || Math.hypot(ball.x - hoop.x, ball.z) > 3) return
+    if (!hoop || ball.y > hoop.y - 0.15) return
 
     this.encores--
-    ball.launch({ x: hoop.x + this.random.normal() * 0.17, y: hoop.y, z: this.random.normal() * 0.17 }, 1.35, 'shot')
+    ball.follow(finish(this, shot.by, { x: hoop.x, y: hoop.y, z: 0 }, 1.35, true), 'shot')
     this.cue('encore', ball)
   }
 

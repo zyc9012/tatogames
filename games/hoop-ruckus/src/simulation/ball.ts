@@ -43,6 +43,8 @@ export class Ball {
 
   // Air pushing on it in free flight, in m/s². The court owns this.
   wind = { x: 0, z: 0 }
+  // Thrown so well that no wind bends it, until it hits something.
+  private steady = false
 
   // Seconds of drag left while the net slows a made shot.
   private net = 0
@@ -61,10 +63,11 @@ export class Ball {
     this.release(flight)
   }
 
-  // Takes the ball along a planned path. The last stretch is ordinary flight, so it can
-  // miss like any other shot, but nothing gets in the way before that.
+  // Takes the ball along a planned path, whatever the wind. Things can only get in the way
+  // on the last stretch, which is ordinary flight.
   follow(route: readonly Leg[], flight: Flight) {
     this.release(flight)
+    this.steady = true
     this.route = [...route]
     this.nextLeg()
   }
@@ -83,6 +86,7 @@ export class Ball {
     this.flight = flight
     this.age = 0
     this.touched = false
+    this.steady = false
     this.leg = null
     this.net = 0
     this.stuck = 0
@@ -136,7 +140,7 @@ export class Ball {
     this.y += this.vy * dt - ballGravity * dt * dt / 2
     this.z += this.vz * dt
     this.vy -= ballGravity * dt
-    if (this.y > 0.5) {
+    if (this.y > 0.5 && !(this.steady && !this.touched)) {
       this.vx += this.wind.x * dt
       this.vz += this.wind.z * dt
     }

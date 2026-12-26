@@ -33,17 +33,16 @@ test('every player has a skill of their own, and firing it ends the run-up', () 
   }
 })
 
-test('the shooting skills go in often enough to be worth the run, but not every time', () => {
-  for (const id of ['zia', 'fern', 'dewey', 'viola', 'gus', 'dot'] as const) {
-    let made = 0
-    for (let seed = 1; seed <= 40; seed++) {
-      const { match, me } = primed(id, 6, seed)
-      match.advance(step, { ...run, shoot: true })
-      match.advance(6.5)
-      if (me.stats.points) made++
-    }
-    assert.ok(made >= 14 && made <= 39, `${id} made ${made} of 40`)
+test('an Encore often misses at first, and its second try goes in', () => {
+  let again = 0
+  for (let seed = 1; seed <= 30; seed++) {
+    const { match, me } = primed('viola', 6, seed)
+    match.advance(step, { ...run, shoot: true })
+    match.advance(6.5)
+    assert.ok(me.stats.points > 0, `seed ${seed}`)
+    if (types(match).includes('encore')) again++
   }
+  assert.ok(again > 8 && again < 30, `${again} of 30 took a second try`)
 })
 
 test('a Creeper rolls along the floor, where a rival in its way picks it off', () => {
@@ -96,22 +95,20 @@ test('a Big Bell floors rivals on the ground but not one in the air', () => {
 })
 
 test('a Hot Rivet that misses burns the first rival to touch it', () => {
-  for (let seed = 1; seed < 80; seed++) {
-    const { match, me, rivals } = primed('zia', 9, seed)
-    match.advance(step, { ...run, shoot: true })
-    for (let t = 0; t < 1.6 && match.shot; t += step) match.advance(step)
-    if (me.stats.points || match.holder || match.time > match.hot) continue
+  const { match, me, rivals } = primed('zia', 9)
+  // Only a hoop that is shut turns one away.
+  for (const hoop of match.stack(0)) hoop.vine = 1
+  match.advance(step, { ...run, shoot: true })
+  for (let t = 0; t < 1.6 && match.shot; t += step) match.advance(step)
+  assert.ok(!me.stats.points && !match.holder && match.time < match.hot)
 
-    const { ball } = match
-    place(rivals[0]!, ball.x, ball.z)
-    ball.y = Math.min(ball.y, 1)
-    match.drain()
-    match.advance(step * 2)
-    assert.ok(types(match).includes('scorch'))
-    assert.equal(rivals[0]!.action, 'stagger')
-    return
-  }
-  assert.fail('every rivet went in')
+  const { ball } = match
+  place(rivals[0]!, ball.x, ball.z)
+  ball.y = Math.min(ball.y, 1)
+  match.drain()
+  match.advance(step * 2)
+  assert.ok(types(match).includes('scorch'))
+  assert.equal(rivals[0]!.action, 'stagger')
 })
 
 test('an Updraft carries its player up for a dunk on the top board', () => {

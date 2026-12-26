@@ -1,19 +1,20 @@
-import { ballRadius, type Point } from './ball.ts'
+import { ballRadius, type Leg, type Point } from './ball.ts'
 import { board, heading, hoopX } from './court.ts'
 import type { Match } from './match.ts'
 import { hoopOf, plan } from './moves.ts'
 import type { Player } from './player.ts'
 import type { SkillId } from './roster.ts'
-import { dunkHoop, skillSpread, valueFrom } from './shooting.ts'
+import { dunkHoop, valueFrom } from './shooting.ts'
 
-// Lets go of the ball as a skill shot, and returns where it should cross the top hoop.
-// `loose` widens or narrows the usual spread of a skill.
-function fling(match: Match, player: Player, loose = 1): Point {
+// Lets go of the ball as a skill shot, and returns where it should cross the top hoop. The
+// run-up has paid for the aim already, so a skill goes in from anywhere unless something
+// gets in its way. `stray` is how far off it may be, in metres.
+function fling(match: Match, player: Player, stray = 0.03): Point {
   const { ball, random } = match
-  const sigma = skillSpread(player, match.target(player.side, true)) * loose
   const hoop = hoopOf(player)
-  const target = { x: hoop.x + random.normal() * sigma, y: match.aim(player.side, true), z: random.normal() * sigma }
+  const target = { x: hoop.x + random.normal() * stray, y: match.aim(player.side, true), z: random.normal() * stray }
 
+  player.facing = player.bearing(hoop)
   match.drop(player)
   match.shot = { by: player, value: valueFrom(player), late: 0, skill: player.traits.skill, bonus: match.venue.bonus(player) }
   // Throw from the waist even if the dribble was low.
@@ -22,6 +23,22 @@ function fling(match: Match, player: Player, loose = 1): Point {
 }
 
 const range = (player: Player) => player.distance(hoopOf(player))
+
+// The last stretch of a skill shot: one arc, down into the hoop. Where that cannot work, it
+// goes by way of a spot in front of the rim first, which nothing keeps it from reaching.
+// `below` is for a ball that starts out behind the backboard or under the hoops.
+export function finish(match: Match, player: Player, target: Point, seconds: number, below = false): Leg[] {
+  // All the hoops at one end hang above each other, so with one further up shut, the ball
+  // has to come in underneath it, and flatter the closer that one hangs.
+  const shut = match.stack(player.side).find(hoop => hoop.shut && hoop.y > target.y)
+  if (!shut && !below) return [{ to: target, seconds }]
+
+  const end = heading(player.side)
+  const away = Math.atan2(player.z, Math.max(0.5, hoopX - end * player.x))
+  const [out, up, drop] = !shut ? [0.5, 0.9, 0.5] : shut.y - target.y > 0.9 ? [0.8, 0.75, 0.36] : [0.85, 0.47, 0.3]
+  const gate = { x: target.x - end * Math.cos(away) * out, y: target.y + up, z: target.z + Math.sin(away) * out }
+  return [{ to: gate, seconds: Math.max(0.3, seconds - drop) }, { to: target, seconds: drop }]
+}
 
 function charge(_match: Match, player: Player) {
   player.begin('charge')
@@ -39,7 +56,7 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
     ball.follow([
       { to: middle, seconds: Math.max(0.2, range(player) / 24), touch: 'skim' },
       // A high second arc, because a flat one clips the front of the rim.
-      { to: target, seconds: 1.24 + 0.03 * range(player) },
+      ...finish(match, player, target, 1.24 + 0.03 * range(player), Math.abs(middle.x) > hoopX),
     ], 'shot')
     player.begin('pass')
     match.cue('pass', player)
@@ -53,8 +70,8 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
 
   // Two seconds of hang time, so it comes down almost straight and has more rim to aim at.
   cloudburst(match, player) {
-    const target = fling(match, player, 0.8)
-    match.ball.launch(target, 2.1 + 0.02 * range(player), 'shot')
+    const target = fling(match, player)
+    match.ball.follow(finish(match, player, target, 2.1 + 0.02 * range(player)), 'shot')
     player.jump('jump')
     player.struck = true
   },
@@ -74,11 +91,12 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
 
   // Flat and fast off the board, and too hot for anyone else to hold.
   rivet(match, player) {
-    const target = fling(match, player, 1.9)
+    const target = fling(match, player)
     const end = heading(player.side)
-    match.ball.follow([
-      { to: { x: end * (board.x - ballRadius), y: target.y + 0.62, z: target.z * 0.5 }, seconds: Math.max(0.16, range(player) / 17), glide: true, touch: 'board' },
-      { to: target, seconds: 0.46 },
+    const seconds = Math.max(0.16, range(player) / 17)
+    const [gate, drop] = finish(match, player, target, 0.46)
+    match.ball.follow(drop ? [{ ...gate!, seconds, glide: true }, drop] : [
+      { to: { x: end * (board.x - ballRadius), y: target.y + 0.62, z: target.z * 0.5 }, seconds, glide: true, touch: 'board' }, gate!,
     ], 'shot')
     match.hot = match.time + 3
     player.begin('pass')
@@ -87,7 +105,7 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
 
   // Along the floor, up the ladder and over the top.
   creeper(match, player) {
-    const target = fling(match, player, 1.25)
+    const target = fling(match, player)
     const end = heading(player.side)
     const { ball } = match
     const way = player.bearing(hoopOf(player))
@@ -97,7 +115,7 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
       { to: down, seconds: 0.2, touch: 'skim' },
       { to: foot, seconds: Math.max(0.2, Math.hypot(foot.x - down.x, foot.z - down.z) / 8.5), glide: true },
       { to: { ...foot, y: target.y + 0.55 }, seconds: 0.75, glide: true },
-      { to: target, seconds: 0.44 },
+      ...finish(match, player, target, 0.44),
     ], 'shot')
     player.begin('pass')
     match.cue('pass', player)
@@ -116,12 +134,12 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
 
   // Out of sight for a while, then straight down the middle.
   overdue(match, player) {
-    const target = fling(match, player, 0.8)
+    const target = fling(match, player)
     const { ball } = match
     ball.follow([
       { to: { x: ball.x, y: 13, z: ball.z }, seconds: 0.7, glide: true },
       { to: { x: target.x, y: 13, z: target.z }, seconds: 1.9, glide: true },
-      { to: target, seconds: 1.15 },
+      ...finish(match, player, target, 1.15),
     ], 'shot')
     player.jump('jump')
     player.struck = true
@@ -134,10 +152,10 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
     match.cue('leap', player)
   },
 
-  // An ordinary arc, but a miss comes back for another bow.
+  // Not much of an aim to begin with, but a miss comes back for another bow, which goes in.
   encore(match, player) {
-    const target = fling(match, player, 1.7)
-    match.ball.launch(target, 1.05 + 0.06 * range(player), 'shot')
+    const target = fling(match, player, 0.2)
+    match.ball.follow(finish(match, player, target, 1.05 + 0.06 * range(player)), 'shot')
     match.encores = 1
     player.jump('jump')
     player.struck = true
@@ -161,7 +179,7 @@ const uses: Record<SkillId, (match: Match, player: Player) => void> = {
     const { ball } = match
     ball.follow([
       { to: { x: ball.x, y: ballRadius, z: ball.z }, seconds: 0.12, glide: true, touch: 'skim' },
-      { to: target, seconds: 1.75 + 0.03 * range(player) },
+      ...finish(match, player, target, 1.75 + 0.03 * range(player)),
     ], 'shot')
     player.begin('pass')
     match.cue('toll', player)
@@ -190,8 +208,11 @@ export function rush(match: Match, player: Player, dt: number) {
   const { skill } = player.traits
   const { speed, seconds } = rushes[skill as keyof typeof rushes]
   const whirling = skill === 'spincycle'
-  player.vx = Math.sin(player.facing) * speed
-  player.vz = Math.cos(player.facing) * speed
+  // A whirl stays in front of the hoops. From right under them the ball could only go up
+  // into the rims.
+  const pace = whirling && range(player) < 1.9 ? 0 : speed
+  player.vx = Math.sin(player.facing) * pace
+  player.vz = Math.cos(player.facing) * pace
   player.x += player.vx * dt
   player.z += player.vz * dt
 
@@ -208,8 +229,8 @@ export function rush(match: Match, player: Player, dt: number) {
   if (whirling) {
     if (player.t < seconds) return
     // The spin lets the ball go at the end.
-    const target = fling(match, player, 1.2)
-    match.ball.launch(target, 1.1 + 0.05 * range(player), 'shot')
+    const target = fling(match, player)
+    match.ball.follow(finish(match, player, target, 1.1 + 0.05 * range(player)), 'shot')
     player.begin('pass')
     match.cue('pass', player)
     return

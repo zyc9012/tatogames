@@ -24,7 +24,7 @@ const en = {
   tricks: {
     lido: 'The drain throws you sky high, and floods are slippery.',
     pontoon: 'The floor leans with the weight. Stomp at one end to launch the other.',
-    roof: 'Gusts bend every shot, and sliding sheets stop anything thrown flat.',
+    roof: 'Gusts bend ordinary shots, and sliding sheets stop anything thrown flat.',
     roundhouse: 'The turntable swings everyone on it around. Keep clear of the steam.',
     glasshouse: 'Vines shut the hoops until you knock them off. Jump from a lily pad to fly.',
     library: 'Make too much noise and the lights go out, and your team cannot fight.',
@@ -173,7 +173,7 @@ const en = {
   courtsTitle: 'Courts',
   courtsHelp: 'Every court has tricks of its own, and most of them give a warning first. Whatever throws you high into the air, press Shoot up there with the ball to dunk on the top board.',
   skillsTitle: 'Skills',
-  runUpHelp: 'Run three steps with the ball and press Shoot on the third to use your player’s own skill. The ring under them lights up with each step. Skills always go for the top hoop. Miss the moment and you take a normal shot instead.',
+  runUpHelp: 'Run three steps with the ball and press Shoot on the third to use your player’s own skill. The ring under them lights up with each step. Skills always go for the top hoop, and go in from anywhere unless something gets in the way. Miss the moment and you take a normal shot instead.',
   skillNotes: {
     skip: 'Skips off the floor and under raised hands. Anyone in its path can pick it off.',
     cannonball: 'Cannot be blocked, and flattens everyone under the hoop.',
@@ -218,7 +218,7 @@ const zh: typeof en = {
   tricks: {
     lido: '排水口会把你喷上天，积水的地面很滑。',
     pontoon: '哪边重，地板就往哪边斜。在一头跺地，能把另一头的人弹起来。',
-    roof: '阵风会吹偏投篮，来回滑动的床单会挡住平直的球。',
+    roof: '阵风会吹偏普通投篮，来回滑动的床单会挡住平直的球。',
     roundhouse: '转盘会带着上面的人一起转。小心蒸汽。',
     glasshouse: '藤蔓会封住篮筐，把它打掉才行。在睡莲叶上起跳能飞得很高。',
     library: '太吵就会熄灯，而且惹事的球队不能动手。',
@@ -363,7 +363,7 @@ const zh: typeof en = {
   courtsTitle: '球场',
   courtsHelp: '每个球场都有自己的机关，大多会先给出提示。不管被什么弹上高空，只要持球，在空中按投篮就能扣进最高的篮板。',
   skillsTitle: '绝招',
-  runUpHelp: '持球跑三步，在第三步落地时按投篮，就能使出球员的绝招。脚下的圆环每跑一步亮一段。绝招总是瞄准最高的篮筐。错过时机则只是普通投篮。',
+  runUpHelp: '持球跑三步，在第三步落地时按投篮，就能使出球员的绝招。脚下的圆环每跑一步亮一段。绝招总是瞄准最高的篮筐，不管站在哪里，只要没被挡住就能进。错过时机则只是普通投篮。',
   skillNotes: {
     skip: '球贴地弹起，从举起的手下穿过。站在路线上就能断下。',
     cannonball: '无法阻挡，震倒篮下所有人。',

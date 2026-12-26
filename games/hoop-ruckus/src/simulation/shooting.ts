@@ -60,9 +60,6 @@ function looseness(player: Player, side = player.side) {
 // The higher the board, the harder it is to hit.
 const climb = (hoop: Hoop | null) => 1 + 0.42 * (hoop?.perch?.board ?? 0)
 
-// A skill ignores defenders and timing, because the run-up has already paid for it.
-export const skillSpread = (player: Player, hoop: Hoop | null) => looseness(player) * climb(hoop) * 0.5
-
 // 0 with no defender in the way, up to 1 with one jumping in the shooter's face.
 export function contest(match: Match, shooter: Player) {
   let worst = 0
