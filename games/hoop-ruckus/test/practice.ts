@@ -1,3 +1,4 @@
+import type { Hoop } from '../src/simulation/hoops.ts'
 import { Match, step, type CueType, type Setup } from '../src/simulation/match.ts'
 import { idle, type Input, type Player } from '../src/simulation/player.ts'
 
@@ -10,7 +11,7 @@ export function practice(setup: Setup = {}, index: 0 | 1 = 0, stacked = false) {
   const match = new Match({ seed: 7, ...setup })
   match.advance(3 + step)
 
-  if (!stacked) for (const hoop of match.hoops) if (hoop.perch!.board) hoop.perch = null
+  if (!stacked) (match.hoops as Hoop[]).splice(0, 6, ...match.hoops.filter(hoop => !hoop.perch!.board))
 
   const me = match.players[index]!
   for (const player of match.players) {

@@ -195,6 +195,15 @@ test('computer players finish lively matches inside the pool at every level', ()
         match.advance(step)
         for (const cue of match.drain()) seen.add(cue.type)
 
+        // No hoop is ever lost, shared or in two places at once.
+        const slots = match.hoops.flatMap(({ perch }) => perch ? [`${perch.side}${perch.board}${perch.slot}`] : [])
+        assert.equal(new Set(slots).size, slots.length)
+        for (const hoop of match.hoops) {
+          assert.ok(!hoop.perch || !hoop.carrier)
+          assert.equal(match.players.filter(player => player.hoop === hoop).length, hoop.carrier ? 1 : 0)
+          assert.ok(Math.abs(hoop.x) <= halfLength && Math.abs(hoop.z) <= halfWidth && hoop.y >= 0)
+        }
+
         for (const { x, y, z } of [match.ball, ...match.players]) {
           assert.ok(Math.abs(x) <= halfLength && Math.abs(z) <= halfWidth && y >= 0)
         }
@@ -205,7 +214,7 @@ test('computer players finish lively matches inside the pool at every level', ()
     }
 
     assert.ok(points / 4 > 14)
-    for (const type of ['dunk', 'skill', 'shoot', 'swish', 'pass', 'strip', 'block', 'slam'] as const) {
+    for (const type of ['dunk', 'skill', 'shoot', 'swish', 'pass', 'strip', 'block', 'slam', 'loose', 'lift', 'hung', 'stolen'] as const) {
       assert.ok(seen.has(type), `${level} never produced a ${type}`)
     }
   }

@@ -86,7 +86,8 @@ export interface Ring {
   // Flares the net, and bends the rim as well when something heavy lands on it.
   hit: (kick: number) => void
   rattle: (speed: number) => void
-  update: (dt: number) => void
+  // `droop` tilts a worn hoop, and `flat` collapses the net of one on the floor.
+  update: (dt: number, droop?: number, flat?: boolean) => void
 }
 
 // One hoop that can hang from any bracket.
@@ -119,7 +120,7 @@ export function buildRing(): Ring {
       if (kick > 1) bending += 4.4
     },
     rattle: speed => { bending += Math.min(1.6, speed * 0.24) },
-    update: dt => {
+    update: (dt, droop = 0, flat = false) => {
       const h = Math.min(dt, 1 / 30) / 2
       for (let i = 0; i < 2; i++) {
         bending += (-420 * bend - 9 * bending) * h
@@ -127,8 +128,8 @@ export function buildRing(): Ring {
         flaring += (-260 * flare - 8 * flaring) * h
         flare += flaring * h
       }
-      hinge.rotation.z = bend
-      net.scale.set(1 + flare * 0.7, 1 - flare * 1.5, 1 + flare * 0.7)
+      hinge.rotation.z = bend + droop * 0.34
+      net.scale.set(1 + flare * 0.7, flat ? 0.12 : 1 - flare * 1.5, 1 + flare * 0.7)
     },
   }
 }

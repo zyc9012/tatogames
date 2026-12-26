@@ -19,13 +19,14 @@ const en = {
   record: (wins: number, best: number) => wins ? `Wins ${wins}  ·  Best margin +${best}` : 'No wins at this level yet',
 
   move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', pass: 'Pass', spin: 'Spin',
+  lift: 'Pick up', drop: 'Drop', grab: 'Grab', pull: 'Keep holding', climb: 'Climb', throw: 'Throw',
   jump: 'Jump', change: 'Switch', shove: 'Shove', stick: 'Move with this stick',
   touchTip: 'Drag on the left to walk, all the way out to run',
 
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
     dunk: 'Dunk!', oop: 'Alley-oop!', cannonball: 'Cannonball!', three: 'From deep!', basket: 'Bucket!',
-    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', overtime: 'Next basket wins!',
+    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', loose: 'Hoop loose!', hung: 'Hoop up!', stolen: 'Hoop stolen!', overtime: 'Next basket wins!',
   },
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
   hoops: (team: string, count: number) => `${team}: ${count} of 6 hoops`,
@@ -47,6 +48,8 @@ const en = {
   oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop.',
   ruckus: 'Ruckus',
   shoveHelp: 'A shove on the run knocks the ball loose. From standing it only rocks a steady player back, but shove them again while they stumble and they lose it. Running into the wall floors anyone. Spin just as a shove arrives and the shover stumbles instead.',
+  hoopsTitle: 'Stealing hoops',
+  hoopsHelp: 'Dunks work a hoop loose until it drops, and a board holding two gives way sooner. Stand by a fallen hoop and press Pass to pick it up, then hold and release Shoot to throw it onto your own ladder, just like a shot. To pull a hoop off the other ladder, hold Pass underneath it. Press Jump while hanging to climb to the next one up. A shove makes anyone let go. Six hoops exist, so you can take all of theirs, and a side with none cannot score.',
   skillsTitle: 'Skills',
   runUpHelp: 'Run three steps with the ball and press Shoot on the third to use your player’s own skill. The ring under them lights up with each step. Miss the moment and you take a normal shot instead.',
   skillsHelp: 'Skipping Stone (Juno) skips off the floor and under raised hands, but anyone in its path can pick it off. Cannonball (Bram) cannot be blocked and flattens everyone under the hoop. Cloudburst (Sable) falls out of the sky, so jump as it drops to swat it away. Undertow (Moss) charges through anyone in front of him, but he cannot turn: step aside, then shove him.',
@@ -75,13 +78,14 @@ const zh: typeof en = {
   record: (wins, best) => wins ? `胜 ${wins} 场 · 最大分差 +${best}` : '此难度尚未取胜',
 
   move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', pass: '传球', spin: '转身',
+  lift: '捡起', drop: '放下', grab: '抓筐', pull: '按住别放', climb: '上爬', throw: '投掷',
   jump: '起跳', change: '换人', shove: '推人', stick: '拖动摇杆移动',
   touchTip: '在左侧拖动行走，推到边缘跑动',
 
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
     dunk: '扣篮！', oop: '空中接力！', cannonball: '炸弹扣篮！', three: '远投命中！', basket: '进球！',
-    block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', overtime: '下一球定胜负！',
+    block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', loose: '篮筐掉了！', hung: '篮筐装好了！', stolen: '抢到篮筐！', overtime: '下一球定胜负！',
   },
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
   hoops: (team, count) => `${team}：篮筐 ${count} / 6`,
@@ -103,6 +107,8 @@ const zh: typeof en = {
   oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。',
   ruckus: '混战',
   shoveHelp: '跑动中推人能把球撞掉。站着推只会让站稳的对手后退，但趁他踉跄时再推一次，球就会掉。把人推到墙上会直接撞倒。在对方推来的瞬间转身，踉跄的就是他。',
+  hoopsTitle: '抢篮筐',
+  hoopsHelp: '扣篮会让篮筐松动，直到掉落；挂了两个篮筐的篮板掉得更快。站在掉落的篮筐旁按传球捡起，再像投篮一样按住并松开投篮键，把它扔上自己的梯子。想拽下对方的篮筐，就在它下方按住传球。悬挂时按起跳可爬到上面一个。被推就会松手。全场共六个篮筐，可以全部抢走，而一个都没有的球队无法得分。',
   skillsTitle: '绝招',
   runUpHelp: '持球跑三步，在第三步落地时按投篮，就能使出球员的绝招。脚下的圆环每跑一步亮一段。错过时机则只是普通投篮。',
   skillsHelp: '打水漂（朱诺）：球贴地弹起，从举起的手下穿过，但站在路线上的人可以断下。炸弹扣篮（布拉姆）：无法阻挡，震倒篮下所有人。倾盆雨（夜貂）：球从高空落下，看准落点起跳就能扇掉。暗流（阿苔）：撞开正前方的所有人，但他不能转弯，闪到一旁再推他。',

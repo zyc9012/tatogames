@@ -1,5 +1,6 @@
 import type { Point } from './ball.ts'
 import { heading, hoopDistance, hoopX, shotValue } from './court.ts'
+import { dropHoop } from './handling.ts'
 import type { Hoop } from './hoops.ts'
 import type { Match } from './match.ts'
 import type { Input, Leap, Player } from './player.ts'
@@ -57,6 +58,8 @@ export function pass(match: Match, player: Player) {
   const oop = mate.action === 'free' && range < 3.3 && space > 1.05 &&
     hoopDistance(player.side, player.x, player.z) > 2.8
 
+  // Nobody can catch with their hands full.
+  dropHoop(mate)
   match.drop(player)
 
   if (hoop && oop) {

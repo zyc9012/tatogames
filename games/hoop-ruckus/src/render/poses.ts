@@ -247,7 +247,7 @@ function rise(motion: Motion): Pose {
 export function poseFor(motion: Motion): Pose {
   switch (motion.action) {
     case 'dunk': return dunk(motion)
-    case 'hang': return hang(motion)
+    case 'hang': case 'grab': return hang(motion)
     case 'charge': return barge(motion)
     case 'shove': return shove(motion)
     case 'spin': return spin(motion)

@@ -1,6 +1,7 @@
 import { Brain, skills, type Level } from '../ai/brain.ts'
 import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
+import { dangle, dropHoop, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
 import { hangHoops, type Hoop } from './hoops.ts'
 import { leapAt, pass, plan, release, shoot, shove, spin } from './moves.ts'
 import { idle, lasts, Player, playerRadius, type Input } from './player.ts'
@@ -15,7 +16,8 @@ export const countdown = 3
 export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'land' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
-  'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'overtime' | 'buzzer'
+  'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
+  'hung' | 'stolen' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
 // an impact speed, or 1 for a perfect release and for a Cannonball take-off.
@@ -188,6 +190,7 @@ export class Match {
     this.separate()
     this.contact()
     this.moveBall()
+    moveHoops(this, step)
     this.runClock()
   }
 
@@ -236,21 +239,37 @@ export class Match {
         else if (holding && pressed.shove && !player.cooldown) spin(this, player, input)
         else if (holding) break
         else if (pressed.shoot) {
-          player.jump('jump')
+          player.jump(player.hoop ? 'shoot' : 'jump')
           this.cue('jump', player)
         } else if (pressed.shove && !player.cooldown) shove(this, player)
-        else if (pressed.pass && mine) this.control = this.mate(player).index
+        else if (pressed.pass) {
+          const offer = handOffer(this, player)
+          if (offer === 'drop') dropHoop(player)
+          else if (offer === 'lift') lift(this, player)
+          else if (offer === 'grab') {
+            player.jump('jump')
+            this.cue('jump', player)
+          } else if (mine) this.control = this.mate(player).index
+        }
         break
 
       case 'jump':
         if (holding && pressed.pass) pass(this, player)
+        else if (!holding && !player.hoop && input.pass) grab(this, player)
         break
+
+      case 'grab':
+        dangle(this, player, input, pressed.shoot, step)
+        return
 
       case 'shoot':
         if (holding && pressed.pass) {
           player.action = 'jump'
           pass(this, player)
-        } else if (holding && (player.t > 0.1 && !input.shoot || player.t > player.apex * 1.75)) release(this, player)
+        } else if ((holding || player.hoop) && (player.t > 0.1 && !input.shoot || player.t > player.apex * 1.75)) {
+          if (player.hoop) throwHoop(this, player)
+          else release(this, player)
+        }
         break
 
       case 'dunk':
@@ -264,6 +283,7 @@ export class Match {
 
       case 'hang':
         if (player.t < lasts.hang) return
+        if (player.grip?.perch && player.grip.wear >= 1) shed(this, player.grip)
         player.begin('jump')
         player.struck = true
         break
@@ -318,6 +338,10 @@ export class Match {
     this.cue(leap.cannonball ? 'cannonball' : 'dunk', player, leap.oop ? 1 : 0)
     if (leap.cannonball) this.shockwave(player)
     this.count(leap.hoop, player, 2)
+
+    // Dunks work a hoop loose. It comes off when the dunker lets go.
+    player.grip = leap.hoop
+    strain(this, leap.hoop, leap.cannonball ? 1 : 0.5)
   }
 
   // A Cannonball landing bowls over every rival under the hoop.
@@ -327,6 +351,7 @@ export class Match {
       if (distance > 3 || !rival.standing) continue
 
       const angle = player.bearing(rival)
+      dropHoop(rival, angle)
       rival.vx = Math.sin(angle) * (7 - distance)
       rival.vz = Math.cos(angle) * (7 - distance)
       rival.vy = 3
@@ -358,6 +383,7 @@ export class Match {
     // Being shoved into the tiles puts even a steady player on the floor.
     if (impact < 2.6 || player.standing || player.action === 'rise') return
     if (this.holder === player) this.spill(player, player.bearing({ x: 0, z: 0 }))
+    dropHoop(player, player.bearing({ x: 0, z: 0 }))
     player.begin('down')
     player.t = -0.3
     this.cue('slam', player, impact)
@@ -368,6 +394,7 @@ export class Match {
       for (const b of this.players) {
         if (b.index <= a.index || !a.standing || !b.standing || Math.abs(a.y - b.y) > 1.2) continue
         if (a.action === 'dunk' || b.action === 'dunk' || a.action === 'charge' || b.action === 'charge') continue
+        if (a.action === 'grab' || b.action === 'grab') continue
 
         const distance = a.distance(b)
         const overlap = playerRadius * 2 - distance
@@ -408,7 +435,8 @@ export class Match {
       for (const rival of this.rivals(player)) {
         // Someone already stumbling can be hit again, which is how two players gang up.
         if (!rival.standing && rival.action !== 'stagger') continue
-        if (rival.shield > 0 || rival.y > 0.6 || rival.leap?.cannonball) continue
+        // Someone hanging from a rim can be knocked off by the legs.
+        if (rival.shield > 0 || (rival.y > 0.6 && rival.action !== 'grab') || rival.leap?.cannonball) continue
         // A charge has no guard from the side, and no opening from the front.
         if (rival.action === 'charge' && Math.abs(rival.offAxis(player)) < 0.75) continue
         if (player.distance(rival) > 1 || Math.abs(player.offAxis(rival)) > 1) continue
@@ -445,6 +473,7 @@ export class Match {
       this.cue('strip', rival)
     }
 
+    dropHoop(rival, angle)
     rival.vx = Math.sin(angle) * Math.max(2.4, force)
     rival.vz = Math.cos(angle) * Math.max(2.4, force)
     if (floored) rival.vy = 2.4
@@ -459,6 +488,7 @@ export class Match {
   // Knocks someone flat along the given heading, freeing the ball if they have it.
   floor(player: Player, angle: number, speed: number) {
     if (this.holder === player) this.spill(player, angle)
+    dropHoop(player, angle)
     player.vx = Math.sin(angle) * speed
     player.vz = Math.cos(angle) * speed
     player.vy = 2.6
@@ -595,7 +625,7 @@ export class Match {
     let near = Infinity
     for (const player of this.players) {
       if (player.action !== 'free' && player.action !== 'jump') continue
-      if (this.claim && player.side !== this.claim.side) continue
+      if (player.hoop || (this.claim && player.side !== this.claim.side)) continue
       if (player === this.last && ball.age < 0.35) continue
       if (skipping && player.side === this.last?.side) continue
 

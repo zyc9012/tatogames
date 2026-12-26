@@ -4,7 +4,7 @@ import type { Hoop } from './hoops.ts'
 import type { Traits } from './roster.ts'
 
 export type Action =
-  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'charge' | 'shove' | 'spin' | 'stagger' | 'down' | 'rise'
+  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'charge' | 'grab' | 'shove' | 'spin' | 'stagger' | 'down' | 'rise'
 
 export interface Input { x: number; z: number; run: boolean; shoot: boolean; pass: boolean; shove: boolean }
 export const idle: Input = { x: 0, z: 0, run: false, shoot: false, pass: false, shove: false }
@@ -24,7 +24,7 @@ export const lasts = { pass: 0.2, shove: 0.42, spin: 0.38, stagger: 0.55, down: 
 // How much of a player's speed they can steer with, and how quickly (m/s²).
 const control: Record<Action, readonly [number, number]> = {
   free: [1, 42], pass: [0.75, 30], spin: [1.18, 46], jump: [1, 6], shoot: [0.6, 5],
-  dunk: [0, 0], hang: [0, 0], charge: [0, 0], shove: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
+  dunk: [0, 0], hang: [0, 0], charge: [0, 0], grab: [0, 0], shove: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
 }
 
 export interface Stats {
@@ -71,6 +71,10 @@ export class Player {
   // Seconds since the action began.
   t = 0
   leap: Leap | null = null
+
+  // A hoop being carried, and one being hung from.
+  hoop: Hoop | null = null
+  grip: Hoop | null = null
 
   // 1 dribbles with the right hand, -1 with the left. A crossover slides between them.
   hand = 1
@@ -155,6 +159,7 @@ export class Player {
     this.t = 0
     this.struck = false
     if (action !== 'dunk') this.leap = null
+    if (action !== 'hang' && action !== 'grab') this.grip = null
   }
 
   jump(action: 'jump' | 'shoot') {
@@ -172,7 +177,7 @@ export class Player {
     if (!flying) this.running = input.run && push > 0.5 && (this.action === 'free' || this.action === 'pass')
 
     // In the air a player keeps the speed they left the floor with, and can only bend it.
-    const ground = (this.running ? this.topSpeed : this.walkSpeed) * (holding ? 0.94 : 1)
+    const ground = (this.running ? this.topSpeed : this.walkSpeed) * (holding ? 0.94 : this.hoop ? 0.88 : 1)
     const top = grip * (flying ? Math.max(2.4, this.launch) : ground)
     // Anyone faster than a walk skids: they stop and turn more slowly.
     const skidding = !flying && Math.hypot(this.vx, this.vz) > this.walkSpeed * 1.06
@@ -215,6 +220,17 @@ export class Player {
     this.y = 0
     this.vy = 0
     return true
+  }
+
+  // Where a carried hoop is held: at the waist, or overhead for a throw.
+  carryHoop(): Point {
+    const throwing = this.action === 'shoot'
+    const forward = throwing ? 0.12 : 0.4
+    return {
+      x: this.x + Math.sin(this.facing) * forward,
+      y: this.y + this.traits.height * (throwing ? 1.16 : 0.58),
+      z: this.z + Math.cos(this.facing) * forward,
+    }
   }
 
   // Where the ball sits while this player has it.

@@ -1,6 +1,7 @@
 import type { Cue, Match } from '../simulation/match.ts'
 import type { Stats } from '../simulation/player.ts'
 import { rival } from '../simulation/roster.ts'
+import { handOffer } from '../simulation/handling.ts'
 import { offered } from '../simulation/shooting.ts'
 import type { Words } from './locale.ts'
 
@@ -80,6 +81,14 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'slam': flash(calls.slam, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'steal': flash(calls.steal, toneOf(match, player!.side)); break
     case 'skill': if (player!.traits.skill !== 'cannonball') flash(`${t.skills[player!.traits.skill]}!`, toneOf(match, player!.side)); break
+    case 'toss': if (match.human && player?.side === 0 && cue.power) flash(t.perfect, 'perfect'); break
+    case 'loose': flash(calls.loose, 'hint'); break
+    case 'hung': case 'stolen': {
+      const team = cue.power === 0 ? match.home : rival(match.home)
+      flash(calls[cue.type], toneOf(match, cue.power))
+      element('announce').textContent = `${calls[cue.type]} ${t.hoops(t.teams[team], cue.points)}`
+      break
+    }
     case 'overtime': flash(calls.overtime, 'perfect big'); break
   }
 }
@@ -113,14 +122,16 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   const offer = offered(match, me)
   const labels = holding
     ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: t.spin }
-    : { pass: t.change, shoot: t.jump, shove: t.shove }
+    : me.action === 'grab'
+      ? { pass: t.pull, shoot: t.climb, shove: t.shove }
+      : { pass: t[handOffer(match, me)], shoot: me.hoop ? t.throw : t.jump, shove: t.shove }
   for (const [action, items] of Object.entries(hints)) {
     for (const item of items) set(item, labels[action as keyof typeof labels])
   }
   document.body.classList.toggle('primed', holding && offer === 'skill')
 
   // A jump-shot gauge beside the shooter: the marker climbs through the bright band at the top of the jump.
-  const shooting = match.human && holding && me.action === 'shoot'
+  const shooting = match.human && (holding || me.hoop) && me.action === 'shoot'
   gauge.hidden = !shooting
   if (!shooting) return
   const { x, y } = project(me.x, me.y + me.traits.height * 0.75, me.z)

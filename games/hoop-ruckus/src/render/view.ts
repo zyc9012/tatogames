@@ -6,14 +6,13 @@ import {
 import { buildLido } from '../maps/lido/scene.ts'
 import { sunDirection } from '../maps/lido/sky.ts'
 import { ballRadius } from '../simulation/ball.ts'
-import { heading, hoopX } from '../simulation/court.ts'
 import { hangHoops, type Hoop } from '../simulation/hoops.ts'
 import type { Cue, Match } from '../simulation/match.ts'
 import { lasts, type Player } from '../simulation/player.ts'
 import { roster, teams, type PlayerId, type TeamId } from '../simulation/roster.ts'
 import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
-import { buildFloat, buildMarker, buildMateMarker, Particles, Shockwaves, Trail } from './effects.ts'
+import { buildBeacon, buildFloat, buildMarker, buildMateMarker, Particles, Shockwaves, Trail } from './effects.ts'
 import { buildFigure } from './figure.ts'
 import { kitTexture } from './kit.ts'
 import { poseFor, type Motion } from './poses.ts'
@@ -64,6 +63,7 @@ export class View {
   private trail = new Trail()
   private marker = buildMarker()
   private mate = buildMateMarker()
+  private beacons = display.map(buildBeacon)
 
   private width = 1
   private height = 1
@@ -109,7 +109,7 @@ export class View {
     }
     this.actors = { juno: cast('juno'), bram: cast('bram'), sable: cast('sable'), moss: cast('moss') }
 
-    this.scene.add(this.lido.group, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.marker.group, this.mate)
+    this.scene.add(this.lido.group, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.marker.group, this.mate, ...this.beacons)
     this.resize()
   }
 
@@ -283,6 +283,18 @@ export class View {
         waves.add(cue.x, cue.z, 1.1, 0xc9f8f6)
         particles.burst(floor, 20, water, { size: 0.07, up: 4.2, out: 1.8, life: 0.6, weight: 12 })
         break
+      case 'loose':
+        particles.burst(cue, 14, [0xff8a3d, 0xffe04d, 0xffffff], { size: 0.06, up: 2.4, out: 2.6, life: 0.5 })
+        this.shake = Math.max(this.shake, 0.08)
+        this.cheer = Math.max(this.cheer, 0.7)
+        break
+      case 'clank': particles.burst(floor, 5, dust, { size: 0.05, up: 0.6, out: 1.2, life: 0.35, weight: -0.3 }); break
+      case 'grab': this.ring(match, slam(cue))?.rattle(6); break
+      case 'hung': case 'stolen':
+        this.ring(match, cue)?.hit(1.2)
+        particles.burst(cue, cue.type === 'stolen' ? 26 : 14, kitColors[cue.power === 0 ? match.home : match.home === 'puddle' ? 'deep' : 'puddle'], { size: 0.065, up: 3, out: 2.6, life: 0.8 })
+        this.cheer = Math.max(this.cheer, cue.type === 'stolen' ? 1 : 0.7)
+        break
       case 'buzzer': this.cheer = 1; break
     }
   }
@@ -339,12 +351,18 @@ export class View {
   private hang(hoops: readonly Hoop[], dt: number) {
     for (const hoop of hoops) {
       const { group, update } = this.lido.rings[hoop.id]!
-      group.visible = hoop.perch !== null
-      if (!hoop.perch) continue
-      const end = heading(hoop.perch.side)
-      group.position.set(end * hoopX, hoop.y, 0)
-      group.rotation.y = end > 0 ? 0 : Math.PI
-      update(dt)
+      const beacon = this.beacons[hoop.id]!
+      const down = hoop.loose && hoop.y < 0.4
+      group.position.set(hoop.x, hoop.y, hoop.z)
+
+      // The bracket points at the boards while it hangs and at whoever carries it.
+      if (hoop.perch) group.rotation.set(0, hoop.x > 0 ? 0 : Math.PI, 0)
+      else if (hoop.carrier) group.rotation.set(0, hoop.carrier.facing + Math.PI / 2, 0)
+      else group.rotation.set(down ? 0 : hoop.age * 7, hoop.id * 1.7, 0)
+      update(dt, hoop.perch ? hoop.wear : 0, down)
+
+      beacon.visible = down
+      beacon.position.set(hoop.x, 0.75 + (reduceMotion.matches ? 0 : 0.08 * Math.sin(this.clock * 6 + hoop.id)), hoop.z)
     }
   }
 
@@ -398,6 +416,10 @@ export class View {
     const sin = Math.sin(player.facing)
     const cos = Math.cos(player.facing)
 
+    if (player.hoop) {
+      this.cradle(rig, player.carryHoop(), sin, cos, dt, 0.33)
+      return
+    }
     if (holder === player && player.action !== 'hang') {
       const dribbling = player.y < 0.02 && (player.action === 'free' || player.action === 'pass')
       if (dribbling) {
@@ -424,8 +446,7 @@ export class View {
     }
   }
 
-  private cradle(rig: Rig, ball: { x: number; y: number; z: number }, sin: number, cos: number, dt: number) {
-    const grip = ballRadius * 0.86
+  private cradle(rig: Rig, ball: { x: number; y: number; z: number }, sin: number, cos: number, dt: number, grip = ballRadius * 0.86) {
     rig.reach('R', { x: ball.x - cos * grip, y: ball.y - 0.03, z: ball.z + sin * grip }, dt, 40)
     rig.reach('L', { x: ball.x + cos * grip, y: ball.y - 0.03, z: ball.z - sin * grip }, dt, 40)
   }

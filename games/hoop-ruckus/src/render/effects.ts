@@ -145,6 +145,14 @@ export function buildMarker() {
   return { group, ring, arcs, pointer, chevron }
 }
 
+// Points out a hoop lying on the floor.
+export function buildBeacon() {
+  const mesh = new Mesh(new ConeGeometry(0.12, 0.2, 4), new MeshBasicMaterial({ color: 0x3fe0f5 }))
+  mesh.rotation.x = Math.PI
+  mesh.visible = false
+  return mesh
+}
+
 // A thin dashed ring, so the teammate reads differently by shape as well as color.
 export function buildMateMarker() {
   const dashes = Array.from({ length: 8 }, (_, i) => flat(new RingGeometry(0.46, 0.52, 6, 1, i * Math.PI / 4, Math.PI / 6)))

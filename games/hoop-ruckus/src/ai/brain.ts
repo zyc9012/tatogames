@@ -22,14 +22,16 @@ export interface Skill {
   press: number
   // Chance to use a skill when the run-up allows it.
   flair: number
+  // Chance, every few seconds, of going after a hoop on the other ladder.
+  greed: number
   // Scales top speed.
   pace: number
 }
 
 export const skills: Record<Level, Skill> = {
-  chill: { reaction: 0.4, timing: 0.12, shove: 0.3, dodge: 0.12, contest: 0.35, sag: 2.2, press: 0.2, flair: 0.3, pace: 0.88 },
-  scrappy: { reaction: 0.26, timing: 0.08, shove: 0.7, dodge: 0.3, contest: 0.6, sag: 1.8, press: 0.35, flair: 0.5, pace: 0.96 },
-  ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, flair: 0.75, pace: 1 },
+  chill: { reaction: 0.4, timing: 0.12, shove: 0.3, dodge: 0.12, contest: 0.35, sag: 2.2, press: 0.2, flair: 0.3, greed: 0.08, pace: 0.88 },
+  scrappy: { reaction: 0.26, timing: 0.08, shove: 0.7, dodge: 0.3, contest: 0.6, sag: 1.8, press: 0.35, flair: 0.5, greed: 0.16, pace: 0.96 },
+  ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, flair: 0.75, greed: 0.26, pace: 1 },
 }
 
 // Places to get open, as metres from the hoop and radians off the court's long axis.
@@ -57,6 +59,10 @@ export class Brain {
   private pressing = false
   // Decided once per run-up.
   private showing: boolean | null = null
+  // Seconds until the next thought of a raid, and whether one is on.
+  private plotting = 0
+  private raiding = false
+  private climbs: boolean | null = null
 
   constructor(match: Match, me: Player, skill: Skill) {
     this.match = match
@@ -72,6 +78,8 @@ export class Brain {
 
     if (holder === me) return this.attack(dt)
     this.held = 0
+    const job = this.hustle(dt)
+    if (job) return job
 
     const passing = ball.flight === 'pass' && !ball.touched ? match.last : null
     const side = holder?.side ?? passing?.side
@@ -119,6 +127,9 @@ export class Brain {
     const run = this.drive(hoop)
     if (me.action !== 'free') return run
 
+    // With nothing to shoot at, keep the ball safe while a teammate fetches a hoop.
+    if (!match.stack(me.side).length) return this.drive({ x: heading(me.side) * 3, z: me.z < 0 ? -3.5 : 3.5 })
+
     const threatened = gap < 1.3 && !guard.cooldown && Math.abs(guard.offAxis(me)) < 1
     if (threatened && !me.cooldown && this.chance(skill.dodge, dt)) return { ...run, shove: true }
     if (!me.primed) this.showing = null
@@ -142,7 +153,8 @@ export class Brain {
     const space = mate.distance(this.nearest(mate))
     const near = hoopDistance(me.side, mate.x, mate.z)
     const own = expected(match, me)
-    const theirs = space < 1.2 || !mate.standing ? 0 : near < 3.2 ? 1.8 : expected(match, mate)
+    const busy = !mate.standing || mate.hoop !== null || mate.action === 'grab'
+    const theirs = space < 1.2 || busy ? 0 : near < 3.2 ? 1.8 : expected(match, mate)
     const clear = match.lane(me, mate) > 0.7
     if (clear && this.held > 0.4 && theirs > own + (gap < 1.3 ? 0 : 0.3) && random.next() < 0.3) return { ...run, pass: true }
 
@@ -261,6 +273,62 @@ export class Brain {
       x: mark.x + (goal.x - mark.x) * 0.32 + (handler.x - mark.x) * 0.14,
       z: mark.z + (goal.z - mark.z) * 0.32 + (handler.z - mark.z) * 0.14,
     })
+  }
+
+  // Looks after the hoops when nothing about the ball is more urgent. Returns null to play on.
+  private hustle(dt: number): Input | null {
+    const { match, me, skill } = this
+    const { random, holder, claim } = match
+    const mate = match.mate(me)
+    const home = heading(me.side)
+
+    if (me.action === 'grab') {
+      this.climbs ??= random.next() < skill.flair
+      return { ...idle, pass: true, shoot: this.climbs && me.t > 0.3 }
+    }
+    this.climbs = null
+
+    // Carry a hoop home and throw it on from close in.
+    if (me.hoop) {
+      this.raiding = false
+      if (me.action === 'shoot') return { ...idle, shoot: me.t < this.releaseAt }
+      const spot = this.go({ x: home * (hoopX - 2.2), z: me.z < 0 ? -0.6 : 0.6 })
+      if (me.action !== 'free' || me.distance({ x: home * hoopX, z: 0 }) > 3) return spot
+      this.releaseAt = me.apex + random.normal() * skill.timing
+      return { ...spot, shoot: true }
+    }
+
+    // Someone still has to bring the ball in after a basket, and guard whoever has it.
+    if (claim?.side === me.side && me.distance(match.ball) < mate.distance(match.ball)) return null
+    const defending = holder !== null && holder.side !== me.side
+    const tied = defending && this.onBall
+
+    // Knock down anyone pulling at the hoops or running off with one.
+    const thief = match.rivals(me).find(rival => rival.action === 'grab' || rival.hoop)
+    if (thief && !tied && me.action === 'free' && me.distance(thief) < 5) {
+      const inReach = me.distance(thief) < 1.05 && Math.abs(me.offAxis(thief)) < 0.9
+      return this.go(thief, { shove: inReach && !me.cooldown && this.chance(skill.shove * 2.5, dt) })
+    }
+
+    const left = match.stack(me.side).length
+    const short = left <= 1
+    const fallen = match.hoops.filter(hoop => hoop.loose && hoop.due <= 0 && hoop.y < 0.7)
+      .sort((a, b) => me.distance(a) - me.distance(b))[0]
+    if (fallen && me.action === 'free' && !mate.hoop && me.distance(fallen) <= mate.distance(fallen) &&
+      me.distance(fallen) < (tied ? 1.4 : short ? 14 : 5.5)) return this.go(fallen, { pass: me.distance(fallen) < 0.7 })
+
+    // Raid the other ladder now and then, and more keenly when running out of hoops.
+    this.plotting -= dt
+    if (this.plotting <= 0) {
+      this.plotting = random.between(2, 3.5)
+      this.raiding = match.stack(other(me.side)).length > 0 && (!left || random.next() < skill.greed * (short ? 4 : 1))
+    }
+    // A side with no hoops cannot score, so one player goes even while the other has the ball.
+    if (!this.raiding || tied || (holder?.side === me.side && left) || claim) return null
+    if (me.action === 'jump') return { ...idle, pass: true }
+    const ladder = { x: -home * (hoopX - 0.5), z: 0 }
+    // Let go of the button between tries, because only a fresh press counts.
+    return this.go(ladder, { pass: me.distance(ladder) < 0.6 && Math.floor(match.time * 5) % 2 === 0 })
   }
 
   // Gets out of the way of a charge, then shoves it from the side, where it has no guard.

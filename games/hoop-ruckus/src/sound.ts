@@ -224,6 +224,13 @@ export function play(cue: Cue) {
       hiss(out, 'highpass', 2600, 5200, now + 0.08, 0.7, 0.3)
       break
     case 'score': [523, 659, 784].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.055, 0.22, 0.14)); roar(0.3, 1); break
+    case 'loose': for (const [f, l] of [[330, 0.2], [495, 0.16], [742, 0.1]] as const) tone(out, 'triangle', f, f * 0.96, now, 0.5, l); hiss(out, 'lowpass', 1800, 300, now, 0.14, 0.35); break
+    case 'clank': for (const [f, l] of [[392, 0.12], [927, 0.08]] as const) tone(out, 'sine', f, f * 0.99, now, 0.24, l * power); break
+    case 'grab': tone(out, 'sawtooth', 150, 210, now, 0.16, 0.08); break
+    case 'lift': tone(out, 'triangle', 392, 523, now, 0.09, 0.15); break
+    case 'toss': hiss(out, 'bandpass', 500, 1500, now, 0.2, 0.28); break
+    case 'hung': [523, 784].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.07, 0.24, 0.18)); break
+    case 'stolen': [523, 659, 988].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.07, 0.28, 0.2)); roar(0.2, 0.7); break
     case 'overtime': [440, 440, 660].forEach((f, i) => tone(out, 'square', f, f, now + i * 0.14, 0.13, 0.12)); break
     case 'buzzer': tone(out, 'sawtooth', 196, 194, now, 0.85, 0.24); tone(out, 'sawtooth', 247, 245, now, 0.85, 0.16); roar(0.34, 2.4); break
   }
