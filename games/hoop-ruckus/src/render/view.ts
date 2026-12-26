@@ -15,6 +15,7 @@ import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
 import { buildBeacon, buildFloat, buildMarker, buildMateMarker, buildSight, Particles, Shockwaves, Trail } from './effects.ts'
 import { buildFigure } from './figure.ts'
+import { far, sweep, type Sweep } from './framing.ts'
 import { takeOff, wear } from './gear.ts'
 import { kitTexture } from './kit.ts'
 import { poseFor, type Motion } from './poses.ts'
@@ -31,8 +32,6 @@ const dust = [0xf3e4c8, 0xe6d3b0]
 
 // The rings of up to four people, in the order they joined. The page repeats these colors.
 const tints = [0xffe04d, 0xff8fd0, 0xb7f04a, 0xffffff]
-// How far from mid-court the edge of the picture may reach, in metres.
-const halfPan = 12.6
 // The hoops as they start, for the main menu.
 const display = hangHoops()
 // Where a dunker's hands meet the rim, from the height of their feet.
@@ -92,9 +91,8 @@ export class View {
   private width = 1
   private height = 1
   private clock = 0
-  private focus = 0
-  // Half the width of the picture at mid-court, in metres.
-  private span = 0
+  // What the camera is on, or nothing yet at the start of a half.
+  private sweep: Sweep | null = null
   private shake = 0
   private zoom = 0
   private cheer = 0.12
@@ -293,7 +291,7 @@ export class View {
 
   // Clears leftovers from the last match and faces the tip-off.
   begin(match: Match) {
-    this.focus = this.span = 0
+    this.sweep = null
     this.shake = this.zoom = 0
     this.cheer = 0.35
     this.hot = false
@@ -688,41 +686,20 @@ export class View {
     const people = match.people.map(index => match.players[index]!)
     const { ball } = match
 
-    // Everybody a person plays stays on screen wherever the ball goes. The view widens as
-    // they drift apart from it, and favors the people once they no longer all fit.
-    const far = 18.8
-    const depth = (z: number) => (18.4 - 0.943 * z) / 19
-    const base = Math.max(portrait ? 4.9 : 6.4, far * Math.tan(MathUtils.degToRad(15.5)) * aspect)
-    const [left, right] = [Math.min(...people.map(({ x }) => x)), Math.max(...people.map(({ x }) => x))]
-    const back = Math.min(...[...people, ball].map(({ z }) => depth(z)))
-    const all = people.length ? ((Math.max(right, ball.x) - Math.min(left, ball.x)) / 2 + 1.6) / back : 0
-    const crowd = people.length > 1 ? ((right - left) / 2 + 1.4) / back : 0
-    const wide = MathUtils.clamp(all, base, Math.max(crowd, base * (portrait ? 1.45 : 1.2)))
-    this.span = this.span && dt ? this.span + (wide - this.span) * (1 - Math.exp(-2.6 * dt)) : wide
-
-    // Hold back so that neither end of the pool runs off the screen.
-    const half = this.span
-    const limit = Math.max(0, halfPan - half)
-    const room = Math.max(0.5, half * back - 1)
-    // Between these the camera can stand without losing anybody. The sides only cross
-    // while the picture is still widening, and then it stays in the middle.
-    const middle = (left + right) / 2
-    const hold = (at: number, share: number) => people.length
-      ? MathUtils.clamp(at, Math.min(middle, right - room * share), Math.max(middle, left + room * share)) : at
-    const lean = hold(people.length ? ball.x * 0.6 + middle * 0.4 : ball.x, 0.8)
-    this.focus += (MathUtils.clamp(lean, -limit, limit) - this.focus) * (1 - Math.exp(-4.2 * dt))
-    this.focus = hold(this.focus, 1)
+    const hanging = people.length === 1 && people[0]!.action === 'grab'
+    this.sweep = sweep(this.sweep, people, ball, aspect, hanging, dt)
+    const { focus, span, height } = this.sweep
 
     this.zoom = Math.max(0, this.zoom - dt * 2.2)
     this.shake *= Math.exp(-7 * dt)
     const close = reduceMotion.matches ? 0 : Math.sin(Math.min(1, this.zoom) * Math.PI / 2) * 0.1
     const jolt = reduceMotion.matches ? 0 : this.shake
 
-    this.camera.fov = MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(MathUtils.degToRad(15.5)), half / far / aspect) * (1 - close)))
+    this.camera.fov = MathUtils.radToDeg(2 * Math.atan(span / far / aspect * (1 - close)))
     this.camera.position.set(
-      this.focus + jolt * Math.sin(this.clock * 71), 7.5 + jolt * Math.sin(this.clock * 83 + 1), 17.2,
+      focus + jolt * Math.sin(this.clock * 71), 7.5 + jolt * Math.sin(this.clock * 83 + 1), 17.2,
     )
-    this.camera.lookAt(this.focus, 1.2, -0.7)
+    this.camera.lookAt(focus, height, -0.7)
 
     // On a floor that leans, the floor stays put and everything else tips the other way.
     const slope = this.stage?.lean?.() ?? 0
@@ -732,6 +709,6 @@ export class View {
       this.camera.quaternion.premultiply(turn)
     }
     this.camera.setViewOffset(this.width, this.height, 0, this.height * (portrait ? 0.14 : 0), this.width, this.height)
-    this.aimSun(this.focus * 0.5)
+    this.aimSun(focus * 0.5)
   }
 }
