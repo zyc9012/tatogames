@@ -59,7 +59,7 @@ but it won't appear in the lobby or the production build.
    - Match `id` to the directory name.
    - Provide `title` and `description` in both `en` and `zh`.
    - Choose one `category`: `arcade`, `action`, `casual`, `puzzle`, or `strategy`.
-   - List only supported inputs in `controls`: `keyboard`, `touch`, or `mouse`.
+   - List only supported inputs in `controls`: `keyboard`, `touch`, `mouse`, or `gamepad`.
 3. Replace `icon.svg` with a lightweight SVG. The lobby and browser tab share this icon. If you
    rename it, update the `icon` filename in `game.json` and the favicon link in `index.html`.
 4. Explain the goal and controls in both languages, keep the main menu's `../../` link to the

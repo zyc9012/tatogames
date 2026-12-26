@@ -15,7 +15,7 @@ const labels = {
 
     storage: 'Your language preference could not be saved.',
     genres: { arcade: 'Arcade', action: 'Action', casual: 'Casual', puzzle: 'Puzzle', strategy: 'Strategy' },
-    inputs: { keyboard: 'Keyboard', touch: 'Touch', mouse: 'Mouse' },
+    inputs: { keyboard: 'Keyboard', touch: 'Touch', mouse: 'Mouse', gamepad: 'Gamepad' },
   },
   zh: {
     all: '全部游戏', recent: '最近游玩', filter: '全部分类', play: '开始游戏',
@@ -23,7 +23,7 @@ const labels = {
 
     storage: '无法保存语言偏好。',
     genres: { arcade: '街机', action: '动作', casual: '休闲', puzzle: '益智', strategy: '策略' },
-    inputs: { keyboard: '键盘', touch: '触屏', mouse: '鼠标' },
+    inputs: { keyboard: '键盘', touch: '触屏', mouse: '鼠标', gamepad: '手柄' },
   },
 }
 
@@ -31,6 +31,7 @@ const controlIcons = {
   keyboard: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15.2h8"/>',
   touch: '<path d="M6.8 8.3A5.7 5.7 0 1 1 18 7.1M9.8 14V7.5a1.8 1.8 0 0 1 3.6 0v4.2l4.6 1a2.9 2.9 0 0 1 2 3.2l-.7 4a2.3 2.3 0 0 1-2.2 2H11c-1.5 0-2-.6-3.1-2L4 14.6a1.7 1.7 0 0 1 2.6-2.2L9.8 15Z"/>',
   mouse: '<rect x="5.4" y="2" width="13.2" height="20" rx="6.6"/><path d="M12 6v4"/>',
+  gamepad: '<path d="M7.5 6.500h9a5 5 0 0 1 4.900 4l1 5a2.700 2.700 0 0 1-4.700 2.200L15.500 15h-7l-2.200 2.700A2.700 2.700 0 0 1 1.600 15.500l1-5a5 5 0 0 1 4.900-4ZM8 9.200v3.600M6.200 11h3.600M15 12.300h.2M17.300 9.900h.2"/>',
 }
 
 const library = document.querySelector<HTMLElement>('#library')!

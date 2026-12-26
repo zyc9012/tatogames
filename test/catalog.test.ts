@@ -44,7 +44,7 @@ test('discovers new entries and skips drafts that have no icon', t => {
 
   assert.deepEqual(read().map(game => game.id), ['wave'])
 
-  add('orbit', { category: 'puzzle', controls: ['touch'] })
+  add('orbit', { category: 'puzzle', controls: ['touch', 'gamepad'] })
 
   assert.deepEqual(read().map(game => game.id), ['orbit', 'wave'])
 })
@@ -53,6 +53,7 @@ test('rejects mismatched game IDs, missing translations and invalid SVG icons', 
   for (const [fields, message] of [
     [{ id: 'different' }, /Invalid id/],
     [{ title: { en: 'Wave', zh: ' ' } }, /Invalid title/],
+    [{ controls: ['telepathy'] as unknown as Game['controls'] }, /Invalid controls/],
     [{ icon: '../other/icon.svg' }, /Invalid icon/],
     [{ icon: 'art.png' }, /Invalid icon/],
     [{ icon: 'missing.svg' }, /Missing game file/],

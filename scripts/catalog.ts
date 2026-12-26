@@ -4,7 +4,7 @@ import type { Language } from '@tatogames/platform'
 
 export const gameId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const categories = ['arcade', 'action', 'casual', 'puzzle', 'strategy'] as const
-const controls = ['keyboard', 'touch', 'mouse'] as const
+const controls = ['keyboard', 'touch', 'mouse', 'gamepad'] as const
 
 export interface Game {
   id: string
