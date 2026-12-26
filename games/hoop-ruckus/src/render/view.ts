@@ -9,11 +9,13 @@ import { ballRadius } from '../simulation/ball.ts'
 import { hangHoops, type Hoop } from '../simulation/hoops.ts'
 import type { Cue, Match } from '../simulation/match.ts'
 import type { Player } from '../simulation/player.ts'
-import { roster, teams, type CourtId, type PlayerId, type TeamId } from '../simulation/roster.ts'
+import type { GearId } from '../simulation/gear.ts'
+import { roster, type CourtId, type PlayerId, type TeamId } from '../simulation/roster.ts'
 import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
 import { buildBeacon, buildFloat, buildMarker, buildMateMarker, buildSight, Particles, Shockwaves, Trail } from './effects.ts'
 import { buildFigure } from './figure.ts'
+import { takeOff, wear } from './gear.ts'
 import { kitTexture } from './kit.ts'
 import { poseFor, type Motion } from './poses.ts'
 import { PropView } from './props.ts'
@@ -33,7 +35,6 @@ const halfPan = 12.6
 const display = hangHoops()
 // Where a dunker's hands meet the rim, from the height of their feet.
 const slam = ({ x, y, player }: Cue) => ({ x, y: y + player!.traits.height * 1.2 - 0.2 })
-const teamOf = (id: PlayerId) => (Object.keys(teams) as TeamId[]).find(team => teams[team].includes(id))!
 
 const spot = new Vector3()
 const axis = new Vector3()
@@ -51,7 +52,14 @@ interface Actor {
   passed: number
   joy: number
   float: Mesh
+  gear: readonly GearId[]
+  worn: Mesh[]
 }
+
+// Somebody to draw, in whichever team's kit they are playing for.
+export interface Cast { id: PlayerId; team: TeamId; gear?: readonly GearId[] }
+
+const cast = (match: Match, { side, traits, gear }: Player): Cast => ({ id: traits.id, team: side === 0 ? match.home : match.away, gear })
 
 export class View {
   private renderer: WebGLRenderer
@@ -65,7 +73,7 @@ export class View {
   private stage: Stage | null = null
   private glow: WebGLRenderTarget | null = null
   // Players are built the first time they are needed.
-  private actors = new Map<PlayerId, Actor>()
+  private actors = new Map<string, Actor>()
   private kits = new Map<TeamId, Texture>()
   private ball = buildBall()
 
@@ -168,27 +176,37 @@ export class View {
     return this.stage !== null && this.court === court && this.built === court
   }
 
-  private actor(id: PlayerId) {
-    const known = this.actors.get(id)
+  private actor({ id, team }: Cast) {
+    const key = `${team} ${id}`
+    const known = this.actors.get(key)
     if (known) return known
 
-    const team = teamOf(id)
     if (!this.kits.has(team)) this.kits.set(team, kitTexture(team))
     const rig = new Rig(buildFigure(roster[id], this.kits.get(team)!))
     const float = buildFloat()
     this.scene.add(rig.figure.root, float)
-    const actor: Actor = { rig, stride: 0, passed: 9, joy: 0, float }
-    this.actors.set(id, actor)
+    const actor: Actor = { rig, stride: 0, passed: 9, joy: 0, float, gear: [], worn: [] }
+    this.actors.set(key, actor)
     return actor
   }
 
-  // Leaves only these players on the court.
-  private cast(ids: readonly PlayerId[]) {
-    for (const id of ids) this.actor(id)
-    for (const [id, { rig, float }] of this.actors) {
-      rig.figure.root.visible = ids.includes(id)
-      float.visible = false
+  // Leaves only these players on the court, wearing what they should.
+  private cast(all: readonly Cast[]) {
+    const on = new Set(all.map(one => this.dress(one)))
+    for (const actor of this.actors.values()) {
+      actor.rig.figure.root.visible = on.has(actor)
+      actor.float.visible = false
     }
+  }
+
+  private dress(one: Cast) {
+    const actor = this.actor(one)
+    const { gear = [] } = one
+    if (gear.join() === actor.gear.join()) return actor
+    takeOff(actor.worn)
+    actor.worn = wear(actor.rig.figure, gear)
+    actor.gear = gear
+    return actor
   }
 
   private draw() {
@@ -208,18 +226,18 @@ export class View {
     return { x: (spot.x + 1) / 2 * this.width, y: (1 - spot.y) / 2 * this.height }
   }
 
-  // The chosen pair show off on the main menu.
-  home(seconds: number, team: TeamId, pick: 0 | 1, dt: number) {
+  // The chosen pair show off on the main menu, the person's player in front with the ball.
+  home(seconds: number, pair: readonly Cast[], dt: number) {
     this.clock = seconds
     const aspect = this.width / this.height
     const portrait = aspect < 1
     const sway = reduceMotion.matches ? 0 : Math.sin(seconds * 0.35) * 0.12
 
     if (!this.stage) return
-    this.cast(teams[team])
-    teams[team].forEach((id, i) => {
-      const { rig } = this.actor(id)
-      const dribbling = i === pick
+    this.cast(pair)
+    pair.forEach((one, i) => {
+      const { rig } = this.actor(one)
+      const dribbling = i === 0
       rig.pose(poseFor({ ...resting, clock: seconds + i * 1.7, holding: dribbling }), dt, 10)
       rig.place(dribbling ? 0.75 : -0.62, 0, dribbling ? 0.35 : -0.35, dribbling ? -0.42 : 0.3)
 
@@ -233,7 +251,7 @@ export class View {
       this.marker.ring.scale.setScalar(1)
       const beat = seconds * 1.75 % 1
       const s = 1 - Math.abs(1 - 2 * beat)
-      const top = roster[id].height * 0.5
+      const top = roster[one.id].height * 0.5
       const facing = -0.42
       this.ball.position.set(
         0.75 + Math.sin(facing) * 0.34 - Math.cos(facing) * 0.4, top - (top - ballRadius) * (0.55 * s + 0.45 * s * s),
@@ -260,7 +278,7 @@ export class View {
     this.camera.fov = 2 * MathUtils.radToDeg(Math.atan(halfView))
     this.camera.position.set(Math.sin(sway) * 7.4, 1.5, Math.cos(sway) * 7.4)
     this.camera.lookAt(0, 1.22, 0)
-    this.camera.setViewOffset(this.width, this.height, portrait ? 0 : -this.width * 0.2, this.height * (portrait ? 0.1 : -0.01), this.width, this.height)
+    this.camera.setViewOffset(this.width, this.height, portrait ? 0 : -this.width * 0.2, this.height * (portrait ? 0.15 : -0.01), this.width, this.height)
     this.aimSun(0)
     this.draw()
   }
@@ -277,9 +295,9 @@ export class View {
     this.cheer = 0.35
     this.hot = false
     this.particles.clear()
-    this.cast(match.players.map(player => player.traits.id))
+    this.cast(match.players.map(player => cast(match, player)))
     for (const player of match.players) {
-      const actor = this.actor(player.traits.id)
+      const actor = this.actor(cast(match, player))
       Object.assign(actor, { stride: 0, passed: 9, joy: 0 })
       actor.rig.snap(poseFor(resting))
     }
@@ -329,6 +347,14 @@ export class View {
         break
       case 'scorch':
         particles.burst(cue.player!.carry(), 18, [0xff7a1f, 0xffd23d, 0xff4a1a], { size: 0.055, up: 3, out: 2.4, life: 0.45 })
+        break
+      case 'prick':
+        particles.burst({ x: cue.x, y: cue.y + 1, z: cue.z }, 14, [0x7a4fb0, 0x563383, 0xffffff], { size: 0.05, up: 2.2, out: 2.8, life: 0.4, weight: 4 })
+        break
+      case 'tune':
+        for (const player of match.players) {
+          if (player.side === cue.player!.side) particles.burst({ x: player.x, y: player.traits.height, z: player.z }, 9, [0xffc93c, 0x3fe0f5, 0xff6fa8], { size: 0.075, up: 2.4, out: 1, life: 0.9, weight: 1 })
+        }
         break
       case 'teamup':
         waves.add(cue.x, cue.z, 1.3, 0xffe04d)
@@ -416,11 +442,11 @@ export class View {
         this.cheer = 1
         this.ring(match, cue)?.hit(0.8)
         particles.burst({ x: cue.x, y: cue.y - 0.3, z: 0 }, 14, kitColors(cue.power === 0 ? match.home : match.away), { size: 0.06, up: 2.4, out: 2.2, life: 0.8 })
-        for (const player of match.players) if (player.side === cue.power) this.actor(player.traits.id).joy = 1.15
+        for (const player of match.players) if (player.side === cue.power) this.actor(cast(match, player)).joy = 1.15
         break
       }
       case 'pass': case 'lob':
-        this.actor(cue.player!.traits.id).passed = 0
+        this.actor(cast(match, cue.player!)).passed = 0
         break
       case 'skill':
         waves.add(cue.x, cue.z, 1.5, 0x8ff5ff)
@@ -521,7 +547,7 @@ export class View {
   }
 
   private animate(player: Player, match: Match, dt: number, lag: number) {
-    const actor = this.actor(player.traits.id)
+    const actor = this.actor(cast(match, player))
     const { rig } = actor
     const { holder } = match
     const holding = holder === player

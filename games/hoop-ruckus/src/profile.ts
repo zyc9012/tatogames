@@ -1,4 +1,5 @@
 import type { Level } from './ai/brain.ts'
+import { levels, restore, type Cup } from './cup.ts'
 import { plans, type Plan } from './simulation/match.ts'
 import { homes, teams, type CourtId, type TeamId } from './simulation/roster.ts'
 
@@ -15,10 +16,13 @@ interface Profile {
   plan: Plan
   level: Level
   records: Record<Level, Best>
+  // What the menu is set up for, the cup under way, and the ones already won.
+  event: 'match' | 'cup'
+  cup: Cup | null
+  cups: Record<Level, number>
 }
 
 const key = 'hoop-ruckus.v1'
-const levels: readonly Level[] = ['chill', 'scrappy', 'ruthless']
 const allTeams = Object.keys(teams) as TeamId[]
 export let storageError = false
 
@@ -28,13 +32,14 @@ function load(): Profile {
   const profile: Profile = {
     sound: true, team: 'puddle', rival: 'deep', court: 'lido', pick: 0, plan: 'free', level: 'chill',
     records: { chill: { wins: 0, margin: 0 }, scrappy: { wins: 0, margin: 0 }, ruthless: { wins: 0, margin: 0 } },
+    event: 'match', cup: null, cups: { chill: 0, scrappy: 0, ruthless: 0 },
   }
 
   try {
     const raw = localStorage.getItem(key)
     if (raw === null) return profile
 
-    const data: { sound?: unknown; team?: unknown; rival?: unknown; court?: unknown; pick?: unknown; plan?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>> } | null = JSON.parse(raw)
+    const data: { sound?: unknown; team?: unknown; rival?: unknown; court?: unknown; pick?: unknown; plan?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>>; event?: unknown; cup?: unknown; cups?: Partial<Record<Level, unknown>> } | null = JSON.parse(raw)
     if (!data || typeof data !== 'object') {
       console.warn('Invalid Hoop Ruckus save; using a fresh profile.')
       return profile
@@ -54,7 +59,14 @@ function load(): Profile {
       const best = data.records?.[name]
       if (count(best?.wins) && count(best.margin)) profile.records[name] = { wins: best.wins, margin: best.margin }
       else console.warn(`Invalid Hoop Ruckus record for ${name}.`)
+      const won = data.cups?.[name]
+      if (count(won)) profile.cups[name] = won
     }
+
+    // A save from before the cup has none of this, which is nothing to complain about.
+    if (data.event === 'cup') profile.event = 'cup'
+    profile.cup = restore(data.cup)
+    if (data.cup && !profile.cup) console.warn('Invalid Hoop Ruckus cup; the rest of the save is kept.')
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error
     storageError = error instanceof DOMException
@@ -75,6 +87,11 @@ export function save() {
     console.warn('Could not save Hoop Ruckus progress', error)
     storageError = true
   }
+}
+
+export function recordCup(level: Level) {
+  profile.cups[level]++
+  save()
 }
 
 // Counts a finished match and returns whether a win set a new best margin.

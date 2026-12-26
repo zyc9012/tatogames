@@ -51,6 +51,27 @@
       </div>
 
       <section class="launch">
+        <div class="switch events" role="group" data-label="chooseEvent">
+          <button data-event="match" data-text="single"></button>
+          <button data-event="cup" data-text="cup"></button>
+        </div>
+
+        <section id="week" hidden>
+          <ol id="days" data-label="week"></ol>
+          <div class="today">
+            <strong id="fixture"></strong>
+            <p id="twist"></p>
+            <p id="court-note"></p>
+          </div>
+          <div class="pair">
+            <div id="me"></div>
+            <div>
+              <label><span data-text="plan"></span><select id="mate"></select></label>
+              <div id="mate-pack"></div>
+            </div>
+          </div>
+        </section>
+
         <div class="team" role="group" data-label="chooseTeam">
           <button id="prev-team" data-label="previousTeam" aria-keyshortcuts="ArrowLeft">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5-8 7 8 7"/></svg>
@@ -71,14 +92,16 @@
           <p id="trick" aria-live="polite"></p>
         </div>
 
-        <div class="levels" role="group" data-label="chooseLevel">
+        <p id="cup-intro" data-text="cupIntro" hidden></p>
+
+        <div class="switch levels" role="group" data-label="chooseLevel">
           <button data-level="chill"></button>
           <button data-level="scrappy"></button>
           <button data-level="ruthless"></button>
         </div>
 
-        <button id="start" class="primary" disabled><span data-text="start"></span></button>
-        <p id="record"></p>
+        <button id="start" class="primary" disabled></button>
+        <div class="foot"><p id="record"></p><button id="over" hidden></button></div>
       </section>
     </main>
 
@@ -106,6 +129,7 @@
         </div>
       </div>
 
+      <p id="rule" hidden></p>
       <div id="call" aria-hidden="true"></div>
       <div id="count" aria-hidden="true"></div>
       <div id="gauge" aria-hidden="true" hidden><i></i><b></b></div>
@@ -137,13 +161,22 @@
       <div id="results" hidden>
         <div class="final"><span></span><b></b><i aria-hidden="true">–</i><b></b><span></span></div>
         <p id="margin"></p>
-        <p id="rehung" data-text="rehung" hidden></p>
+        <p id="rehung" hidden></p>
+        <p id="joined" hidden></p>
         <table><thead></thead><tbody></tbody></table>
       </div>
 
+      <div id="prizes" hidden>
+        <p data-text="prizeNote"></p>
+        <ul id="offers"></ul>
+      </div>
+
+      <label id="swap" hidden><span data-text="mateNext"></span><select id="sub"></select></label>
+
       <button id="resume" class="primary" data-text="resume"></button>
+      <button id="claim" class="primary" data-text="choosePrize"></button>
       <button id="play-on" class="primary" data-text="playOn"></button>
-      <button id="retry" aria-keyshortcuts="R" data-text="retry"></button>
+      <button id="retry" aria-keyshortcuts="R"></button>
       <button id="menu" data-text="menu"></button>
     </section>
 
@@ -173,6 +206,9 @@
       <h3 data-text="propsTitle"></h3>
       <p data-text="propsHelp"></p>
       <dl id="prop-list"></dl>
+      <h3 data-text="cup"></h3>
+      <p data-text="cupHelp"></p>
+      <dl id="gear-list"></dl>
       <h3 data-text="courtsTitle"></h3>
       <p data-text="courtsHelp"></p>
       <dl id="court-list"></dl>

@@ -80,7 +80,7 @@ svg {
 
 .shade { background: linear-gradient(98deg, #0e2c44f2 0%, #0e2c44d6 27%, #0e2c4433 50%, transparent 62%); }
 [data-mode="play"] .shade { background: linear-gradient(#0e2c4452, transparent 17%); }
-[data-mode="paused"] .shade, [data-mode="finish"] .shade { background: #0b2438b8; backdrop-filter: blur(5px); }
+[data-mode="paused"] .shade, [data-mode="interval"] .shade, [data-mode="finish"] .shade, [data-mode="prize"] .shade { background: #0b2438b8; backdrop-filter: blur(5px); }
 
 /* Toolbar */
 header, .tools, .tool, .languages {
@@ -132,7 +132,7 @@ h1, h2, #clock, .score, #call, #count {
 }
 
 h1 {
-  font-size: 5.1em;
+  font-size: 4.25em;
   line-height: .84;
   letter-spacing: -.035em;
   text-transform: uppercase;
@@ -141,11 +141,10 @@ h1 {
   width: max-content;
 }
 
-h1 span { display: block; text-shadow: 0 .05em 0 var(--ink); }
-h1 span + span { color: var(--sun); margin-left: .16em; }
-h1:lang(zh) { font-size: 4.9em; letter-spacing: .02em; line-height: 1.04; }
-h1:lang(zh) span + span { margin-left: .5em; }
-.brand p { margin: .9em 0 1em; font-size: 1.1em; font-weight: 700; }
+h1 span { text-shadow: 0 .05em 0 var(--ink); }
+h1 span + span { color: var(--sun); margin-left: .12em; }
+h1:lang(zh) { font-size: 4.4em; letter-spacing: .02em; line-height: 1.04; }
+.brand p { margin: .75em 0 .9em; font-size: 1.1em; font-weight: 700; }
 
 .team {
   display: flex;
@@ -203,7 +202,7 @@ h1:lang(zh) span + span { margin-left: .5em; }
 /* Who and where */
 .versus { display: grid; grid-template-columns: 1fr 1fr; gap: .4em .5em; margin-top: .6em; }
 .versus label { display: grid; gap: .15em; min-width: 0; font-size: .84em; font-weight: 700; color: #c6dbe6; }
-.versus select {
+select {
   appearance: none;
   width: 100%;
   min-height: max(38px, 2.6em);
@@ -219,21 +218,65 @@ h1:lang(zh) span + span { margin-left: .5em; }
     linear-gradient(-45deg, transparent 50%, var(--sun) 0) calc(100% - .75em) 52% / .4em .4em no-repeat, var(--panel);
 }
 
-.versus option { color: var(--ink); background: var(--cream); }
+option { color: var(--ink); background: var(--cream); }
 #trick { grid-column: 1 / -1; min-height: 2.5em; margin-bottom: -.4em; font-size: .86em; line-height: 1.25; color: #d9e8ee; text-shadow: 0 1px 4px var(--ink); }
 
-.levels {
+.switch {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: .3em;
-  margin-top: .75em;
   padding: .3em;
   background: var(--panel);
   border-radius: 1.1em;
 }
 
-.levels button { min-height: max(38px, 2.4em); border-radius: .85em; }
-.levels button[aria-pressed=true] { background: var(--cream); color: var(--ink); }
+.switch button { min-height: max(38px, 2.4em); border-radius: .85em; }
+.switch button[aria-pressed=true] { background: var(--cream); color: var(--ink); }
+.events { margin-bottom: .6em; }
+.levels { margin-top: .75em; }
+
+/* The week of the cup */
+#week { padding: .7em .8em .8em; background: var(--panel); border-radius: 1.2em; }
+#days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25em; margin: 0; padding: 0; list-style: none; }
+#days li { position: relative; display: grid; justify-items: center; gap: .1em; padding: .3em 0 .35em; border: 2px solid transparent; border-radius: .7em; background: #ffffff12; }
+#days b { font-size: .8em; }
+#days .badge { width: 1.35em; height: 1.35em; margin: 0; }
+#days .later { opacity: .62; }
+#days .today { border-color: var(--sun); background: #ffffff24; }
+
+/* A tick, so that a win reads without its color */
+#days .won::after {
+  content: "";
+  position: absolute;
+  right: .3em;
+  bottom: .35em;
+  width: .42em;
+  height: .8em;
+  border: solid var(--lime);
+  border-width: 0 .24em .24em 0;
+  transform: rotate(42deg);
+}
+
+.today strong { display: block; margin-top: .6em; font-size: 1.12em; font-weight: 900; }
+.today p { margin-top: .2em; font-size: .88em; line-height: 1.3; color: #d9e8ee; }
+#twist b { color: var(--sun); }
+#week .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8em; margin-top: .7em; }
+#week .pair > div { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+#me b { font-size: 1.2em; }
+#me small, #week label > span { font-size: .8em; font-weight: 700; color: #c6dbe6; }
+#week em { display: block; font-style: normal; font-weight: 800; font-size: .86em; color: var(--aqua); }
+#week select { min-height: max(34px, 2.1em); font-size: 1.05em; background-color: #0f2a3f; }
+.gear { margin: .35em 0 0; padding: 0; list-style: none; font-size: .84em; font-weight: 700; }
+.gear li { display: flex; align-items: center; gap: .4em; min-height: 1.6em; white-space: nowrap; }
+.gear svg { width: 1.35em; height: 1.35em; stroke-width: 2; color: var(--sun); }
+.gear .free { opacity: .45; }
+.gear .free::before { content: ""; width: 1.05em; height: 1.05em; margin-inline: .15em; border: 2px dashed; border-radius: 50%; }
+
+#cup-intro { margin-top: .7em; font-size: .95em; line-height: 1.4; text-shadow: 0 1px 4px var(--ink); }
+.foot { display: flex; align-items: baseline; justify-content: center; gap: 1.2em; margin-top: .9em; font-size: .92em; color: #d9e8ee; }
+#over { padding: .3em .7em; border-radius: .7em; background: #ffffff1f; }
+#over.sure { color: var(--ink); background: #ffb1a3; }
 
 .primary {
   width: 100%;
@@ -247,7 +290,7 @@ h1:lang(zh) span + span { margin-left: .5em; }
 }
 
 #start { margin-top: .65em; }
-#record { margin-top: .9em; text-align: center; font-size: .92em; font-weight: 700; color: #d9e8ee; }
+#record { font-weight: 700; }
 
 body:not([data-mode="home"]) footer { display: none; }
 
@@ -338,6 +381,21 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
 #clock.overtime { font-size: 1em; }
 #half { font-size: .72em; font-weight: 700; opacity: .8; }
 
+/* The twist of the day, under the scoreboard all match */
+#rule {
+  position: absolute;
+  top: calc(var(--top) + 4.1em);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .1em .9em .15em;
+  border-radius: 1em;
+  font-size: .82em;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--sun);
+}
+
 #call {
   position: absolute;
   top: 19%;
@@ -377,6 +435,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   transform: translateX(-50%);
   font-size: 7em;
   line-height: 1;
+  white-space: nowrap;
   color: var(--sun);
   -webkit-text-stroke: .1em var(--ink);
   paint-order: stroke fill;
@@ -585,7 +644,19 @@ h2 { font-size: 2em; line-height: 1.1; }
 .final b { font: 900 2.6em/1 var(--display); color: var(--sun); }
 .final i { font-style: normal; }
 #margin { min-height: 1.4em; margin-top: .2em; color: var(--aqua); font-weight: 800; }
-#rehung { margin: .5em 0; }
+#rehung, #joined { margin: .5em 0; }
+#swap { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-top: .8em; font-weight: 800; text-align: left; }
+#swap select { width: 11em; background-color: #0f2a3f; }
+
+/* Three prizes to choose from */
+[data-mode="prize"] #sheet { width: min(92vw, 44em); }
+#offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8em; margin-top: 1em; padding: 0; list-style: none; }
+#offers li { display: flex; flex-direction: column; align-items: center; padding: 1em .8em .8em; border-radius: 1em; background: #ffffff14; }
+#offers svg { width: 3.4em; height: 3.4em; stroke-width: 1.5; color: var(--sun); }
+#offers b { margin-top: .4em; font-size: 1.12em; }
+#offers p { flex: 1; margin: .3em 0 .8em; line-height: 1.35; color: #d9e8ee; }
+#offers div { display: grid; gap: .4em; width: 100%; }
+#offers button { min-height: max(38px, 2.3em); border-radius: .7em; color: var(--ink); background: var(--cream); }
 
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: .42em .2em; text-align: center; font-weight: 700; }
@@ -627,10 +698,14 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   .brand { position: absolute; top: calc(var(--top) + 4.2rem); left: 0; right: 0; text-align: center; }
   h1 { font-size: 4.7em; margin: 0 auto; transform-origin: center; }
   h1:lang(zh) { font-size: 4.7em; }
-  h1 span { display: inline; }
-  h1 span + span, h1:lang(zh) span + span { margin-left: .12em; }
   .brand p { margin: .7em 0 0; }
   #skill-note { display: none; }
+  #offers { grid-template-columns: 1fr; gap: .6em; }
+  #offers li { display: grid; grid-template-columns: auto 1fr; gap: 0 .9em; justify-items: start; text-align: left; padding: .7em .8em; }
+  #offers svg { grid-row: 1 / 3; align-self: center; width: 2.7em; height: 2.7em; }
+  #offers b { margin: 0; }
+  #offers p { margin: .1em 0 .5em; }
+  #offers div { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
   .launch { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(var(--bottom) + 2.7rem); max-width: 30em; margin: 0 auto; }
   .keys, .touch-tip { left: 0; right: 0; justify-content: center; text-align: center; font-size: .74rem; }
   .keys { gap: .9em; }
@@ -638,6 +713,7 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   #hud { font-size: clamp(.68rem, 2.9vw, 1rem); }
   .board { top: calc(var(--top) + 3.3rem); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); width: calc(100vw - 2 * var(--edge)); }
   .side { padding-inline: .7em; }
+  #rule { top: calc(var(--top) + 3.3rem + 4.1em); }
   #call { top: 21%; font-size: 1.9em; }
   #count { top: 27%; font-size: 6em; }
   #stick { inset: 55% 45% 0 0; }
@@ -648,16 +724,23 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   header { --size: 2.35rem; }
   #home { left: calc(var(--edge) + 3.2rem); font-size: min(1.5vw, 2.35dvh); top: 52%; }
   h1, h1:lang(zh) { font-size: 3.4em; margin-bottom: .25em; }
-  h1 span { display: inline; }
-  h1 span + span, h1:lang(zh) span + span { margin-left: .12em; }
   .brand p, #skill-note { display: none; }
   .team-info { padding: .45em 0; }
   #squad { margin-top: .25em; }
   .stats { margin-top: .2em; gap: .1em .55em; }
-  .versus select, .levels button { min-height: 2.3em; }
+  select, .switch button { min-height: 2.3em; }
   .levels { margin-top: .4em; }
+  .events { margin-bottom: .4em; }
+  #week { padding: .5em .8em; }
+  .today strong { margin-top: .35em; }
+  #week .pair { margin-top: .35em; }
+  #week select { min-height: 2.1em; }
+  .foot { margin-top: .5em; }
+  #offers { margin-top: .6em; }
+  #offers li { padding: .6em; }
+  #offers svg { width: 2.4em; height: 2.4em; }
+  #offers p { margin-bottom: .5em; }
   #start { margin-top: .4em; min-height: 2.1em; }
-  #record { margin-top: .5em; }
   .keys, .touch-tip { font-size: .72rem; }
   #hud { font-size: clamp(.62rem, 2.6dvh, .85rem); }
   .board { grid-template-columns: 12.5em auto 12.5em; }
@@ -666,6 +749,15 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   #sheet > button { min-height: 2.3em; margin-top: .4em; }
   #sheet > .primary { margin-top: .6em; }
   th, td { padding-block: .25em; }
+}
+
+@media (orientation: portrait) and (max-height: 640px) {
+  .brand { top: calc(var(--top) + 3.3rem); }
+  h1, h1:lang(zh) { font-size: 4em; }
+  .brand p { display: none; }
+  #sheet { max-height: 92dvh; }
+  [data-mode="prize"] #sheet { padding: 1em; font-size: .78rem; }
+  [data-mode="prize"] #sheet > button { margin-top: .5em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

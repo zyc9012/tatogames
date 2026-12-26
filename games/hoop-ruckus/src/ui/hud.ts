@@ -125,6 +125,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'sprout': if (cue.x > 0) flash(calls.sprout, 'hint'); break
     case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'incoming': flash(t.props[cue.prop!], 'hint'); break
+    case 'prick': flash(calls.prick, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'fling': flash(calls.fling, toneOf(match, player!.side)); break
     case 'ringed': flash(calls.ringed, toneOf(match, player!.side === 0 ? 1 : 0)); break
     // `power` is the side that scores in the hoop, so it is bad news for them.
@@ -155,6 +156,8 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   clock.classList.toggle('last', !match.overtime && match.clock <= 10)
   clock.classList.toggle('overtime', match.overtime)
   set(element('half'), match.overtime ? '' : t.halves[match.half - 1]!)
+  element('rule').hidden = match.twist === null
+  if (match.twist) set(element('rule'), t.twists[match.twist][0])
 
   const left = Math.ceil(-match.time)
   set(count, match.time < 0 ? String(left) : match.time < 0.7 ? t.go : '')
@@ -167,13 +170,13 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   const labels = top
     ? { pass: t.hopDown, shoot: match.holder === top ? t.shoot : t.jump, shove: t.fling }
     : holding
-    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.ride ? t.boost : me.y > 0.02 ? t.again : t.spin }
+    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: me.ride ? t.boost : me.y > 0.02 ? t.airJump : t.spin }
     : me.ring
       ? { pass: t.wriggle, shoot: t.wriggle, shove: t.wriggle }
     : me.action === 'grab'
       ? { pass: t.pull, shoot: t.climb, shove: t.fight }
       : {
-        pass: t[handOffer(match, me)], shoot: me.hoop || me.prop ? t.throw : me.y > 0.02 ? t.again : t.jump,
+        pass: t[handOffer(match, me)], shoot: me.hoop || me.prop ? t.throw : me.y > 0.02 ? t.airJump : t.jump,
         shove: me.ride ? t.boost : t.attacks[me.traits.attacks[stance(me)]],
       }
   for (const [action, items] of Object.entries(hints)) {
@@ -226,14 +229,15 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
 const impact = ({ points, assists, boards, steals, blocks }: Stats) => points + assists * 1.5 + boards + steals * 1.2 + blocks * 1.8
 
 export function showResults(match: Match, t: Words, newBest: boolean) {
-  const [homeTeam, home, away, awayTeam] = document.querySelectorAll('.final span, .final b')
+  const [homeTeam, homeScore, awayScore, awayTeam] = document.querySelectorAll('.final span, .final b')
   set(homeTeam!, t.teams[match.home])
-  set(home!, String(match.score[0]))
-  set(away!, String(match.score[1]))
+  set(homeScore!, String(match.score[0]))
+  set(awayScore!, String(match.score[1]))
   set(awayTeam!, t.teams[match.away])
   set(element('margin'), newBest ? t.newBest : '')
-  element('margin').hidden = match.interval
+  element('margin').hidden = !newBest
   element('rehung').hidden = !match.interval
+  set(element('rehung'), match.twist === 'stay' ? t.stayed : t.rehung)
 
   const table = document.querySelector('#results table')!
   const heads = document.createElement('tr')
@@ -246,8 +250,9 @@ export function showResults(match: Match, t: Words, newBest: boolean) {
   }))
   table.querySelector('thead')!.replaceChildren(heads)
 
-  const star = match.players.reduce((a, b) => impact(b.stats) > impact(a.stats) ? b : a)
-  table.querySelector('tbody')!.replaceChildren(...match.players.map(player => {
+  const star = [...match.players, ...match.bench].reduce((a, b) => impact(b.stats) > impact(a.stats) ? b : a)
+  const [home, away] = [0, 1].map(side => match.players.filter(player => player.side === side))
+  table.querySelector('tbody')!.replaceChildren(...[...home!, ...match.bench, ...away!].map(player => {
     const row = document.createElement('tr')
     const name = document.createElement('th')
     name.scope = 'row'
