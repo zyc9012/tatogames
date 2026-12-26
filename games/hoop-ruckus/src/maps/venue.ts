@@ -22,6 +22,18 @@ export class Venue {
 
   // Settles everything for a tip-off.
   calm() {}
+  // Metres a runner can cover on a slick patch before their feet go.
+  protected trip(match: Match, dt: number, footing = 1.4) {
+    for (const player of match.players) {
+      if (!player.running || !this.slick(player)) {
+        player.slide = 0
+        continue
+      }
+      player.slide += Math.hypot(player.vx, player.vz) * dt
+      if (player.slide > footing) match.slip(player)
+    }
+  }
+
   // Moves the court on, after the players and the ball have moved.
   step(_match: Match, _dt: number) {}
   // Told about everything that happens in the match.

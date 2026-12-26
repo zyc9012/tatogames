@@ -114,6 +114,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     }
     case 'gurgle': flash(calls.drain, 'hint'); break
     case 'stir': case 'bell': flash(calls[cue.type], 'hint'); break
+    case 'shush': flash(match.human && cue.power === 0 ? calls.shush : calls.dark, 'perfect'); break
     // Both ends sprout together, and once is enough.
     case 'sprout': if (cue.x > 0) flash(calls.sprout, 'hint'); break
     case 'slip': flash(calls.slip, toneOf(match, player!.side === 0 ? 1 : 0)); break

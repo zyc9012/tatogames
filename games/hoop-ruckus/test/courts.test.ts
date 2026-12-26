@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { Glasshouse } from '../src/maps/glasshouse/rules.ts'
+import type { Library } from '../src/maps/library/rules.ts'
 import type { Pontoon } from '../src/maps/pontoon/rules.ts'
 import type { Roof } from '../src/maps/roof/rules.ts'
 import type { Roundhouse } from '../src/maps/roundhouse/rules.ts'
 import { hoopX } from '../src/simulation/court.ts'
 import { Match, step } from '../src/simulation/match.ts'
+import { idle } from '../src/simulation/player.ts'
 import { homes, teams, type CourtId, type TeamId } from '../src/simulation/roster.ts'
-import { give, place, practice, shoot, types } from './practice.ts'
+import { give, place, practice, shoot, shove, types } from './practice.ts'
 
 const courts = [...new Set(Object.values(homes))]
 
@@ -188,4 +190,37 @@ test('a lily pad throws up whoever jumps from it, then folds for a while', () =>
   assert.ok(first > 3 && second < 2.2)
   match.advance(5)
   assert.ok(peak() > 3)
+})
+
+test('too much noise puts the library lights out and stops whoever made it from fighting', () => {
+  const { match, me, rival } = visit('library')
+  const library = match.venue as Library
+  library.noise = 0.95
+  // The rival takes the hit, so the noise is ours.
+  match.cue('hit', rival, 4)
+  assert.equal(library.told, 0)
+  assert.ok(types(match).includes('shush'))
+  assert.equal(library.hushed(1), false)
+
+  place(me, -6, 2)
+  match.advance(step, shove)
+  assert.equal(me.action, 'free')
+  match.advance(0.5)
+  assert.ok(library.murk > 0.8)
+
+  match.advance(7.5)
+  assert.ok(library.murk < 0.1)
+  match.advance(step, shove)
+  assert.equal(me.action, 'attack')
+})
+
+test('a tower of books stops a walker, and comes down when somebody runs into it', () => {
+  for (const run of [false, true]) {
+    const { match, me } = visit('library')
+    const [pile] = (match.venue as Library).towers
+    place(me, pile!.x - 2.5, pile!.z)
+    match.advance(0.9, { ...idle, x: 1, run })
+    assert.equal(types(match).includes('topple'), run)
+    assert.equal(me.x > pile!.x - 0.4, run)
+  }
 })

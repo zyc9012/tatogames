@@ -6,8 +6,6 @@ export const drainRadius = 1
 // Seconds of gurgling before the drain erupts, and how long the jet lasts.
 const warning = 1.6
 const jet = 1.2
-// Metres a runner can cover on wet tiles before their feet go.
-const footing = 1.4
 
 // Water spreading from an inlet in the far wall. `size` is its reach in metres,
 // and `left` the seconds until the inlet closes and it drains away.
@@ -73,14 +71,7 @@ export class Lido extends Venue {
       flood.size = Math.max(0, Math.min(2.3, flood.size + (flood.left ? 0.9 : -0.6) * dt))
     }
 
-    for (const player of match.players) {
-      if (!player.running || !this.slick(player)) {
-        player.slide = 0
-        continue
-      }
-      player.slide += Math.hypot(player.vx, player.vz) * dt
-      if (player.slide > footing) match.slip(player)
-    }
+    this.trip(match, dt)
   }
 
   // Everything over the drain goes up with the water.
