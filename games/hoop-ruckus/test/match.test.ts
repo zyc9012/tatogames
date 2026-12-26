@@ -29,7 +29,7 @@ function sideline(player: Player) {
 
 function place(player: Player, x: number, z: number, facing = Math.PI / 2) {
   player.begin('free')
-  Object.assign(player, { x, y: 0, z, vx: 0, vy: 0, vz: 0, facing, cooldown: 0 })
+  Object.assign(player, { x, y: 0, z, vx: 0, vy: 0, vz: 0, facing, cooldown: 0, running: false })
 }
 
 function give(match: Match, player: Player, x: number, z: number) {
@@ -49,7 +49,7 @@ test('the same inputs give the same match at any display frequency', () => {
       const second = Math.floor(i / hz)
       match.advance(1 / hz, {
         x: Math.sign(Math.sin(second)), z: Math.sign(Math.cos(second * 2)),
-        shoot: second % 5 === 3, pass: second % 7 === 5, shove: second % 3 === 1,
+        run: second % 4 > 1, shoot: second % 5 === 3, pass: second % 7 === 5, shove: second % 3 === 1,
       })
     }
 
@@ -95,19 +95,50 @@ test('a basket from beyond the arc is worth three', () => {
   assert.ok(threes >= 6)
 })
 
-test('a shove knocks the ball loose, but a spin leaves the shover stumbling', () => {
-  for (const spinning of [false, true]) {
+test('running is faster than walking, takes longer to stop and carries a jump further', () => {
+  function go(run: boolean) {
+    const { match, me } = practice()
+    match.holder = null
+    Object.assign(match.ball, { x: 8, z: -5 })
+    place(me, -8, 4)
+
+    const ahead = { ...idle, x: 1, run }
+    match.advance(0.6, ahead)
+    const speed = me.vx
+    let from = me.x
+    match.advance(0.6)
+    const skid = me.x - from
+
+    match.advance(0.6, ahead)
+    from = me.x
+    match.advance(step, { ...ahead, shoot: true })
+    assert.equal(me.action, 'jump')
+    while (me.action === 'jump') match.advance(step)
+    return { speed, skid, leap: me.x - from }
+  }
+
+  const walk = go(false)
+  const run = go(true)
+  assert.ok(Math.abs(run.speed / walk.speed - 1.4) < 0.02)
+  assert.ok(walk.skid < 0.4 && run.skid > walk.skid * 1.8)
+  assert.ok(run.leap > walk.leap * 1.3)
+})
+
+test('a shove on the run or a follow-up frees the ball, and a spin leaves the shover stumbling', () => {
+  for (const how of ['standing', 'running', 'follow-up', 'spin'] as const) {
     const { match, me, rival } = practice()
     give(match, rival, 0, 0)
     place(me, -0.9, 0)
-    if (spinning) rival.begin('spin')
+    if (how === 'running') Object.assign(me, { running: true, vx: me.topSpeed })
+    if (how === 'follow-up') rival.begin('stagger')
+    if (how === 'spin') rival.begin('spin')
 
     match.advance(0.1, shove)
     const cues = types(match)
-    assert.equal(cues.includes('strip'), !spinning)
-    assert.equal(cues.includes('ankles'), spinning)
-    assert.equal(match.holder, spinning ? rival : null)
-    assert.equal(me.action, spinning ? 'stagger' : 'shove')
+    assert.equal(cues.includes('strip'), how === 'running' || how === 'follow-up', how)
+    assert.equal(cues.includes('ankles'), how === 'spin', how)
+    assert.equal(match.holder, how === 'standing' || how === 'spin' ? rival : null, how)
+    assert.equal(me.action, how === 'spin' ? 'stagger' : 'shove', how)
   }
 })
 

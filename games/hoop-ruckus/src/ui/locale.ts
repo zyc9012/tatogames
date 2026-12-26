@@ -17,9 +17,9 @@ const en = {
   levels: { chill: 'Chill', scrappy: 'Scrappy', ruthless: 'Ruthless' } as Record<Level, string>,
   record: (wins: number, best: number) => wins ? `Wins ${wins}  ·  Best margin +${best}` : 'No wins at this level yet',
 
-  move: 'Move', shoot: 'Shoot', dunk: 'Dunk', cannonball: 'Cannonball', pass: 'Pass', spin: 'Spin',
+  move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', cannonball: 'Cannonball', pass: 'Pass', spin: 'Spin',
   jump: 'Jump', change: 'Switch', shove: 'Shove', stick: 'Move with this stick',
-  touchTip: 'Drag on the left to move  ·  Three buttons on the right',
+  touchTip: 'Drag on the left to walk, all the way out to run',
 
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
@@ -37,13 +37,13 @@ const en = {
 
   goal: 'Outscore the other pair before the clock runs out. Your team shoots at the hoop on the right. The pool walls keep the ball in play, so there is no out of bounds and there are no fouls. A tie is settled by the next basket.',
   controls: 'Controls',
-  keysHelp: 'Move with the arrow keys or W A S D. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z switches player, L or C shoves.',
-  touchHelp: 'Touch: drag anywhere on the left to move. The three buttons on the right show what they do at that moment.',
+  keysHelp: 'Walk with the arrow keys or W A S D. Tap a direction twice and hold it to run. The other three keys change with the ball. With it: K or X shoots, J or Z passes, L or C spins. Without it: K or X jumps, J or Z switches player, L or C shoves.',
+  touchHelp: 'Touch: drag anywhere on the left to walk, and push the stick to its edge to run. The three buttons on the right show what they do at that moment.',
   scoring: 'Scoring',
   shotHelp: 'Hold Shoot to jump and let go at the top, when the marker crosses the bright band. Shots from outside the arc are worth 3. Press Shoot on the run near the hoop to dunk.',
   oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop.',
   ruckus: 'Ruckus',
-  shoveHelp: 'A shove knocks the ball loose. A running start hits harder, and so does shoving someone into the wall. Spin just as a shove arrives and the shover stumbles instead.',
+  shoveHelp: 'A shove on the run knocks the ball loose. From standing it only rocks a steady player back, but shove them again while they stumble and they lose it. Running into the wall floors anyone. Spin just as a shove arrives and the shover stumbles instead.',
   meterHelp: 'Shoves, blocks, assists and big plays fill your meter. When it is full, press Shoot while running at the hoop from inside the arc for a Cannonball: it cannot be stopped, flattens anyone under the hoop and is worth 3.',
   shortcuts: 'P / Esc to pause  ·  R to restart while paused',
 
@@ -68,9 +68,9 @@ const zh: typeof en = {
   levels: { chill: '悠闲', scrappy: '难缠', ruthless: '无情' },
   record: (wins, best) => wins ? `胜 ${wins} 场 · 最大分差 +${best}` : '此难度尚未取胜',
 
-  move: '移动', shoot: '投篮', dunk: '扣篮', cannonball: '炸弹扣', pass: '传球', spin: '转身',
+  move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', cannonball: '炸弹扣', pass: '传球', spin: '转身',
   jump: '起跳', change: '换人', shove: '推人', stick: '拖动摇杆移动',
-  touchTip: '在左侧拖动来移动 · 右侧三个按钮',
+  touchTip: '在左侧拖动行走，推到边缘跑动',
 
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
@@ -88,13 +88,13 @@ const zh: typeof en = {
 
   goal: '在时间结束前得分超过对手。你的球队进攻右侧篮筐。泳池的墙会把球弹回场内，没有出界，也没有犯规。平局时，下一个进球定胜负。',
   controls: '操作',
-  keysHelp: '方向键或 W A S D 移动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 换人，L 或 C 推人。',
-  touchHelp: '触屏：在左侧任意位置拖动来移动。右侧三个按钮会显示当前的作用。',
+  keysHelp: '方向键或 W A S D 行走，连按两次同一方向并按住即可跑动。另外三个键随是否持球而变化。持球时：K 或 X 投篮，J 或 Z 传球，L 或 C 转身。无球时：K 或 X 起跳，J 或 Z 换人，L 或 C 推人。',
+  touchHelp: '触屏：在左侧任意位置拖动来行走，把摇杆推到边缘即可跑动。右侧三个按钮会显示当前的作用。',
   scoring: '得分',
   shotHelp: '按住投篮起跳，标记经过亮色区域（最高点）时松开。三分线外命中得 3 分。跑动中靠近篮筐按投篮即可扣篮。',
   oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。',
   ruckus: '混战',
-  shoveHelp: '推人能把球撞掉。助跑推得更狠，把人推到墙上也一样。在对方推来的瞬间转身，踉跄的就是他。',
+  shoveHelp: '跑动中推人能把球撞掉。站着推只会让站稳的对手后退，但趁他踉跄时再推一次，球就会掉。把人推到墙上会直接撞倒。在对方推来的瞬间转身，踉跄的就是他。',
   meterHelp: '推人、盖帽、助攻和精彩表现都会积攒能量。能量满后，在三分线内冲向篮筐时按投篮，可使出炸弹扣篮：无法阻挡，震倒篮下所有对手，并得 3 分。',
   shortcuts: 'P / Esc 暂停 · 暂停时按 R 重新开始',
 

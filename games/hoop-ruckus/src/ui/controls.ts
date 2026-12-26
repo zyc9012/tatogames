@@ -1,5 +1,6 @@
 import type { Match } from '../simulation/match.ts'
 import type { Input } from '../simulation/player.ts'
+import { DoubleTap } from './double-tap.ts'
 
 const bindings: Record<string, string> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
@@ -14,8 +15,11 @@ const base = pad.querySelector<HTMLElement>('.base')!
 const knob = base.querySelector('i')!
 
 const changes: { at: number; input: Input }[] = []
-let stick = { x: 0, z: 0 }
+const taps = new DoubleTap()
+let stick = { x: 0, z: 0, run: false }
 let input: Input
+
+const isDirection = (action: string) => action === 'left' || action === 'right' || action === 'up' || action === 'down'
 
 function sync(at?: number) {
   const active = Array.from(held.values())
@@ -30,8 +34,10 @@ function sync(at?: number) {
     if (action === 'down') z = 1
   }
 
+  if (!active.some(isDirection)) taps.stop()
+
   const next = {
-    x: x || stick.x, z: z || stick.z,
+    x: x || stick.x, z: z || stick.z, run: taps.running || stick.run,
     shoot: active.includes('shoot'), pass: active.includes('pass'), shove: active.includes('shove'),
   }
   if (at === undefined) input = next
@@ -44,10 +50,10 @@ function useTouch(enabled: boolean) {
 }
 
 function rest() {
-  stick = { x: 0, z: 0 }
+  stick = { x: 0, z: 0, run: false }
   base.style.translate = ''
   knob.style.translate = ''
-  base.classList.remove('active')
+  base.classList.remove('active', 'running')
 }
 
 export function release() {
@@ -71,6 +77,7 @@ export function controls(playing: () => boolean) {
     event.preventDefault()
     if (event.repeat) return
     held.set(event.code, action)
+    if (isDirection(action)) taps.press(action, event.timeStamp)
     useTouch(false)
     sync(event.timeStamp)
   })
@@ -105,9 +112,12 @@ export function controls(playing: () => boolean) {
     const share = distance > reach ? reach / distance : 1
     knob.style.translate = `${dx * share}px ${dy * share}px`
 
-    // Ignore the first few pixels, then run flat out well before the edge.
-    const push = Math.min(1, Math.max(0, distance / reach - 0.18) / 0.45)
-    stick = distance ? { x: dx / distance * push, z: dy / distance * push } : { x: 0, z: 0 }
+    // Ignore the first few pixels and reach a full walk early. Pushing to the edge
+    // runs, and easing off a little does not end the run by accident.
+    const push = Math.min(1, Math.max(0, distance / reach - 0.18) / 0.35)
+    const run = distance / reach > (stick.run ? 0.78 : 0.96)
+    stick = distance ? { x: dx / distance * push, z: dy / distance * push, run } : { x: 0, z: 0, run: false }
+    base.classList.toggle('running', run)
     sync(event.timeStamp)
   })
 

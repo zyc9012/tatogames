@@ -335,6 +335,7 @@ export class Match {
 
     // Being shoved into the tiles puts even a steady player on the floor.
     if (impact < 2.6 || player.standing || player.action === 'rise') return
+    if (this.holder === player) this.spill(player, player.bearing({ x: 0, z: 0 }))
     player.begin('down')
     player.t = -0.3
     this.fill(other(player.side), 0.06)
@@ -384,7 +385,9 @@ export class Match {
       if (player.action !== 'shove' || player.struck || player.t < 0.04 || player.t > 0.22) continue
 
       for (const rival of this.rivals(player)) {
-        if (!rival.standing || rival.shield > 0 || rival.y > 0.6 || rival.leap?.cannonball) continue
+        // Someone already stumbling can be hit again, which is how two players gang up.
+        if (!rival.standing && rival.action !== 'stagger') continue
+        if (rival.shield > 0 || rival.y > 0.6 || rival.leap?.cannonball) continue
         if (player.distance(rival) > 1 || Math.abs(player.offAxis(rival)) > 1) continue
         hits.push([player, rival])
         player.struck = true
@@ -407,14 +410,15 @@ export class Match {
 
   private knock(player: Player, rival: Player) {
     const angle = player.bearing(rival)
-    const force = 3.6 + 0.7 * player.traits.power - 0.4 * rival.traits.power + 0.35 * player.runUp
+    const edge = player.traits.power - rival.traits.power
+    const force = 3.6 + 0.7 * player.traits.power - 0.4 * rival.traits.power + (player.charging ? 2.2 : 0)
     const floored = force > 6.4 || rival.y > 0.05
 
-    if (this.holder === rival) {
-      this.drop(rival)
-      this.ball.vx = Math.sin(angle) * 2.4 + this.random.between(-1.6, 1.6)
-      this.ball.vz = Math.cos(angle) * 2.4 + this.random.between(-1.6, 1.6)
-      this.ball.vy = 3.4
+    // The ball comes loose from a shove on the run, a follow-up or someone much
+    // stronger. A shove from standing only rocks a steady handler back.
+    const loose = floored || player.charging || rival.action === 'stagger' || edge > 2
+    if (this.holder === rival && loose) {
+      this.spill(rival, angle)
       player.stats.steals++
       this.fill(player.side, 0.04)
       this.cue('strip', rival)
@@ -430,6 +434,14 @@ export class Match {
     this.fill(player.side, 0.05)
     this.stall = floored ? 0.07 : 0.045
     this.cue('hit', rival, force)
+  }
+
+  // Pops the ball out of someone's hands, roughly the way they were knocked.
+  private spill(player: Player, angle: number) {
+    this.drop(player)
+    this.ball.vx = Math.sin(angle) * 2.4 + this.random.between(-1.6, 1.6)
+    this.ball.vz = Math.cos(angle) * 2.4 + this.random.between(-1.6, 1.6)
+    this.ball.vy = 3.4
   }
 
   private moveBall() {
@@ -478,7 +490,7 @@ export class Match {
   }
 
   private dribble(player: Player) {
-    if (player.y > 0 || player.action === 'shoot' || player.action === 'spin') {
+    if (player.y > 0 || player.action === 'shoot' || player.action === 'spin' || player.action === 'stagger') {
       player.dribble = 0
       return
     }

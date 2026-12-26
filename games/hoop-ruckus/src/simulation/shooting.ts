@@ -7,7 +7,8 @@ const forgiveness = 0.17
 
 // Dunks need a running start from further out. A full meter stretches the range to the arc.
 export function dunkRange(player: Player) {
-  const run = Math.min(1, Math.hypot(player.vx, player.vz) / 5)
+  const walk = player.walkSpeed * 0.85
+  const run = Math.min(1, Math.max(0, (Math.hypot(player.vx, player.vz) - walk) / (player.topSpeed * 0.9 - walk)))
   return 1.05 + (0.45 + 0.1 * player.traits.hops) * run
 }
 export const cannonballRange = 6

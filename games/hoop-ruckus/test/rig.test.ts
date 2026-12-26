@@ -9,7 +9,7 @@ import { level } from '../src/render/skeleton.ts'
 import { roster } from '../src/simulation/roster.ts'
 
 const rest: Motion = {
-  action: 'free', t: 0, length: 1, speed: 0, stride: 0, clock: 0, airborne: false, rising: false,
+  action: 'free', t: 0, length: 1, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
   holding: false, guarding: false, cannonball: false, mood: 'none', passed: 9,
 }
 
@@ -22,7 +22,7 @@ test('every build keeps a foot on the floor while standing, guarding and running
   for (const traits of Object.values(roster)) {
     const rig = new Rig(buildFigure(traits, null))
 
-    for (const motion of [rest, { ...rest, guarding: true }, ...[0, 1, 2, 3, 4, 5].map(stride => ({ ...rest, speed: 6, stride }))]) {
+    for (const motion of [rest, { ...rest, guarding: true }, ...[0, 1, 2, 3, 4, 5].map(stride => ({ ...rest, speed: 6, running: true, stride })), { ...rest, speed: 4, stride: 2 }]) {
       rig.snap(poseFor(motion))
       rig.place(2, 0, -1, 0.7)
       assert.ok(Math.abs(Math.min(...soles(rig))) < 1e-6)

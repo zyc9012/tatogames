@@ -31,7 +31,7 @@ const axis = new Vector3()
 const turn = new Quaternion()
 
 const resting: Motion = {
-  action: 'free', t: 0, length: 1, speed: 0, stride: 0, clock: 0, airborne: false, rising: false,
+  action: 'free', t: 0, length: 1, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
   holding: false, guarding: false, cannonball: false, mood: 'none', passed: 9,
 }
 
@@ -319,7 +319,14 @@ export class View {
     const speed = Math.hypot(player.vx, player.vz)
     const grounded = player.y < 0.02
 
-    if (grounded) actor.stride = (actor.stride + speed * dt * 3.5 / player.traits.height) % (Math.PI * 2)
+    if (grounded) {
+      const before = Math.floor(actor.stride / Math.PI)
+      actor.stride = (actor.stride + speed * dt * 3.5 / player.traits.height) % (Math.PI * 2)
+      // Each running footfall kicks up a little dust.
+      if (player.running && Math.floor(actor.stride / Math.PI) !== before) {
+        this.particles.burst({ x: player.x, y: 0.05, z: player.z }, 3, dust, { size: 0.05, up: 0.5, out: 0.8, life: 0.32, weight: -0.3 })
+      }
+    }
     actor.passed += dt
     actor.joy = Math.max(0, actor.joy - dt)
 
@@ -329,7 +336,7 @@ export class View {
 
     const length = player.leap?.seconds ?? (player.action in lasts ? lasts[player.action as keyof typeof lasts] : 1)
     rig.pose(poseFor({
-      action: player.action, t: player.t + lag, length, speed, stride: actor.stride, clock: this.clock + player.index * 2.3,
+      action: player.action, t: player.t + lag, length, speed, running: player.running, stride: actor.stride, clock: this.clock + player.index * 2.3,
       airborne: !grounded, rising: player.vy > 0, holding, guarding: holder !== null && holder.side !== player.side,
       cannonball: player.leap?.cannonball ?? false, mood, passed: actor.passed,
     }), dt, player.action === 'shove' ? 42 : 22)

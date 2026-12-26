@@ -5,11 +5,13 @@ import type { Traits } from './roster.ts'
 export type Action =
   'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'shove' | 'spin' | 'stagger' | 'down' | 'rise'
 
-export interface Input { x: number; z: number; shoot: boolean; pass: boolean; shove: boolean }
-export const idle: Input = { x: 0, z: 0, shoot: false, pass: false, shove: false }
+export interface Input { x: number; z: number; run: boolean; shoot: boolean; pass: boolean; shove: boolean }
+export const idle: Input = { x: 0, z: 0, run: false, shoot: false, pass: false, shove: false }
 
-// Players fall faster than the ball, which keeps jumps short and snappy.
-export const gravity = 18
+// Players fall faster than the ball, which keeps high jumps snappy.
+export const gravity = 22
+// How much faster running is than walking.
+const runRatio = 1.4
 export const playerRadius = 0.34
 
 // Seconds each grounded action lasts before control returns.
@@ -17,7 +19,7 @@ export const lasts = { pass: 0.2, shove: 0.42, spin: 0.38, stagger: 0.55, down: 
 
 // How much of a player's speed they can steer with, and how quickly (m/s²).
 const control: Record<Action, readonly [number, number]> = {
-  free: [1, 42], pass: [0.75, 30], spin: [1.18, 46], jump: [0.6, 7], shoot: [0.35, 6],
+  free: [1, 42], pass: [0.75, 30], spin: [1.18, 46], jump: [1, 6], shoot: [0.6, 5],
   dunk: [0, 0], hang: [0, 0], shove: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
 }
 
@@ -76,8 +78,12 @@ export class Player {
   shield = 0
   // A shove connects, and a jump contests a shot, at most once.
   struck = false
-  // Speed in m/s when the last shove began. Running starts hit harder.
-  runUp = 0
+  // Running rather than walking. A jump remembers how it was started.
+  running = false
+  // Speed over the floor at take-off, which the jump carries through the air.
+  private launch = 0
+  // Whether the last shove began at a run. Those hit harder.
+  charging = false
 
   stats: Stats = { points: 0, dunks: 0, threes: 0, assists: 0, boards: 0, steals: 0, blocks: 0 }
 
@@ -87,12 +93,17 @@ export class Player {
     this.traits = traits
   }
 
+  // Metres per second at a run.
   get topSpeed() {
     return (5 + 0.32 * this.traits.speed) * this.pace
   }
 
+  get walkSpeed() {
+    return this.topSpeed / runRatio
+  }
+
   get jumpSpeed() {
-    return 5.5 + 0.28 * this.traits.hops
+    return 8 + 0.2 * this.traits.hops
   }
 
   // Seconds from take-off to the top of a jump, the ideal release for a shot.
@@ -131,6 +142,7 @@ export class Player {
 
   jump(action: 'jump' | 'shoot') {
     this.begin(action)
+    this.launch = Math.hypot(this.vx, this.vz)
     this.vy = this.jumpSpeed
   }
 
@@ -139,13 +151,21 @@ export class Player {
     const [grip, response] = control[this.action]
     const push = Math.hypot(input.x, input.z)
     const scale = push > 1 ? 1 / push : 1
-    const top = this.topSpeed * grip * (holding ? 0.94 : 1)
+    const flying = this.action === 'jump' || this.action === 'shoot'
+    if (!flying) this.running = input.run && push > 0.5 && (this.action === 'free' || this.action === 'pass')
+
+    // In the air a player keeps the speed they left the floor with, and can only bend it.
+    const ground = (this.running ? this.topSpeed : this.walkSpeed) * (holding ? 0.94 : 1)
+    const top = grip * (flying ? Math.max(2.4, this.launch) : ground)
+    // Anyone faster than a walk skids: they stop and turn more slowly.
+    const skidding = !flying && Math.hypot(this.vx, this.vz) > this.walkSpeed * 1.06
+    const hold = flying && push < 0.1 ? 1 : skidding ? Math.min(response, 22) : response
 
     const ax = input.x * scale * top - this.vx
     const az = input.z * scale * top - this.vz
     const change = Math.hypot(ax, az)
     if (change > 0) {
-      const share = Math.min(1, response * dt / change)
+      const share = Math.min(1, hold * dt / change)
       this.vx += ax * share
       this.vz += az * share
     }
@@ -196,7 +216,7 @@ export class Player {
       return place(0.16 * (1 - swing), height * (1.06 + 0.07 * Math.sin(swing * Math.PI)), -0.1 + 0.72 * swing)
     }
 
-    if (this.action === 'spin') return place(0.1, height * 0.55, 0.32)
+    if (this.action === 'spin' || this.action === 'stagger') return place(0.1, height * 0.55, 0.32)
     if (this.y > 0) return place(0.05, height * 0.86, 0.3)
 
     // The ball speeds up on the way down and leaves the floor just as fast.

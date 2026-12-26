@@ -409,6 +409,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
 }
 
 .base.active { border-color: var(--cream); }
+.base.running { border-color: var(--sun); border-width: 5px; }
 .base i { width: 42%; height: 42%; border-radius: 50%; background: var(--cream); }
 
 .buttons {

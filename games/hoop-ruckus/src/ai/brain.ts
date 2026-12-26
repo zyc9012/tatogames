@@ -90,11 +90,11 @@ export class Brain {
     return this.match.random.next() < perSecond * dt
   }
 
-  // Runs flat out, easing off over the last half metre.
+  // Runs to anything far away, walks the last stretch and eases off at the end.
   private go(to: Spot, press: Partial<Input> = {}): Input {
     const distance = this.me.distance(to)
     const effort = distance < 0.12 ? 0 : Math.min(1, distance / 0.5) / distance
-    return { ...idle, x: (to.x - this.me.x) * effort, z: (to.z - this.me.z) * effort, ...press }
+    return { ...idle, x: (to.x - this.me.x) * effort, z: (to.z - this.me.z) * effort, run: distance > 1.5, ...press }
   }
 
   private nearest(to: Player) {
@@ -170,7 +170,9 @@ export class Brain {
     }
 
     const length = Math.hypot(x, z) || 1
-    return { ...idle, x: x / length, z: z / length }
+    // Sprint into open floor, and slow to a walk to pick a way past a defender.
+    const run = distance > 6 || this.match.lane(me, to) > 0.9
+    return { ...idle, x: x / length, z: z / length, run }
   }
 
   // Finds open space while a teammate has the ball.

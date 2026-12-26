@@ -22,11 +22,12 @@ export function shove(match: Match, player: Player) {
     aim = player.bearing(rival)
   }
 
-  player.runUp = Math.hypot(player.vx, player.vz)
+  player.charging = player.running
+  const lunge = player.charging ? 7.6 : 5.6
   player.facing = aim
-  player.vx = Math.sin(aim) * 7.2
-  player.vz = Math.cos(aim) * 7.2
-  player.cooldown = 0.8
+  player.vx = Math.sin(aim) * lunge
+  player.vz = Math.cos(aim) * lunge
+  player.cooldown = 1.1
   player.begin('shove')
   match.cue('lunge', player)
 }

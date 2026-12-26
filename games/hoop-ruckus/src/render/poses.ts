@@ -28,6 +28,7 @@ export interface Motion {
   length: number
   // Metres per second over the floor, and phase of the stride in radians.
   speed: number
+  running: boolean
   stride: number
   // Seconds of continuous time, for breathing and swaying.
   clock: number
@@ -92,8 +93,10 @@ function stand({ clock, guarding, holding, mood }: Motion): Pose {
 }
 
 function run(motion: Motion): Pose {
-  const { stride, speed, holding } = motion
-  const power = clamp01(speed / 5.6)
+  const { stride, speed, holding, running } = motion
+  // Walking stays upright with loose arms. Running leans in and pumps them.
+  const power = running ? clamp01(speed / 5.6) : 0.62 * clamp01(speed / 4)
+  const bent = running ? 1.35 : 0.7
   const swing = Math.sin(stride)
   const left = Math.cos(stride)
   // The knee folds as its leg swings through, and extends to meet the floor.
@@ -103,14 +106,14 @@ function run(motion: Motion): Pose {
   return {
     joints: {
       hips: [0, -0.16 * swing * power, 0.05 * left * power],
-      spine: [0.12 + 0.2 * power, 0.12 * swing * power, 0],
+      spine: [running ? 0.36 : 0.1, 0.12 * swing * power, 0],
       chest: [0.06, 0.24 * swing * power, 0],
-      head: [-0.16 - 0.16 * power, -0.14 * swing * power, 0],
+      head: [running ? -0.34 : -0.12, -0.14 * swing * power, 0],
       legL: [-0.12 - reach * swing, 0, 0.04], legR: [-0.12 + reach * swing, 0, -0.04],
       shinL: [fold(Math.cos(stride + 0.5)), 0, 0], shinR: [fold(-Math.cos(stride + 0.5)), 0, 0],
       footL: [-0.1 + 0.35 * Math.max(0, -swing) * power, 0, 0], footR: [-0.1 + 0.35 * Math.max(0, swing) * power, 0, 0],
       armL: [0.08 + 0.95 * swing * power, 0, holding ? 0.55 : 0.2], armR: [0.08 - 0.95 * swing * power, 0, holding ? -0.55 : -0.2],
-      foreL: [-1.35 - 0.3 * swing, 0, 0], foreR: [-1.35 + 0.3 * swing, 0, 0],
+      foreL: [-bent - 0.3 * swing, 0, 0], foreR: [-bent + 0.3 * swing, 0, 0],
     },
     mouth: 0.18 + 0.12 * power, brow: -0.25,
   }
