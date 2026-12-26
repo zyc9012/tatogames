@@ -1,5 +1,5 @@
 import type { Level } from '../ai/brain.ts'
-import type { PlayerId, TeamId } from '../simulation/roster.ts'
+import type { PlayerId, SkillId, TeamId } from '../simulation/roster.ts'
 
 const en = {
   first: 'Hoop', second: 'Ruckus', tagline: '2-on-2 at the bottom of a drained pool',
@@ -10,6 +10,7 @@ const en = {
   teams: { puddle: 'Puddle Jumpers', deep: 'Deep Enders' } as Record<TeamId, string>,
   players: { juno: 'Juno', bram: 'Bram', sable: 'Sable', moss: 'Moss' } as Record<PlayerId, string>,
   roles: { juno: 'Quick guard', bram: 'Immovable big', sable: 'Deep shooter', moss: 'Bruiser' } as Record<PlayerId, string>,
+  skills: { skip: 'Skipping Stone', cannonball: 'Cannonball', cloudburst: 'Cloudburst', undertow: 'Undertow' } as Record<SkillId, string>,
   speed: 'Speed', power: 'Power', touch: 'Shooting',
   rating: (name: string, value: number) => `${name}: ${value} of 5`,
 
@@ -17,17 +18,16 @@ const en = {
   levels: { chill: 'Chill', scrappy: 'Scrappy', ruthless: 'Ruthless' } as Record<Level, string>,
   record: (wins: number, best: number) => wins ? `Wins ${wins}  ·  Best margin +${best}` : 'No wins at this level yet',
 
-  move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', cannonball: 'Cannonball', pass: 'Pass', spin: 'Spin',
+  move: 'Walk', run: 'Hold to run', shoot: 'Shoot', dunk: 'Dunk', pass: 'Pass', spin: 'Spin',
   jump: 'Jump', change: 'Switch', shove: 'Shove', stick: 'Move with this stick',
   touchTip: 'Drag on the left to walk, all the way out to run',
 
   go: 'Go!', perfect: 'Perfect!', early: 'Too early', late: 'Too late',
   calls: {
     dunk: 'Dunk!', oop: 'Alley-oop!', cannonball: 'Cannonball!', three: 'From deep!', basket: 'Bucket!',
-    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', charged: 'Cannonball ready!', overtime: 'Next basket wins!',
+    block: 'Stuffed!', ankles: 'Spun out!', slam: 'Into the tiles!', steal: 'Picked off!', overtime: 'Next basket wins!',
   },
   scored: (name: string, points: number, home: number, away: number) => `${name} scores ${points}. ${home} to ${away}.`,
-  meter: (team: string, percent: number) => `${team} Cannonball meter: ${percent}%`,
   overtime: 'Next basket',
 
   paused: 'Match paused', won: 'You win!', lost: 'You lose', resume: 'Resume', retry: 'Play again', menu: 'Main menu',
@@ -44,7 +44,9 @@ const en = {
   oopHelp: 'Pass to a teammate who is open near the hoop for an alley-oop.',
   ruckus: 'Ruckus',
   shoveHelp: 'A shove on the run knocks the ball loose. From standing it only rocks a steady player back, but shove them again while they stumble and they lose it. Running into the wall floors anyone. Spin just as a shove arrives and the shover stumbles instead.',
-  meterHelp: 'Shoves, blocks, assists and big plays fill your meter. When it is full, press Shoot while running at the hoop from inside the arc for a Cannonball: it cannot be stopped, flattens anyone under the hoop and is worth 3.',
+  skillsTitle: 'Skills',
+  runUpHelp: 'Run three steps with the ball and press Shoot on the third to use your player’s own skill. The ring under them lights up with each step. Miss the moment and you take a normal shot instead.',
+  skillsHelp: 'Skipping Stone (Juno) skips off the floor and under raised hands, but anyone in its path can pick it off. Cannonball (Bram) cannot be blocked and flattens everyone under the hoop. Cloudburst (Sable) falls out of the sky, so jump as it drops to swat it away. Undertow (Moss) charges through anyone in front of him, but he cannot turn: step aside, then shove him.',
   shortcuts: 'P / Esc to pause  ·  R to restart while paused',
 
   storage: 'Local storage is unavailable. Your progress may not be saved.',
@@ -61,6 +63,7 @@ const zh: typeof en = {
   teams: { puddle: '踩水队', deep: '深水队' },
   players: { juno: '朱诺', bram: '布拉姆', sable: '夜貂', moss: '阿苔' },
   roles: { juno: '快速后卫', bram: '铁塔中锋', sable: '远投手', moss: '硬汉前锋' },
+  skills: { skip: '打水漂', cannonball: '炸弹扣篮', cloudburst: '倾盆雨', undertow: '暗流' },
   speed: '速度', power: '力量', touch: '投篮',
   rating: (name, value) => `${name}：${value} / 5`,
 
@@ -68,17 +71,16 @@ const zh: typeof en = {
   levels: { chill: '悠闲', scrappy: '难缠', ruthless: '无情' },
   record: (wins, best) => wins ? `胜 ${wins} 场 · 最大分差 +${best}` : '此难度尚未取胜',
 
-  move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', cannonball: '炸弹扣', pass: '传球', spin: '转身',
+  move: '行走', run: '按住跑动', shoot: '投篮', dunk: '扣篮', pass: '传球', spin: '转身',
   jump: '起跳', change: '换人', shove: '推人', stick: '拖动摇杆移动',
   touchTip: '在左侧拖动行走，推到边缘跑动',
 
   go: '开始！', perfect: '完美出手！', early: '出手太早', late: '出手太晚',
   calls: {
     dunk: '扣篮！', oop: '空中接力！', cannonball: '炸弹扣篮！', three: '远投命中！', basket: '进球！',
-    block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', charged: '炸弹扣篮就绪！', overtime: '下一球定胜负！',
+    block: '盖帽！', ankles: '晃倒了！', slam: '撞上瓷砖！', steal: '抢断！', overtime: '下一球定胜负！',
   },
   scored: (name, points, home, away) => `${name}得 ${points} 分，比分 ${home} 比 ${away}。`,
-  meter: (team, percent) => `${team}炸弹扣篮能量：${percent}%`,
   overtime: '一球定胜负',
 
   paused: '比赛暂停', won: '你赢了！', lost: '你输了', resume: '继续比赛', retry: '再来一场', menu: '返回主菜单',
@@ -95,7 +97,9 @@ const zh: typeof en = {
   oopHelp: '队友在篮下无人防守时传球给他，可打出空中接力。',
   ruckus: '混战',
   shoveHelp: '跑动中推人能把球撞掉。站着推只会让站稳的对手后退，但趁他踉跄时再推一次，球就会掉。把人推到墙上会直接撞倒。在对方推来的瞬间转身，踉跄的就是他。',
-  meterHelp: '推人、盖帽、助攻和精彩表现都会积攒能量。能量满后，在三分线内冲向篮筐时按投篮，可使出炸弹扣篮：无法阻挡，震倒篮下所有对手，并得 3 分。',
+  skillsTitle: '绝招',
+  runUpHelp: '持球跑三步，在第三步落地时按投篮，就能使出球员的绝招。脚下的圆环每跑一步亮一段。错过时机则只是普通投篮。',
+  skillsHelp: '打水漂（朱诺）：球贴地弹起，从举起的手下穿过，但站在路线上的人可以断下。炸弹扣篮（布拉姆）：无法阻挡，震倒篮下所有人。倾盆雨（夜貂）：球从高空落下，看准落点起跳就能扇掉。暗流（阿苔）：撞开正前方的所有人，但他不能转弯，闪到一旁再推他。',
   shortcuts: 'P / Esc 暂停 · 暂停时按 R 重新开始',
 
   storage: '本地存储不可用，进度可能无法保存。',

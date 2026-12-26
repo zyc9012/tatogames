@@ -2,7 +2,7 @@ import type { Point } from './ball.ts'
 import { heading, hoopDistance, hoopX, rimHeight, shotValue } from './court.ts'
 import type { Match } from './match.ts'
 import type { Input, Leap, Player } from './player.ts'
-import { offered, spread } from './shooting.ts'
+import { dunkRange, spread } from './shooting.ts'
 
 // The share of an alley-oop leap at which the ball reaches the player's hands.
 const meet = 0.7
@@ -84,22 +84,16 @@ export function pass(match: Match, player: Player) {
   if (match.human && player.side === 0) match.control = mate.index
 }
 
-export function shoot(match: Match, player: Player, input: Input) {
-  const hoop = hoopOf(player)
-  const toward = (input.x * (hoop.x - player.x) + input.z * (hoop.z - player.z)) / Math.max(player.distance(hoop), 0.01)
-  const choice = offered(match, player, toward)
-
-  if (choice === 'shoot') {
+export function shoot(match: Match, player: Player) {
+  if (player.distance(hoopOf(player)) >= dunkRange(player)) {
     player.jump('shoot')
     match.cue('jump', player)
     return
   }
 
-  const cannonball = choice === 'cannonball'
-  if (cannonball) match.charge[player.side] = 0
   player.begin('dunk')
-  player.leap = plan(player, cannonball)
-  match.cue('leap', player, cannonball ? 1 : 0)
+  player.leap = plan(player, false)
+  match.cue('leap', player)
 }
 
 export function release(match: Match, player: Player) {
@@ -110,7 +104,7 @@ export function release(match: Match, player: Player) {
   const sigma = spread(match, player, late)
 
   match.drop(player)
-  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late }
+  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late, skill: null }
 
   ball.launch({
     x: hoop.x + random.normal() * sigma,

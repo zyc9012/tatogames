@@ -2,7 +2,7 @@ import { ballRadius } from '../simulation/ball.ts'
 import { halfWidth, heading, hoopDistance, hoopX, other } from '../simulation/court.ts'
 import type { Match } from '../simulation/match.ts'
 import { gravity, idle, type Input, type Player } from '../simulation/player.ts'
-import { cannonballRange, dunkRange, expected } from '../simulation/shooting.ts'
+import { dunkRange, expected, ready } from '../simulation/shooting.ts'
 
 export type Level = 'chill' | 'scrappy' | 'ruthless'
 interface Spot { x: number; z: number }
@@ -20,14 +20,16 @@ export interface Skill {
   // Metres given to a handler outside, and the chance to step up and press instead.
   sag: number
   press: number
+  // Chance to use a skill when the run-up allows it.
+  flair: number
   // Scales top speed.
   pace: number
 }
 
 export const skills: Record<Level, Skill> = {
-  chill: { reaction: 0.4, timing: 0.12, shove: 0.3, dodge: 0.12, contest: 0.35, sag: 2.2, press: 0.2, pace: 0.88 },
-  scrappy: { reaction: 0.26, timing: 0.08, shove: 0.7, dodge: 0.3, contest: 0.6, sag: 1.8, press: 0.35, pace: 0.96 },
-  ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, pace: 1 },
+  chill: { reaction: 0.4, timing: 0.12, shove: 0.3, dodge: 0.12, contest: 0.35, sag: 2.2, press: 0.2, flair: 0.3, pace: 0.88 },
+  scrappy: { reaction: 0.26, timing: 0.08, shove: 0.7, dodge: 0.3, contest: 0.6, sag: 1.8, press: 0.35, flair: 0.5, pace: 0.96 },
+  ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, flair: 0.75, pace: 1 },
 }
 
 // Places to get open, as metres from the hoop and radians off the court's long axis.
@@ -53,6 +55,8 @@ export class Brain {
   private answered = false
   private onBall = false
   private pressing = false
+  // Decided once per run-up.
+  private showing: boolean | null = null
 
   constructor(match: Match, me: Player, skill: Skill) {
     this.match = match
@@ -117,6 +121,11 @@ export class Brain {
 
     const threatened = gap < 1.3 && !guard.cooldown && Math.abs(guard.offAxis(me)) < 1
     if (threatened && !me.cooldown && this.chance(skill.dodge, dt)) return { ...run, shove: true }
+    if (!me.primed) this.showing = null
+    else if (ready(me)) {
+      this.showing ??= random.next() < skill.flair
+      if (this.showing) return { ...run, shoot: true }
+    }
     if (this.wait > 0) return run
     this.wait = 0.12
 
@@ -125,9 +134,8 @@ export class Brain {
       return { ...run, shoot: true }
     }
 
-    // Finish at the rim, and don't sit on a full meter.
+    // Finish at the rim.
     const open = match.lane(me, hoop)
-    if (match.charge[me.side] >= 1 && range < cannonballRange - 0.3) return shoot()
     if (range < dunkRange(me) - 0.1 && (open > 0.7 || random.next() < 0.3 + 0.15 * this.held)) return shoot()
 
     const mate = match.mate(me)
@@ -208,6 +216,7 @@ export class Brain {
     const mate = match.mate(me)
     const goal = { x: heading(handler.side) * hoopX, z: 0 }
     const range = handler.distance(goal)
+    if (handler.action === 'charge') return this.sidestep(dt, handler)
 
     // Stay between the ball and the hoop. Outside, mostly give ground and sometimes press.
     if (this.roam <= 0) {
@@ -254,6 +263,20 @@ export class Brain {
     })
   }
 
+  // Gets out of the way of a charge, then shoves it from the side, where it has no guard.
+  private sidestep(dt: number, handler: Player): Input {
+    const { me, skill } = this
+    this.alert += dt
+    if (this.alert < skill.reaction) return idle
+
+    const side = Math.sin(handler.offAxis(me)) * handler.distance(me)
+    if (me.distance(handler) < 1.1 && Math.abs(side) > 0.6 && !me.cooldown && this.chance(skill.shove * 6, dt)) {
+      return this.go(handler, { shove: true })
+    }
+    const away = side < 0 ? -1.4 : 1.4
+    return this.go({ x: me.x + Math.cos(handler.facing) * away, z: me.z - Math.sin(handler.facing) * away })
+  }
+
   // Seconds until this player could get a hand to the free ball, and where.
   private meeting(player: Player) {
     const { ball } = this.match
@@ -276,6 +299,17 @@ export class Brain {
         return first ? this.go(this.meeting(me).point) : this.go({ x: heading(me.side) * 2, z: me.index % 2 ? 2.4 : -2.4 })
       }
       return this.go({ x: heading(other(me.side)) * (hoopX - 3), z: me.index % 2 ? 1.2 : -1.2 })
+    }
+
+    // Stay put when a Skipping Stone is about to come past, to pick it off low down.
+    if (ball.hop && match.shot?.by.side !== me.side && me.distance(ball.hop.from) < 0.8) return this.go(ball.hop.from)
+
+    // A Cloudburst hangs long enough to get under the hoop and go up as it drops.
+    if (match.shot?.skill === 'cloudburst' && !ball.touched) {
+      const end = heading(match.shot.by.side) * hoopX
+      const top = me.traits.height * 1.27 + me.jumpSpeed ** 2 / (2 * gravity)
+      const due = match.shot.by.side !== me.side && ball.vy < 0 && ball.at(me.apex).y < top && me.distance({ x: end, z: 0 }) < 0.9
+      return this.go({ x: end - Math.sign(end) * 0.45, z: me.index % 2 ? 0.4 : -0.4 }, { shoot: due && this.chance(1 + 8 * skill.contest, dt) })
     }
 
     // Box out in front of the rim while a shot is in the air.

@@ -4,7 +4,8 @@ export const ballRadius = 0.17
 export const ballGravity = 10.5
 
 export type Flight = 'loose' | 'pass' | 'shot'
-export type Surface = 'floor' | 'wall' | 'rim' | 'board'
+// 'skim' is a planned skip off the floor in the middle of a shot.
+export type Surface = 'floor' | 'wall' | 'rim' | 'board' | 'skim'
 export type Hit = (surface: Surface, speed: number) => void
 
 export interface Point { x: number; y: number; z: number }
@@ -22,6 +23,8 @@ export class Ball {
   age = 0
   // Whether it has hit anything since then, so a swish can be told apart.
   touched = false
+  // A skip off the floor planned for the middle of a shot, and where it flies on to.
+  hop: { from: Point; to: Point; seconds: number } | null = null
 
   // Seconds of drag left while the net slows a made shot.
   private net = 0
@@ -43,6 +46,7 @@ export class Ball {
     this.flight = flight
     this.age = 0
     this.touched = false
+    this.hop = null
     this.net = 0
     this.stuck = 0
   }
@@ -114,6 +118,13 @@ export class Ball {
     if (this.vy >= 0) return
 
     const speed = -this.vy
+    if (this.hop) {
+      const { to, seconds } = this.hop
+      this.launch(to, seconds, 'shot')
+      hit('skim', speed)
+      return
+    }
+
     const bounces = speed > 0.9
     const grip = bounces ? 0.88 : Math.exp(-1.2 * dt)
     this.vy = bounces ? speed * 0.74 : 0

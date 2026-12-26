@@ -128,18 +128,21 @@ export function buildMarker() {
   arrow.lineTo(0.16, -0.6)
   arrow.closePath()
 
-  // Laid flat, the shape's -y becomes +z, which is the way the player faces.
-  const ring = new Mesh(
-    mergeGeometries([flat(new RingGeometry(0.46, 0.56, 48)), flat(new ShapeGeometry(arrow))]),
-    new MeshBasicMaterial({ color: 0xffe04d, transparent: true, opacity: 0.95, depthWrite: false }),
-  )
+  // Three arcs light up with the steps of a run-up. Laid flat, the arrow's -y
+  // becomes +z, which is the way the player faces.
+  const paint = () => new MeshBasicMaterial({ color: 0xffe04d, transparent: true, opacity: 0.95, depthWrite: false })
+  const third = Math.PI * 2 / 3
+  const arcs = [0, 1, 2].map(i => new Mesh(flat(new RingGeometry(0.46, 0.57, 18, 1, -Math.PI / 2 + i * third + 0.07, third - 0.14)), paint()))
+  const pointer = new Mesh(flat(new ShapeGeometry(arrow)), paint())
+  const ring = new Group()
+  ring.add(...arcs, pointer)
+  for (const part of [...arcs, pointer]) part.renderOrder = 1
   ring.position.y = 0.025
-  ring.renderOrder = 1
 
   const chevron = new Mesh(new ConeGeometry(0.13, 0.2, 4), new MeshBasicMaterial({ color: 0xffe04d }))
   chevron.rotation.x = Math.PI
   group.add(ring, chevron)
-  return { group, ring, chevron }
+  return { group, ring, arcs, pointer, chevron }
 }
 
 // A thin dashed ring, so the teammate reads differently by shape as well as color.

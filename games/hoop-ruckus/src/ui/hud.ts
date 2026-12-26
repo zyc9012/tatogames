@@ -1,6 +1,7 @@
 import type { Cue, Match } from '../simulation/match.ts'
-import type { Player, Stats } from '../simulation/player.ts'
+import type { Stats } from '../simulation/player.ts'
 import { rival } from '../simulation/roster.ts'
+import { offered } from '../simulation/shooting.ts'
 import type { Words } from './locale.ts'
 
 const element = (id: string) => document.getElementById(id)!
@@ -60,7 +61,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
       break
     }
     case 'dunk': flash(`${cue.power ? calls.oop : calls.dunk} +2`, toneOf(match, player!.side)); break
-    case 'cannonball': flash(`${calls.cannonball} +3`, `${toneOf(match, player!.side)} big`); break
+    case 'cannonball': flash(`${calls.cannonball} +2`, `${toneOf(match, player!.side)} big`); break
     case 'score': {
       const side = cue.power
       if (player?.action !== 'hang') flash(`${cue.points === 3 ? calls.three : calls.basket} +${cue.points}`, toneOf(match, side))
@@ -72,27 +73,18 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'ankles': flash(calls.ankles, toneOf(match, player!.side)); break
     case 'slam': flash(calls.slam, toneOf(match, player!.side === 0 ? 1 : 0)); break
     case 'steal': flash(calls.steal, toneOf(match, player!.side)); break
-    case 'charged': if (match.human && cue.power === 0) flash(calls.charged, 'perfect'); break
+    case 'skill': if (player!.traits.skill !== 'cannonball') flash(`${t.skills[player!.traits.skill]}!`, toneOf(match, player!.side)); break
     case 'overtime': flash(calls.overtime, 'perfect big'); break
   }
 }
 
-export function updateHud(match: Match, t: Words, project: (x: number, y: number, z: number) => { x: number; y: number }, inRange: (player: Player) => 'shoot' | 'dunk' | 'cannonball') {
+export function updateHud(match: Match, t: Words, project: (x: number, y: number, z: number) => { x: number; y: number }) {
   match.score.forEach((points, i) => {
     const side = sides[i]!
     const team = i === 0 ? match.home : rival(match.home)
     side.dataset.team = team
     set(side.querySelector('.name')!, t.teams[team])
     set(side.querySelector('.score')!, String(points))
-
-    const percent = Math.floor(match.charge[i]! * 100)
-    const meter = side.querySelector<HTMLElement>('.meter')!
-    if (meter.getAttribute('aria-valuenow') !== String(percent)) {
-      meter.setAttribute('aria-valuenow', String(percent))
-      meter.setAttribute('aria-label', t.meter(t.teams[team], percent))
-      meter.style.setProperty('--fill', `${percent}%`)
-      meter.classList.toggle('full', percent === 100)
-    }
   })
 
   set(clock, match.overtime ? t.overtime : time(match.clock))
@@ -105,13 +97,14 @@ export function updateHud(match: Match, t: Words, project: (x: number, y: number
   // The three action buttons do different jobs with and without the ball.
   const me = match.players[match.control]!
   const holding = match.holder === me
+  const offer = offered(me)
   const labels = holding
-    ? { pass: t.pass, shoot: t[inRange(me)], shove: t.spin }
+    ? { pass: t.pass, shoot: offer === 'skill' ? t.skills[me.traits.skill] : t[offer], shove: t.spin }
     : { pass: t.change, shoot: t.jump, shove: t.shove }
   for (const [action, items] of Object.entries(hints)) {
     for (const item of items) set(item, labels[action as keyof typeof labels])
   }
-  document.body.classList.toggle('charged', holding && labels.shoot === t.cannonball)
+  document.body.classList.toggle('primed', holding && offer === 'skill')
 
   // A jump-shot gauge beside the shooter: the marker climbs through the bright band at the top of the jump.
   const shooting = match.human && holding && me.action === 'shoot'

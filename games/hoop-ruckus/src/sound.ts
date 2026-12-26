@@ -211,7 +211,9 @@ export function play(cue: Cue) {
     case 'block': tone(out, 'square', 300, 90, now, 0.13, 0.2); hiss(out, 'lowpass', 2400, 400, now, 0.12, 0.5); roar(0.2, 0.7); break
     case 'ankles': [660, 550, 440].forEach((f, i) => tone(out, 'triangle', f, f * 0.94, now + i * 0.07, 0.11, 0.2)); roar(0.17, 0.6); break
     case 'steal': tone(out, 'triangle', 620, 930, now, 0.12, 0.18); break
-    case 'charged': [587, 740, 880, 1175].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.06, 0.24, 0.17)); break
+    case 'step': { const f = [440, 554, 880][power - 1]!; tone(out, 'triangle', f, f, now, power === 3 ? 0.2 : 0.08, power === 3 ? 0.2 : 0.12); break }
+    case 'skill': [587, 880, 1175].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.045, 0.2, 0.17)); hiss(out, 'bandpass', 700, 3200, now, 0.3, 0.3); break
+    case 'skim': tone(out, 'sine', 420, 900, now, 0.12, 0.3); hiss(out, 'highpass', 2600, 4800, now, 0.18, 0.3); break
     case 'dunk':
       tone(out, 'sine', 120, 38, now, 0.26, 0.85)
       for (const f of [410, 655, 1090]) tone(out, 'triangle', f, f * 0.97, now, 0.42, 0.13)

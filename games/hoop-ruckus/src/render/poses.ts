@@ -162,6 +162,16 @@ function dunk({ t, length, cannonball }: Motion): Pose {
   }
 }
 
+// Head down and shoulder first, with the ball tucked away.
+function barge(motion: Motion): Pose {
+  const base = run({ ...motion, running: true, speed: 8, stride: motion.clock * 22 })
+  return {
+    ...base,
+    joints: { ...base.joints, spine: [0.6, 0.25, 0], chest: [0.3, 0.2, 0], head: [-0.6, -0.3, 0] },
+    mouth: 0.9, brow: -1,
+  }
+}
+
 function hang({ t }: Motion): Pose {
   const sway = Math.exp(-t * 3) * Math.sin(t * 15)
   return {
@@ -238,6 +248,7 @@ export function poseFor(motion: Motion): Pose {
   switch (motion.action) {
     case 'dunk': return dunk(motion)
     case 'hang': return hang(motion)
+    case 'charge': return barge(motion)
     case 'shove': return shove(motion)
     case 'spin': return spin(motion)
     case 'stagger': return stagger(motion)

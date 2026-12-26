@@ -10,6 +10,7 @@ import { heading, hoopX } from '../simulation/court.ts'
 import type { Cue, Match } from '../simulation/match.ts'
 import { lasts, type Player } from '../simulation/player.ts'
 import { roster, teams, type PlayerId, type TeamId } from '../simulation/roster.ts'
+import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
 import { buildFloat, buildMarker, buildMateMarker, Particles, Shockwaves, Trail } from './effects.ts'
 import { buildFigure } from './figure.ts'
@@ -267,8 +268,15 @@ export class View {
       case 'pass': case 'lob':
         this.actors[cue.player!.traits.id].passed = 0
         break
-      case 'charged':
-        particles.burst({ x: cue.x, y: 1, z: cue.z }, 14, kitColors[team], { size: 0.06, up: 4, out: 1.6, life: 0.7 })
+      case 'skill':
+        waves.add(cue.x, cue.z, 1.5, 0x8ff5ff)
+        particles.burst({ ...floor, y: 0.5 }, 16, [...water, ...kitColors[team]], { size: 0.065, up: 3.4, out: 2.2, life: 0.6 })
+        this.cheer = Math.max(this.cheer, 0.6)
+        this.hot = true
+        break
+      case 'skim':
+        waves.add(cue.x, cue.z, 1.1, 0xc9f8f6)
+        particles.burst(floor, 20, water, { size: 0.07, up: 4.2, out: 1.8, life: 0.6, weight: 12 })
         break
       case 'buzzer': this.cheer = 1; break
     }
@@ -296,8 +304,14 @@ export class View {
 
     const flying = !holder && ball.flight === 'shot' && !ball.touched
     const cannonball = match.players.some(player => player.leap?.cannonball)
-    if (!flying && !cannonball) this.hot = false
-    this.trail.update(dt, this.hot ? this.ball.position : null, cannonball ? 0x8fe9ee : 0xffd23d)
+    const surging = match.players.some(player => player.action === 'charge')
+    const skill = match.shot?.skill ?? null
+    if (!flying && !cannonball && !surging) this.hot = false
+    // A Cloudburst sheds rain all the way down.
+    if (flying && skill === 'cloudburst' && ball.vy < 1 && dt > 0) {
+      this.particles.burst(this.ball.position, 2, water, { size: 0.05, up: 0.4, out: 0.7, life: 0.5, weight: 6 })
+    }
+    this.trail.update(dt, this.hot ? this.ball.position : null, cannonball || surging || skill ? 0x8fe9ee : 0xffd23d)
 
     this.markers(match, lag)
     this.particles.mesh.visible = this.waves.group.visible = true
@@ -394,19 +408,21 @@ export class View {
   }
 
   private markers(match: Match, lag: number) {
-    const { group, ring, chevron } = this.marker
+    const { group, ring, arcs, pointer, chevron } = this.marker
     const me = match.players[match.control]!
     const mate = match.mate(me)
     const shown = match.human && match.winner === null
     group.visible = this.mate.visible = shown
     if (!shown) return
 
-    const charged = match.charge[me.side] >= 1
-    const pulse = reduceMotion.matches ? 1 : 1 + 0.06 * Math.sin(this.clock * (charged ? 12 : 5))
+    const holding = match.holder === me
+    const primed = holding && ready(me)
+    const pulse = reduceMotion.matches ? 1 : 1 + 0.06 * Math.sin(this.clock * (primed ? 26 : 5))
     group.position.set(me.x + me.vx * lag, 0, me.z + me.vz * lag)
     ring.rotation.y = me.facing
     ring.scale.setScalar(pulse)
-    ring.material.color.set(charged ? 0x8ff5ff : 0xffe04d)
+    arcs.forEach((arc, i) => arc.material.color.set(holding && i < me.steps ? 0x3fe0f5 : 0xffe04d))
+    pointer.material.color.set(primed ? 0x3fe0f5 : 0xffe04d)
     chevron.position.y = me.y + me.traits.height * 1.02 + 0.5 + (reduceMotion.matches ? 0 : 0.05 * Math.sin(this.clock * 5))
     this.mate.position.set(mate.x + mate.vx * lag, 0.024, mate.z + mate.vz * lag)
   }

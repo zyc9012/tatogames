@@ -3,7 +3,7 @@ import { heading, hoopX, type Side } from './court.ts'
 import type { Traits } from './roster.ts'
 
 export type Action =
-  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'shove' | 'spin' | 'stagger' | 'down' | 'rise'
+  'free' | 'pass' | 'jump' | 'shoot' | 'dunk' | 'hang' | 'charge' | 'shove' | 'spin' | 'stagger' | 'down' | 'rise'
 
 export interface Input { x: number; z: number; run: boolean; shoot: boolean; pass: boolean; shove: boolean }
 export const idle: Input = { x: 0, z: 0, run: false, shoot: false, pass: false, shove: false }
@@ -12,6 +12,9 @@ export const idle: Input = { x: 0, z: 0, run: false, shoot: false, pass: false, 
 export const gravity = 22
 // How much faster running is than walking.
 const runRatio = 1.4
+// Metres per running step, and how far past the third one a skill can still be fired.
+const stepLength = 1.25
+const grace = 2.1
 export const playerRadius = 0.34
 
 // Seconds each grounded action lasts before control returns.
@@ -20,7 +23,7 @@ export const lasts = { pass: 0.2, shove: 0.42, spin: 0.38, stagger: 0.55, down: 
 // How much of a player's speed they can steer with, and how quickly (m/s²).
 const control: Record<Action, readonly [number, number]> = {
   free: [1, 42], pass: [0.75, 30], spin: [1.18, 46], jump: [1, 6], shoot: [0.6, 5],
-  dunk: [0, 0], hang: [0, 0], shove: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
+  dunk: [0, 0], hang: [0, 0], charge: [0, 0], shove: [0, 13], stagger: [0, 10], down: [0, 8], rise: [0, 20],
 }
 
 export interface Stats {
@@ -80,6 +83,8 @@ export class Player {
   struck = false
   // Running rather than walking. A jump remembers how it was started.
   running = false
+  // Metres covered since the run began, or since the last chance to use a skill passed.
+  runUp = 0
   // Speed over the floor at take-off, which the jump carries through the air.
   private launch = 0
   // Whether the last shove began at a run. Those hit harder.
@@ -100,6 +105,15 @@ export class Player {
 
   get walkSpeed() {
     return this.topSpeed / runRatio
+  }
+
+  get steps() {
+    return Math.min(3, Math.floor(this.runUp / stepLength))
+  }
+
+  // Whether the third step has just landed.
+  get primed() {
+    return this.steps === 3
   }
 
   get jumpSpeed() {
@@ -173,6 +187,12 @@ export class Player {
     this.x += this.vx * dt
     this.z += this.vz * dt
 
+    // Keep counting steps while running. A missed chance starts the count again.
+    if (this.running) {
+      this.runUp += Math.hypot(this.vx, this.vz) * dt
+      if (this.runUp > stepLength * 3 + grace) this.runUp = 0
+    } else if (!flying) this.runUp = 0
+
     // Run in the direction of travel, square up for a shot, and otherwise watch the play.
     let aim = this.facing
     if (this.action === 'shoot') aim = this.bearing({ x: heading(this.side) * hoopX, z: 0 })
@@ -216,7 +236,7 @@ export class Player {
       return place(0.16 * (1 - swing), height * (1.06 + 0.07 * Math.sin(swing * Math.PI)), -0.1 + 0.72 * swing)
     }
 
-    if (this.action === 'spin' || this.action === 'stagger') return place(0.1, height * 0.55, 0.32)
+    if (this.action === 'spin' || this.action === 'stagger' || this.action === 'charge') return place(0.1, height * 0.55, 0.32)
     if (this.y > 0) return place(0.05, height * 0.86, 0.3)
 
     // The ball speeds up on the way down and leaves the floor just as fast.

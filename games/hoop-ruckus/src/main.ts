@@ -6,7 +6,6 @@ import { profile, recordResult, save, storageError } from './profile.ts'
 import { View } from './render/view.ts'
 import { Match } from './simulation/match.ts'
 import { roster, rival, teams } from './simulation/roster.ts'
-import { offered } from './simulation/shooting.ts'
 import { enableSound, play, playGroove } from './sound.ts'
 import { controls, release } from './ui/controls.ts'
 import { announce, clearHud, showResults, updateHud } from './ui/hud.ts'
@@ -65,6 +64,8 @@ function choices() {
     name.textContent = t.players[id]
     const role = document.createElement('span')
     role.textContent = t.roles[id]
+    const skill = document.createElement('em')
+    skill.textContent = t.skills[traits.skill]
     const stats = document.createElement('div')
     stats.className = 'stats'
 
@@ -77,7 +78,7 @@ function choices() {
       bar.setAttribute('aria-label', t.rating(t[key], traits[key]))
       stats.append(stat, bar)
     }
-    item.append(name, role, stats)
+    item.append(name, role, skill, stats)
     return item
   }))
 
@@ -128,7 +129,7 @@ function draw(now: number, dt: number) {
     return
   }
   view.play(match, dt)
-  updateHud(match, words[language], (x, y, z) => view.project(x, y, z), player => offered(match, player))
+  updateHud(match, words[language], (x, y, z) => view.project(x, y, z))
 }
 
 function show(next: Mode) {

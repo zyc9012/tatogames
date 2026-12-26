@@ -1,30 +1,43 @@
 import type { Match } from './match.ts'
-import { heading, hoopX, shotValue } from './court.ts'
+import { hoopDistance, shotValue } from './court.ts'
 import type { Player } from './player.ts'
+import type { SkillId } from './roster.ts'
 
 // How wide the ball can miss the center of the rim and still drop cleanly.
 const forgiveness = 0.17
 
-// Dunks need a running start from further out. A full meter stretches the range to the arc.
+// Dunks need a running start from further out.
 export function dunkRange(player: Player) {
   const walk = player.walkSpeed * 0.85
   const run = Math.min(1, Math.max(0, (Math.hypot(player.vx, player.vz) - walk) / (player.topSpeed * 0.9 - walk)))
   return 1.05 + (0.45 + 0.1 * player.traits.hops) * run
 }
-export const cannonballRange = 6
 
-// What pressing shoot would do from here. `toward` is how directly the player is
-// steering at the hoop, from -1 to 1; the label uses their momentum instead.
-export function offered(match: Match, player: Player, toward?: number): 'shoot' | 'dunk' | 'cannonball' {
-  const hoop = { x: heading(player.side) * hoopX, z: 0 }
-  const range = player.distance(hoop)
-  const close = range < dunkRange(player)
-  const speed = Math.hypot(player.vx, player.vz)
-  const aim = toward ?? (speed > 1 ? (player.vx * (hoop.x - player.x) + player.vz * (hoop.z - player.z)) / (speed * Math.max(range, 0.01)) : 0)
-
-  if (match.charge[player.side] >= 1 && range < cannonballRange && (aim > 0.3 || close)) return 'cannonball'
-  return close ? 'dunk' : 'shoot'
+// Metres from the hoop within which each skill makes sense.
+const reach: Record<SkillId, readonly [number, number]> = {
+  skip: [2.6, 12], cannonball: [0, 7], cloudburst: [3, 10], undertow: [2.4, 7.5],
 }
+
+export function ready(player: Player) {
+  const [near, far] = reach[player.traits.skill]
+  const range = hoopDistance(player.side, player.x, player.z)
+  return player.primed && range >= near && range <= far
+}
+
+// What pressing shoot would do from here.
+export function offered(player: Player): 'shoot' | 'dunk' | 'skill' {
+  if (ready(player)) return 'skill'
+  return hoopDistance(player.side, player.x, player.z) < dunkRange(player) ? 'dunk' : 'shoot'
+}
+
+// How far a clean, unhurried shot strays: wider from far out, tighter for good shooters.
+function looseness(player: Player) {
+  const distance = hoopDistance(player.side, player.x, player.z)
+  return (0.04 + 0.019 * distance + 0.02 * Math.max(0, distance - 7)) * (1.5 - 0.135 * player.traits.touch)
+}
+
+// A skill ignores defenders and timing, because the run-up has already paid for it.
+export const skillSpread = (player: Player) => looseness(player) * 0.5
 
 // 0 with no defender in the way, up to 1 with one jumping in the shooter's face.
 export function contest(match: Match, shooter: Player) {
@@ -41,15 +54,10 @@ export function contest(match: Match, shooter: Player) {
 // Standard deviation in metres of where the shot crosses the rim. `late` is the
 // release in seconds after the top of the jump; early releases are negative.
 export function spread(match: Match, shooter: Player, late: number) {
-  const distance = shooter.distance({ x: heading(shooter.side) * hoopX, z: 0 })
   const off = Math.abs(late)
-
-  const range = 0.04 + 0.019 * distance + 0.02 * Math.max(0, distance - 7)
-  const skill = 1.5 - 0.135 * shooter.traits.touch
   const timing = off < 0.04 ? 0.52 : 0.78 + 3.6 * off
   const running = 1 + 0.02 * Math.hypot(shooter.vx, shooter.vz)
-
-  return range * skill * timing * running * (1 + 1.15 * contest(match, shooter))
+  return looseness(shooter) * timing * running * (1 + 1.15 * contest(match, shooter))
 }
 
 // Chance that a two-dimensional normal miss stays inside the forgiving part of the rim.

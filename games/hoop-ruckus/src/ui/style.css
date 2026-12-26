@@ -179,6 +179,7 @@ h1:lang(zh) span + span { margin-left: .5em; }
 #squad { list-style: none; padding: 0; margin-top: .5em; display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
 #squad b { display: block; font-size: 1.08em; }
 #squad li > span { font-size: .84em; color: #c6dbe6; }
+#squad em { display: block; font-style: normal; font-weight: 800; font-size: .88em; color: var(--aqua); }
 .stats { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .2em .55em; margin-top: .4em; font-size: .78em; font-weight: 700; }
 .stats i {
   height: .5em;
@@ -267,7 +268,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   align-items: center;
   justify-content: space-between;
   gap: .6em;
-  padding: .35em .9em .95em;
+  padding: .4em .9em;
 }
 
 .side .name { font-weight: 800; line-height: 1.1; }
@@ -288,17 +289,6 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
 
 #clock.last { background: #c8321c; }
 #clock.overtime { font-size: 1em; }
-
-/* Each meter fills like a tank and ripples once a Cannonball is ready. */
-.meter { position: absolute; inset: auto 0 0; height: .62em; background: #132a3f2e; }
-.meter i { display: block; height: 100%; width: var(--fill, 0%); background: #1d8f97; transition: width .25s; }
-.away .meter i { margin-left: auto; }
-.meter.full i {
-  background: repeating-linear-gradient(110deg, #1fb6c4 0 .8em, #7ff0fa .8em 1.6em);
-  background-size: 1.7em 100%;
-  animation: ripple .5s linear infinite;
-}
-@keyframes ripple { to { background-position-x: 1.7em; } }
 
 #call {
   position: absolute;
@@ -383,7 +373,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
   font-weight: 800;
 }
 
-.charged [data-action="shoot"] { color: var(--aqua); }
+.primed .hints [data-action="shoot"] { color: var(--aqua); }
 
 /* Touch stick and buttons */
 #touch { position: absolute; inset: 0; --size: clamp(3.6rem, min(17vw, 17dvh), 5.4rem); }
@@ -438,7 +428,7 @@ body.touch :is(.keys, .hints), body:not(.touch) :is(.touch-tip, #touch) { displa
 [data-hold="shoot"] { right: 0; bottom: 0; width: calc(var(--size) * 1.3); height: calc(var(--size) * 1.3); background: var(--sun); font-size: calc(var(--size) * .24); }
 [data-hold="pass"] { right: calc(var(--size) * 1.42); bottom: 0; }
 [data-hold="shove"] { right: calc(var(--size) * .72); bottom: calc(var(--size) * 1.25); }
-.charged button[data-hold="shoot"] { background: var(--aqua); color: var(--ink); }
+.primed button[data-hold="shoot"] { background: var(--aqua); color: var(--ink); }
 [data-hold].held { background: #fff; transform: scale(.93); }
 
 /* Paused, results and help */
@@ -549,7 +539,6 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .meter.full i { animation: none; }
   #call span { animation-name: fade; }
   @keyframes fade { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } }
 }
