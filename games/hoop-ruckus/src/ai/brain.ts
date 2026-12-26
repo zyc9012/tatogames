@@ -14,6 +14,8 @@ export interface Skill {
   timing: number
   // Shoves and spins per second while a rival is within arm's reach.
   shove: number
+  // Seconds the other side may keep the ball before both defenders close in on it.
+  patience: number
   dodge: number
   // Chance to go up with a shooter or for a rebound.
   contest: number
@@ -29,9 +31,9 @@ export interface Skill {
 }
 
 export const skills: Record<Level, Skill> = {
-  chill: { reaction: 0.4, timing: 0.12, shove: 0.3, dodge: 0.12, contest: 0.35, sag: 2.2, press: 0.2, flair: 0.3, greed: 0.08, pace: 0.88 },
-  scrappy: { reaction: 0.26, timing: 0.08, shove: 0.7, dodge: 0.3, contest: 0.6, sag: 1.8, press: 0.35, flair: 0.5, greed: 0.16, pace: 0.96 },
-  ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, flair: 0.75, greed: 0.26, pace: 1 },
+  chill: { reaction: 0.4, timing: 0.12, shove: 0.3, patience: 10, dodge: 0.12, contest: 0.35, sag: 2.2, press: 0.2, flair: 0.3, greed: 0.08, pace: 0.88 },
+  scrappy: { reaction: 0.26, timing: 0.08, shove: 0.7, patience: 8, dodge: 0.3, contest: 0.6, sag: 1.8, press: 0.35, flair: 0.5, greed: 0.16, pace: 0.96 },
+  ruthless: { reaction: 0.15, timing: 0.045, shove: 1.3, patience: 6, dodge: 0.6, contest: 0.85, sag: 1.5, press: 0.5, flair: 0.75, greed: 0.26, pace: 1 },
 }
 
 // Places to get open, as metres from the hoop and radians off the court's long axis.
@@ -57,6 +59,8 @@ export class Brain {
   private answered = false
   private onBall = false
   private pressing = false
+  // Seconds the other side has kept hold of the ball.
+  private waited = 0
   // Decided once per run-up.
   private showing: boolean | null = null
   // Seconds until the next thought of a raid, and whether one is on.
@@ -75,6 +79,7 @@ export class Brain {
     const { ball, holder } = match
     this.wait -= dt
     this.roam -= dt
+    this.waited = holder && holder.side !== me.side ? this.waited + dt : 0
 
     if (holder === me) return this.attack(dt)
     this.held = 0
@@ -297,10 +302,14 @@ export class Brain {
       }
     }
 
+    // Someone who sits on the ball gets trapped, which leaves their teammate open. Both
+    // defenders walk straight in, because stepping back to a spot would turn them away.
+    const trap = Math.min(1, Math.max(0, (this.waited - skill.patience) / 4))
     const inReach = me.distance(handler) < 1.05 && Math.abs(me.offAxis(handler)) < 0.9
-    if (inReach && !me.cooldown && !handler.shield && handler.action !== 'spin' && this.chance(skill.shove, dt)) {
+    if (inReach && !me.cooldown && !handler.shield && handler.action !== 'spin' && this.chance(skill.shove * (1 + 5 * trap), dt)) {
       return this.go(handler, { shove: true })
     }
+    if (trap) return this.go(handler)
     if (this.onBall) return this.go(front)
 
     // Off the ball, shade between the other rival and the hoop, or help when the lane is open.

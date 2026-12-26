@@ -208,6 +208,21 @@ test('a teammate brings the ball in when the person is nearer but does nothing',
   assert.equal(match.drain().find(cue => cue.type === 'catch')?.player, mate)
 })
 
+test('rivals close in on someone who sits on the ball, even the steadiest player in a corner', () => {
+  for (const level of ['chill', 'scrappy', 'ruthless'] as const) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const match = new Match({ level, seed, home: 'puddle', pick: 1 })
+      match.advance(3 + step)
+      const me = match.players[match.control]!
+      give(match, me, -10.6, 5.6)
+
+      let kept = 0
+      for (; match.holder === me && kept < 60; kept += 0.1) match.advance(0.1)
+      assert.ok(kept < 30, `${level}, seed ${seed}: kept it for ${kept.toFixed(0)} s`)
+    }
+  }
+})
+
 test('a tap between two simulated steps still counts', () => {
   const { match, me } = practice()
   place(me, 0, 0)
