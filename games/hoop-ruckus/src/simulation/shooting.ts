@@ -17,6 +17,9 @@ export function dunkRange(player: Player) {
 // Metres from the hoop within which each skill makes sense.
 const reach: Record<SkillId, readonly [number, number]> = {
   skip: [2.6, 12], cannonball: [0, 7], cloudburst: [3, 10], undertow: [2.4, 7.5],
+  updraft: [2, 8.5], spincycle: [3, 9], rivet: [3, 12], express: [3, 10],
+  creeper: [3, 12], pollen: [0, 10], overdue: [0, 14], topshelf: [1.5, 7.5],
+  encore: [3, 11], sandbag: [0, 12], halftime: [0, 15], bigbell: [2.5, 11],
 }
 
 export function ready(match: Match, player: Player) {

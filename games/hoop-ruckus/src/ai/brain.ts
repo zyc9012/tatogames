@@ -197,7 +197,7 @@ export class Brain {
     if (threatened && !me.cooldown && this.chance(skill.dodge, dt)) return { ...run, shove: true }
     if (!me.primed) this.showing = null
     else if (ready(match, me)) {
-      this.showing ??= random.next() < skill.flair
+      this.showing ??= this.useful && random.next() < skill.flair
       if (this.showing) return { ...run, shoot: true }
     }
     if (this.wait > 0) return run
@@ -229,6 +229,12 @@ export class Brain {
     if (gap > 1.15 && own > this.wanted - 0.1 * this.held) return shoot()
     if (this.held > 6 && range < 7.5) return shoot()
     return run
+  }
+
+  // A skill that only troubles the rivals needs some of them close by.
+  private get useful() {
+    const { match, me } = this
+    return me.traits.skill !== 'pollen' || match.rivals(me).some(rival => rival.standing && me.distance(rival) < 4.2)
   }
 
   // Heads for a point while sliding around anyone standing in the way.
@@ -460,8 +466,14 @@ export class Brain {
       return this.go({ x: heading(other(me.side)) * (hoopX - 3), z: me.index % 2 ? 1.2 : -1.2 })
     }
 
-    // Stay put when a Skipping Stone is about to come past, to pick it off low down.
-    if (ball.hop && match.shot?.by.side !== me.side && me.distance(ball.hop.from) < 0.8) return this.go(ball.hop.from)
+    // Step into the path of a shot along the floor, to pick it off low down.
+    if (ball.leg && ball.leg.to.y < 1 && match.shot?.by.side !== me.side) {
+      const { to } = ball.leg
+      const [dx, dz] = [to.x - ball.x, to.z - ball.z]
+      const along = Math.min(1, Math.max(0, ((me.x - ball.x) * dx + (me.z - ball.z) * dz) / (dx * dx + dz * dz || 1)))
+      const spot = { x: ball.x + dx * along, z: ball.z + dz * along }
+      if (me.distance(spot) < 1.1) return this.go(spot)
+    }
 
     // A Cloudburst hangs long enough to get under the hoop and go up as it drops.
     if (match.shot?.skill === 'cloudburst' && !ball.touched) {

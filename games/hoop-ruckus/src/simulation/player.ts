@@ -48,6 +48,8 @@ export interface Leap {
   // The hoop being dunked on.
   hoop: Hoop
   cannonball: boolean
+  // Walks up through the air one step at a time, to set the ball in gently.
+  stairs: boolean
   // An alley-oop leaves the ground without the ball and meets it on the way.
   oop: boolean
 }

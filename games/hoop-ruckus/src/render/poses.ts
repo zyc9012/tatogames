@@ -43,6 +43,9 @@ export interface Motion {
   holding: boolean
   guarding: boolean
   cannonball: boolean
+  // Climbing steps through the air, and whirling with the ball held out.
+  stairs: boolean
+  whirling: boolean
   // Celebrating after a basket or a win, or dejected after a loss.
   mood: 'none' | 'joy' | 'gloom'
   // Seconds since the last pass, for the follow-through.
@@ -161,6 +164,30 @@ function dunk({ t, length, cannonball }: Motion): Pose {
   }
 }
 
+// Up one unseen step after another, with the ball held high.
+function climb(motion: Motion): Pose {
+  const u = clamp01(motion.t / motion.length)
+  const place = ease((u - 0.86) / 0.14)
+  const base = run({ ...motion, running: false, speed: 4, stride: u * Math.PI * 6 })
+  return {
+    ...base,
+    joints: { ...base.joints, spine: [0.02, 0, 0], chest: [-0.12, 0, 0], head: [-0.25, 0, 0], armR: [mix(-2.7, -2.2, place), 0, -0.12], foreR: [mix(-0.5, -0.1, place), 0, 0], armL: [-0.4, 0, 0.7], foreL: [-0.7, 0, 0] },
+    mouth: 0.2, brow: 0.5,
+  }
+}
+
+// Spinning flat out, leaning back against the weight of the ball.
+function twirl({ t }: Motion): Pose {
+  return {
+    joints: {
+      spine: [-0.18, 0, 0], chest: [-0.1, 0, 0], head: [0.1, 0, 0],
+      ...pair('armL', 'armR', [-1.5, 0, 0.1]), ...pair('foreL', 'foreR', [-0.15, 0, 0]),
+      ...pair('legL', 'legR', [-0.35, 0, 0.22]), ...pair('shinL', 'shinR', [0.55, 0, 0]), ...pair('footL', 'footR', [-0.2, 0, -0.2]),
+    },
+    yaw: ease(t / 0.2) * 17 * t, mouth: 0.9, brow: -0.8,
+  }
+}
+
 // Head down and shoulder first, with the ball tucked away.
 function barge(motion: Motion): Pose {
   const base = run({ ...motion, running: true, speed: 8, stride: motion.clock * 22 })
@@ -231,9 +258,9 @@ function rise(motion: Motion): Pose {
 // blends actions together and gives every move some follow-through.
 export function poseFor(motion: Motion): Pose {
   switch (motion.action) {
-    case 'dunk': return dunk(motion)
+    case 'dunk': return motion.stairs ? climb(motion) : dunk(motion)
     case 'hang': case 'grab': return hang(motion)
-    case 'charge': return barge(motion)
+    case 'charge': return motion.whirling ? twirl(motion) : barge(motion)
     case 'attack': return attackPoses[motion.attack](motion)
     case 'spin': return spin(motion)
     case 'stagger': return stagger(motion)

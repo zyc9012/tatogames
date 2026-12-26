@@ -1,81 +1,224 @@
-import { ballRadius } from './ball.ts'
-import { shotValue } from './court.ts'
+import { ballRadius, type Point } from './ball.ts'
+import { board, heading, hoopX, shotValue } from './court.ts'
 import type { Match } from './match.ts'
 import { hoopOf, plan } from './moves.ts'
 import type { Player } from './player.ts'
+import type { SkillId } from './roster.ts'
 import { dunkHoop, skillSpread } from './shooting.ts'
 
-// Metres per second. Slow enough to see coming and step around.
-const surge = 7.6
-
-// Fires the player's own skill at the end of a run-up. Skills always go for the top hoop.
-export function useSkill(match: Match, player: Player) {
-  const { skill } = player.traits
-  const hoop = hoopOf(player)
-  player.runUp = 0
-  match.cue('skill', player)
-
-  if (skill === 'cannonball') {
-    player.begin('dunk')
-    player.leap = plan(player, match.stack(player.side).at(-1)!, true)
-    match.cue('leap', player, 1)
-    return
-  }
-  if (skill === 'undertow') {
-    player.begin('charge')
-    player.facing = player.bearing(hoop)
-    return
-  }
-
+// Lets go of the ball as a skill shot, and returns where it should cross the top hoop.
+// `loose` widens or narrows the usual spread of a skill.
+function fling(match: Match, player: Player, loose = 1): Point {
   const { ball, random } = match
-  const value = shotValue(player.side, player.x, player.z)
-  const range = player.distance(hoop)
-  // Falling almost straight down leaves a Cloudburst more of the rim to aim at.
-  const sigma = skillSpread(player, match.target(player.side, true)) * (skill === 'cloudburst' ? 0.8 : 1)
+  const sigma = skillSpread(player, match.target(player.side, true)) * loose
+  const hoop = hoopOf(player)
   const target = { x: hoop.x + random.normal() * sigma, y: match.aim(player.side, true), z: random.normal() * sigma }
 
   match.drop(player)
-  match.shot = { by: player, value, late: 0, skill }
+  match.shot = { by: player, value: shotValue(player.side, player.x, player.z), late: 0, skill: player.traits.skill }
   // Throw from the waist even if the dribble was low.
   ball.y = Math.max(ball.y, player.traits.height * 0.45)
-  if (skill === 'cloudburst') {
-    // Two seconds of hang time, so it comes down almost straight.
-    ball.launch(target, 2.1 + 0.02 * range, 'shot')
-    player.jump('jump')
-    player.struck = true
-    return
-  }
-
-  // Skipping Stone: down to the floor half way there, then up and over the rim.
-  const middle = { x: (ball.x + hoop.x) / 2, y: ballRadius, z: (ball.z + hoop.z) / 2 }
-  ball.launch(middle, Math.max(0.2, range / 24), 'shot')
-  // A high second arc, because a flat one clips the front of the rim.
-  ball.hop = { from: middle, to: target, seconds: 1.24 + 0.03 * range }
-  player.begin('pass')
-  match.cue('pass', player)
+  return target
 }
 
-// Moves a charge one step on. It cannot turn, and ends in a dunk at the rim.
-export function charge(match: Match, player: Player, dt: number) {
-  player.vx = Math.sin(player.facing) * surge
-  player.vz = Math.cos(player.facing) * surge
+const range = (player: Player) => player.distance(hoopOf(player))
+
+function charge(_match: Match, player: Player) {
+  player.begin('charge')
+  player.facing = player.bearing(hoopOf(player))
+}
+
+// Every skill, fired at the end of a run-up. They always go for the top hoop.
+const uses: Record<SkillId, (match: Match, player: Player) => void> = {
+  // Down to the floor half way there, then up and over the rim.
+  skip(match, player) {
+    const target = fling(match, player)
+    const { ball } = match
+    const hoop = hoopOf(player)
+    const middle = { x: (ball.x + hoop.x) / 2, y: ballRadius, z: (ball.z + hoop.z) / 2 }
+    ball.follow([
+      { to: middle, seconds: Math.max(0.2, range(player) / 24), touch: 'skim' },
+      // A high second arc, because a flat one clips the front of the rim.
+      { to: target, seconds: 1.24 + 0.03 * range(player) },
+    ], 'shot')
+    player.begin('pass')
+    match.cue('pass', player)
+  },
+
+  cannonball(match, player) {
+    player.begin('dunk')
+    player.leap = plan(player, match.stack(player.side).at(-1)!, true)
+    match.cue('leap', player, 1)
+  },
+
+  // Two seconds of hang time, so it comes down almost straight and has more rim to aim at.
+  cloudburst(match, player) {
+    const target = fling(match, player, 0.8)
+    match.ball.launch(target, 2.1 + 0.02 * range(player), 'shot')
+    player.jump('jump')
+    player.struck = true
+  },
+
+  undertow: charge,
+  express: charge,
+  spincycle: charge,
+
+  // Goes up with the ball as if the drain had thrown them. Pressing shoot up there slams it.
+  updraft(match, player) {
+    const way = player.bearing(hoopOf(player))
+    player.blast(12.6)
+    player.vx = Math.sin(way) * player.walkSpeed
+    player.vz = Math.cos(way) * player.walkSpeed
+    match.cue('launch', player)
+  },
+
+  // Flat and fast off the board, and too hot for anyone else to hold.
+  rivet(match, player) {
+    const target = fling(match, player, 1.9)
+    const end = heading(player.side)
+    match.ball.follow([
+      { to: { x: end * (board.x - ballRadius), y: target.y + 0.62, z: target.z * 0.5 }, seconds: Math.max(0.16, range(player) / 17), glide: true, touch: 'board' },
+      { to: target, seconds: 0.46 },
+    ], 'shot')
+    match.hot = match.time + 3
+    player.begin('pass')
+    match.cue('pass', player)
+  },
+
+  // Along the floor, up the ladder and over the top.
+  creeper(match, player) {
+    const target = fling(match, player, 1.3)
+    const end = heading(player.side)
+    const { ball } = match
+    const way = player.bearing(hoopOf(player))
+    const down = { x: ball.x + Math.sin(way) * 0.7, y: ballRadius, z: ball.z + Math.cos(way) * 0.7 }
+    const foot = { x: end * (board.x - ballRadius), y: ballRadius, z: 0 }
+    ball.follow([
+      { to: down, seconds: 0.2, touch: 'skim' },
+      { to: foot, seconds: Math.max(0.2, Math.hypot(foot.x - down.x, foot.z - down.z) / 8.5), glide: true },
+      { to: { ...foot, y: target.y + 0.55 }, seconds: 0.75, glide: true },
+      { to: target, seconds: 0.44 },
+    ], 'shot')
+    player.begin('pass')
+    match.cue('pass', player)
+  },
+
+  // Everyone on the other side who is close enough sneezes helplessly.
+  pollen(match, player) {
+    for (const rival of match.rivals(player)) {
+      if (rival.distance(player) > 4.6 || !rival.standing) continue
+      rival.begin('stagger')
+      rival.t = -1.1
+      match.cue('sneeze', rival)
+    }
+    player.jump('jump')
+  },
+
+  // Out of sight for a while, then straight down the middle.
+  overdue(match, player) {
+    const target = fling(match, player, 1)
+    const { ball } = match
+    ball.follow([
+      { to: { x: ball.x, y: 13, z: ball.z }, seconds: 0.7, glide: true },
+      { to: { x: target.x, y: 13, z: target.z }, seconds: 1.9, glide: true },
+      { to: target, seconds: 1.15 },
+    ], 'shot')
+    player.jump('jump')
+    player.struck = true
+  },
+
+  // Walks up to the top hoop on steps only this player can see.
+  topshelf(match, player) {
+    player.begin('dunk')
+    player.leap = { ...plan(player, match.stack(player.side).at(-1)!, false), stairs: true, seconds: 0.85 + 0.09 * range(player) }
+    match.cue('leap', player)
+  },
+
+  // An ordinary arc, but a miss comes back for another bow.
+  encore(match, player) {
+    const target = fling(match, player, 1.7)
+    match.ball.launch(target, 1.05 + 0.06 * range(player), 'shot')
+    match.encores = 1
+    player.jump('jump')
+    player.struck = true
+  },
+
+  // A bag on its way down to where each rival is standing now.
+  sandbag(match, player) {
+    for (const { x, z } of match.rivals(player)) match.bags.push({ x, z, left: 0.65, by: player })
+    player.begin('pass')
+  },
+
+  // The other side moves at half speed for a while.
+  halftime(match, player) {
+    match.drag = { side: player.side === 0 ? 1 : 0, until: match.time + 3 }
+    player.begin('pass')
+  },
+
+  // Struck off the floor like a bell: the ring floors everyone near, and the ball loops into the top hoop.
+  bigbell(match, player) {
+    const target = fling(match, player)
+    const { ball } = match
+    ball.follow([
+      { to: { x: ball.x, y: ballRadius, z: ball.z }, seconds: 0.12, glide: true, touch: 'skim' },
+      { to: target, seconds: 1.75 + 0.03 * range(player) },
+    ], 'shot')
+    player.begin('pass')
+    match.cue('toll', player)
+    for (const rival of match.rivals(player)) {
+      if (rival.standing && rival.y < 0.25 && !rival.shield && rival.distance(player) < 3.3) match.floor(rival, player.bearing(rival), 4.5)
+    }
+  },
+}
+
+export function useSkill(match: Match, player: Player) {
+  player.runUp = 0
+  match.cue('skill', player)
+  uses[player.traits.skill](match, player)
+}
+
+// Metres per second and the longest a charge can last. An Undertow is slow enough to
+// see coming and step around.
+const rushes = {
+  undertow: { speed: 7.6, seconds: 1.4 },
+  express: { speed: 8.6, seconds: 1.5 },
+  spincycle: { speed: 3.6, seconds: 0.95 },
+}
+
+// Moves a charge one step on. It cannot turn.
+export function rush(match: Match, player: Player, dt: number) {
+  const { skill } = player.traits
+  const { speed, seconds } = rushes[skill as keyof typeof rushes]
+  const whirling = skill === 'spincycle'
+  player.vx = Math.sin(player.facing) * speed
+  player.vz = Math.cos(player.facing) * speed
   player.x += player.vx * dt
   player.z += player.vz * dt
 
   for (const rival of match.rivals(player)) {
     if (!rival.standing || rival.shield > 0 || rival.y > 0.6) continue
     const off = player.offAxis(rival)
-    if (player.distance(rival) > 0.8 || Math.abs(off) > 0.8) continue
+    if (player.distance(rival) > (whirling ? 1 : 0.8) || (!whirling && Math.abs(off) > 0.8)) continue
 
-    // Swept off their feet, to whichever side they were already on.
-    const angle = player.facing + (off < 0 ? -0.8 : 0.8)
-    match.floor(rival, angle, 6)
+    // Swept off their feet to whichever side they were already on, or carried straight on by an Express.
+    const angle = whirling ? player.bearing(rival) : player.facing + (off < 0 ? -1 : 1) * (skill === 'express' ? 0.35 : 0.8)
+    match.floor(rival, angle, skill === 'express' ? 8 : 6)
+  }
+
+  if (whirling) {
+    if (player.t < seconds) return
+    // The spin lets the ball go at the end.
+    const target = fling(match, player, 0.95)
+    match.ball.launch(target, 1.1 + 0.05 * range(player), 'shot')
+    player.begin('pass')
+    match.cue('pass', player)
+    return
   }
 
   const hoop = dunkHoop(match, player)
-  if (hoop && player.distance(hoopOf(player)) < 1.6) {
+  if (hoop && range(player) < 1.6) {
     player.begin('dunk')
     player.leap = plan(player, hoop, false)
     match.cue('leap', player)
-  } else if (player.t > 1.4) player.begin('free')
+  } else if (player.t > seconds || Math.abs(player.x) > hoopX + 1) player.begin('free')
 }

@@ -11,7 +11,7 @@ import { idle, Player, playerRadius, type Input } from './player.ts'
 import { Random } from './random.ts'
 import { roster, teams, type CourtId, type SkillId, type TeamId } from './roster.ts'
 import { ready } from './shooting.ts'
-import { charge, useSkill } from './skills.ts'
+import { rush, useSkill } from './skills.ts'
 
 export const step = 1 / 120
 export const countdown = 3
@@ -19,7 +19,7 @@ export const countdown = 3
 export type CueType =
   'count' | 'tip' | 'bounce' | 'wall' | 'rim' | 'board' | 'jump' | 'hop' | 'land' | 'stomp' | 'pass' | 'lob' | 'catch' |
   'shoot' | 'leap' | 'swish' | 'score' | 'stack' | 'dunk' | 'cannonball' | 'lunge' | 'hit' | 'strip' | 'slam' |
-  'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
+  'spin' | 'ankles' | 'block' | 'steal' | 'rebound' | 'step' | 'skill' | 'skim' | 'sneeze' | 'bag' | 'encore' | 'toll' | 'scorch' | 'loose' | 'lift' | 'toss' | 'grab' | 'clank' |
   'hung' | 'stolen' | 'gurgle' | 'geyser' | 'launch' | 'flood' | 'slip' | 'half' | 'overtime' | 'buzzer'
 
 // Something the view, sound or HUD may react to. `power` depends on the type:
@@ -88,6 +88,15 @@ export class Match {
   // After a basket only the side that conceded may pick the ball up.
   claim: { side: Side; until: number } | null = null
 
+  // Until when a red-hot ball burns the other side's hands.
+  hot = -Infinity
+  // Second tries left for the shot in the air.
+  encores = 0
+  // Sandbags on their way down, with the seconds until they land.
+  bags: { x: number; z: number; left: number; by: Player }[] = []
+  // The side slowed to half speed, and until when.
+  drag: { side: Side; until: number } | null = null
+
   // The last teammate to complete a pass, for assists.
   private feed: { from: Player; to: Player; until: number } | null = null
   private brains: Brain[]
@@ -136,8 +145,10 @@ export class Match {
 
     Object.assign(this.ball, { x: 0, y: ballRadius, z: 0, vx: 0, vy: 0, vz: 0 })
     this.ball.release('loose')
-    this.holder = this.last = this.shot = this.oop = this.tally = this.claim = this.feed = null
-    this.called = -Infinity
+    this.holder = this.last = this.shot = this.oop = this.tally = this.claim = this.feed = this.drag = null
+    this.called = this.hot = -Infinity
+    this.encores = 0
+    this.bags = []
     this.tossed = false
     this.time = -countdown
     this.clock = this.seconds
@@ -189,6 +200,11 @@ export class Match {
   // A call stands for a moment, in case the ball is still on its way to the teammate.
   get calling() {
     return this.time - this.called < 1.2
+  }
+
+  // Whether a player is moving at half speed.
+  dragged(player: Player) {
+    return this.drag !== null && player.side === this.drag.side && this.time < this.drag.until
   }
 
   rivals(player: Player) {
@@ -259,6 +275,7 @@ export class Match {
     for (const player of this.players) this.act(player, input)
     this.separate()
     this.contact()
+    this.dropBags()
     this.moveBall()
     moveHoops(this, step)
     if (!this.stopped) this.venue.step(this, step)
@@ -296,10 +313,11 @@ export class Match {
     }
     this.before[player.index] = input
 
-    player.t += step
-    player.cooldown = Math.max(0, player.cooldown - step)
-    player.shield = Math.max(0, player.shield - step)
-    player.crouch = Math.max(0, player.crouch - step)
+    const dt = step * (this.dragged(player) ? 0.5 : 1)
+    player.t += dt
+    player.cooldown = Math.max(0, player.cooldown - dt)
+    player.shield = Math.max(0, player.shield - dt)
+    player.crouch = Math.max(0, player.crouch - dt)
     const holding = this.holder === player
     if (player.action === 'free' || player.action === 'shoot') player.high = input.z < -0.4
 
@@ -354,7 +372,7 @@ export class Match {
         return
 
       case 'charge':
-        charge(this, player, step)
+        rush(this, player, dt)
         this.bound(player)
         return
 
@@ -385,9 +403,9 @@ export class Match {
     }
 
     const { steps } = player
-    player.move(input, step, holding, holding ? { x: heading(player.side) * hoopX, z: 0 } : this.ball)
+    player.move(input, dt, holding, holding ? { x: heading(player.side) * hoopX, z: 0 } : this.ball)
     if (holding && player.steps > steps) this.cue('step', player, player.steps)
-    if (player.fall(step)) {
+    if (player.fall(dt)) {
       player.soaring = player.leapt = false
       if (player.action === 'attack' && attacks[player.attack].lasts > 1) {
         if (player.attack === 'stomp') this.quake(player)
@@ -546,6 +564,20 @@ export class Match {
     }
   }
 
+  private dropBags() {
+    if (!this.bags.length) return
+    for (const bag of this.bags) {
+      bag.left -= step
+      if (bag.left > 0) continue
+
+      this.cue('bag', { x: bag.x, y: 0, z: bag.z })
+      for (const rival of this.rivals(bag.by)) {
+        if (rival.standing && !rival.shield && rival.y < 1 && rival.distance(bag) < 1.1) this.floor(rival, rival.facing + Math.PI, 1.5)
+      }
+    }
+    this.bags = this.bags.filter(bag => bag.left > 0)
+  }
+
   private dodge(player: Player, rival: Player) {
     player.begin('stagger')
     player.t = -0.25
@@ -648,6 +680,8 @@ export class Match {
       this.settle()
     }, this.hoops)
 
+    this.takeBow()
+
     // Between a basket and the inbound, only a ball still falling through the stack counts.
     if (passed && (this.tally || !this.claim)) {
       const by = this.shot?.by.side === passed.perch!.side ? this.shot.by : null
@@ -657,6 +691,18 @@ export class Match {
 
     if (this.claim && this.time > this.claim.until) this.claim = null
     this.reachForBall()
+  }
+
+  // Sends a missed Encore back up for another try, once it has dropped below the rims.
+  private takeBow() {
+    const { ball, shot } = this
+    if (!this.encores || shot?.skill !== 'encore' || this.tally || ball.vy > 0 || !ball.touched) return
+    const hoop = this.target(shot.by.side, true)
+    if (!hoop || ball.y > hoop.y - 0.4 || Math.hypot(ball.x - hoop.x, ball.z) > 3) return
+
+    this.encores--
+    ball.launch({ x: hoop.x + this.random.normal() * 0.17, y: hoop.y, z: this.random.normal() * 0.17 }, 1.35, 'shot')
+    this.cue('encore', ball)
   }
 
   private dribble(player: Player) {
@@ -688,7 +734,7 @@ export class Match {
     const { ball } = this
     // A Cloudburst flies too high to reach at first, but can be swatted on its way down.
     const falling = this.shot?.skill === 'cloudburst' && ball.vy < 0
-    const fresh = ball.flight === 'shot' && !ball.touched && !ball.hop && (falling || (ball.age < 0.3 && this.shot?.skill == null))
+    const fresh = ball.flight === 'shot' && !ball.touched && !ball.leg && (falling || (ball.age < 0.3 && this.shot?.skill == null))
     const shooter = this.holder ?? (fresh ? this.last : null)
     if (!shooter || shooter.leap?.cannonball) return
 
@@ -725,8 +771,9 @@ export class Match {
     const { ball } = this
     // Nobody may touch the tip-off on its way up or a shot on its way to the rim.
     if (this.last === null && ball.vy > 0) return
-    // The exception is a Skipping Stone, which anyone standing in its way can pick off low down.
-    const skipping = ball.flight === 'shot' && !ball.touched && this.shot?.skill === 'skip' && ball.y < 1.5
+    // The exception is one along the floor, which anyone standing in its way can pick off low down.
+    const skill = this.shot?.skill
+    const skipping = ball.flight === 'shot' && !ball.touched && (skill === 'skip' || skill === 'creeper') && ball.y < 1.5
     if (ball.flight === 'shot' && !ball.touched && !skipping) return
 
     let best: Player | null = null
@@ -750,6 +797,14 @@ export class Match {
 
   private take(player: Player) {
     const { ball, last, shot } = this
+    // Red-hot off a Hot Rivet, the ball jumps straight out of a rival's hands.
+    if (this.time < this.hot && last && player.side !== last.side && !this.claim) {
+      this.hot = -Infinity
+      player.begin('stagger')
+      Object.assign(ball, { vx: Math.sin(player.facing) * 2, vy: 4, vz: Math.cos(player.facing) * 2 })
+      this.cue('scorch', player)
+      return
+    }
     this.settle()
     this.feed = null
 
@@ -759,7 +814,7 @@ export class Match {
         player.stats.steals++
         this.cue('steal', player)
       }
-    } else if (shot?.skill === 'skip' && !ball.touched) {
+    } else if ((shot?.skill === 'skip' || shot?.skill === 'creeper') && !ball.touched) {
       player.stats.steals++
       this.cue('steal', player)
     } else if (shot) {

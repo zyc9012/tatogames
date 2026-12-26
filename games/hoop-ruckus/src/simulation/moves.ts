@@ -157,6 +157,7 @@ export function plan(player: Player, hoop: Hoop, cannonball: boolean): Leap {
     seconds: cannonball ? 0.86 + 0.05 * range : 0.44 + 0.07 * range,
     hoop,
     cannonball,
+    stairs: false,
     oop: false,
   }
 }
@@ -164,7 +165,7 @@ export function plan(player: Player, hoop: Hoop, cannonball: boolean): Leap {
 // The player's feet part of the way through a leap, where 1 is the slam.
 export function leapAt(player: Player, leap: Leap, share: number): Point {
   const feet = feetFor(player, leap.hoop.y)
-  const arc = leap.cannonball ? 5.4 : 1.5
+  const arc = leap.stairs ? 0 : leap.cannonball ? 5.4 : 1.5
   return {
     x: between(leap.from.x, leap.to.x, share),
     y: between(leap.from.y, feet, share) + arc * share * (1 - share),

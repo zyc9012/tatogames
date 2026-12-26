@@ -100,6 +100,8 @@ function choices() {
     return item
   }))
 
+  element('skill-note').textContent = t.skillNotes[roster[teams[profile.team][profile.pick]].skill]
+
   for (const choice of levels) {
     const level = choice.dataset.level as Level
     choice.textContent = t.levels[level]
@@ -134,6 +136,15 @@ function localize() {
       if (item.matches('button, a')) item.setAttribute('title', value)
     }
   }
+
+  // Every skill, with whose it is and how to deal with it.
+  element('skill-list').replaceChildren(...Object.values(roster).flatMap(({ id, skill }) => {
+    const name = document.createElement('dt')
+    name.textContent = `${t.skills[skill]} · ${t.players[id]}`
+    const note = document.createElement('dd')
+    note.textContent = t.skillNotes[skill]
+    return [name, note]
+  }))
 
   choices()
   status()

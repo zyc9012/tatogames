@@ -195,6 +195,11 @@ export function play(cue: Cue) {
     case 'board': tone(out, 'triangle', 190, 120, now, 0.18, 0.4); hiss(out, 'lowpass', 1300, 500, now, 0.07, 0.25); break
     case 'rim': for (const [f, l] of [[523, 0.16], [811, 0.12], [1330, 0.08]] as const) tone(out, 'sine', f, f * 0.995, now, 0.34, l); break
     case 'jump': hiss(out, 'bandpass', 900, 2100, now, 0.09, 0.13); break
+    case 'sneeze': hiss(out, 'bandpass', 900, 1800, now, 0.12, 0.12); hiss(out, 'highpass', 2600, 1200, now + 0.16, 0.16, 0.4); break
+    case 'bag': tone(out, 'sine', 120, 38, now, 0.22, 0.8); hiss(out, 'lowpass', 1200, 200, now, 0.22, 0.5); break
+    case 'toll': [220, 331, 527, 743].forEach((f, i) => tone(out, 'sine', f, f * 0.995, now, 1.9 - i * 0.35, 0.3 / (i + 1))); break
+    case 'encore': [523, 659, 784, 1047].forEach((f, i) => tone(out, 'triangle', f, f, now + i * 0.08, 0.2, 0.15)); roar(0.3, 1.2); break
+    case 'scorch': hiss(out, 'highpass', 5000, 2500, now, 0.4, 0.35); break
     case 'hop': hiss(out, 'bandpass', 1300, 3000, now, 0.1, 0.17); break
     case 'stomp': tone(out, 'sine', 90, 30, now, 0.26, 0.9); hiss(out, 'lowpass', 900, 120, now, 0.18, 0.5); break
     case 'land': tone(out, 'sine', 110, 52, now, power > 1 ? 0.2 : 0.09, power > 1 ? 0.5 : 0.18); break

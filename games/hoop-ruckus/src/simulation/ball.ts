@@ -11,6 +11,15 @@ export type Hit = (surface: Surface, speed: number) => void
 
 export interface Point { x: number; y: number; z: number }
 
+// One stretch of a planned path. It flies under gravity, or glides straight at a steady speed.
+export interface Leg {
+  to: Point
+  seconds: number
+  glide?: boolean
+  // What it touches at the end.
+  touch?: Surface
+}
+
 export class Ball {
   x = 0
   y = ballRadius
@@ -24,8 +33,10 @@ export class Ball {
   age = 0
   // Whether it has hit anything since then, so a swish can be told apart.
   touched = false
-  // A skip off the floor planned for the middle of a shot, and where it flies on to.
-  hop: { from: Point; to: Point; seconds: number } | null = null
+  // The planned stretch under way, the seconds left of it, and what comes after.
+  leg: Leg | null = null
+  private left = 0
+  private route: Leg[] = []
 
   // Seconds of drag left while the net slows a made shot.
   private net = 0
@@ -43,11 +54,29 @@ export class Ball {
     this.release(flight)
   }
 
+  // Takes the ball along a planned path. The last stretch is ordinary flight, so it can
+  // miss like any other shot, but nothing gets in the way before that.
+  follow(route: readonly Leg[], flight: Flight) {
+    this.release(flight)
+    this.route = [...route]
+    this.nextLeg()
+  }
+
+  private nextLeg() {
+    const leg = this.route.shift()!
+    const { to, seconds, glide } = leg
+    this.vx = (to.x - this.x) / seconds
+    this.vz = (to.z - this.z) / seconds
+    this.vy = (to.y - this.y) / seconds + (glide ? 0 : ballGravity * seconds / 2)
+    this.leg = this.route.length ? leg : null
+    this.left = seconds
+  }
+
   release(flight: Flight) {
     this.flight = flight
     this.age = 0
     this.touched = false
-    this.hop = null
+    this.leg = null
     this.net = 0
     this.stuck = 0
   }
@@ -63,6 +92,10 @@ export class Ball {
 
   // Where free flight would take the ball, ignoring the hoops and walls.
   at(seconds: number): Point {
+    if (this.leg?.glide) {
+      const t = Math.min(seconds, this.left)
+      return { x: this.x + this.vx * t, y: this.y + this.vy * t, z: this.z + this.vz * t }
+    }
     return {
       x: this.x + this.vx * seconds,
       y: Math.max(ballRadius, this.y + this.vy * seconds - ballGravity * seconds * seconds / 2),
@@ -74,6 +107,22 @@ export class Ball {
   step(dt: number, hit: Hit, hoops: readonly Hoop[]): Hoop | null {
     const before = this.y
     this.age += dt
+
+    if (this.leg) {
+      const { to, glide, touch } = this.leg
+      this.left -= dt
+      this.x += this.vx * dt
+      this.y += this.vy * dt - (glide ? 0 : ballGravity * dt * dt / 2)
+      this.z += this.vz * dt
+      if (!glide) this.vy -= ballGravity * dt
+      if (this.left > 0) return null
+
+      const { speed } = this
+      Object.assign(this, to)
+      this.nextLeg()
+      if (touch) hit(touch, speed)
+      return null
+    }
 
     // Exact for constant gravity, so a launched arc really passes its target.
     this.x += this.vx * dt
@@ -126,13 +175,6 @@ export class Ball {
     if (this.vy >= 0) return
 
     const speed = -this.vy
-    if (this.hop) {
-      const { to, seconds } = this.hop
-      this.launch(to, seconds, 'shot')
-      hit('skim', speed)
-      return
-    }
-
     const bounces = speed > 0.9
     const grip = bounces ? 0.88 : Math.exp(-1.2 * dt)
     this.vy = bounces ? speed * 0.74 : 0

@@ -17,6 +17,7 @@ import { buildFigure } from './figure.ts'
 import { kitTexture } from './kit.ts'
 import { poseFor, type Motion } from './poses.ts'
 import { Rig } from './rig.ts'
+import { SkillEffects, trails } from './skill-effects.ts'
 import { themes } from './themes.ts'
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -39,7 +40,7 @@ const turn = new Quaternion()
 
 const resting: Motion = {
   action: 'free', attack: 'shove', t: 0, length: 1, crouched: false, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
-  holding: false, guarding: false, cannonball: false, mood: 'none', passed: 9,
+  holding: false, guarding: false, cannonball: false, stairs: false, whirling: false, mood: 'none', passed: 9,
 }
 
 // Cosmetic state per player that the simulation has no use for.
@@ -69,6 +70,7 @@ export class View {
   private particles = new Particles()
   private waves = new Shockwaves()
   private trail = new Trail()
+  private skills = new SkillEffects()
   private marker = buildMarker()
   private mate = buildMateMarker()
   private beacons = display.map(buildBeacon)
@@ -103,7 +105,7 @@ export class View {
     this.sun.shadow.normalBias = 0.03
     Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11, near: 5, far: 60 })
     this.scene.add(
-      this.sun, this.sun.target, this.ambient, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh,
+      this.sun, this.sun.target, this.ambient, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.skills.group,
       this.marker.group, this.mate, this.sight, ...this.beacons,
     )
     this.resize()
@@ -237,6 +239,7 @@ export class View {
       rig.reach('L', null, dt)
     })
 
+    this.skills.hide()
     this.hang(display, dt)
     this.stage.update(null, seconds, dt, this.effects)
     // The ring is enough up close, where the arrow would cover the title.
@@ -297,6 +300,29 @@ export class View {
         waves.add(cue.x, cue.z, 1.6, 0xfff2d9)
         particles.burst(floor, 18, dust, { size: 0.09, up: 1.4, out: 3, life: 0.45, weight: 2 })
         this.shake = Math.max(this.shake, 0.1)
+        break
+      case 'launch':
+        particles.burst(floor, 14, [0xffffff, 0xe8f6ff], { size: 0.08, up: 5, out: 1, life: 0.5, weight: 6 })
+        break
+      case 'sneeze':
+        particles.burst({ x: cue.x, y: 1.5, z: cue.z }, 16, [0xffe27a, 0xfff3b8, 0xffd23d], { size: 0.06, up: 0.8, out: 1.6, life: 1, weight: -0.2 })
+        break
+      case 'bag':
+        particles.burst(floor, 18, [0xd8bd8d, 0xc7a877, 0xf3e4c8], { size: 0.085, up: 1.8, out: 2.6, life: 0.5, weight: 3 })
+        waves.add(cue.x, cue.z, 1.2, 0xf3e4c8)
+        this.shake = Math.max(this.shake, 0.1)
+        break
+      case 'toll':
+        waves.add(cue.x, cue.z, 3.4, 0xf0b566, 0.6)
+        waves.add(cue.x, cue.z, 2.2, 0xffe2b0, 0.45)
+        this.shake = Math.max(this.shake, 0.14)
+        break
+      case 'encore':
+        particles.burst(cue, 26, [0xffd75e, 0xe04f63, 0x6fd3d0, 0xffffff], { size: 0.06, up: 3, out: 2.6, life: 0.9, weight: 5 })
+        this.cheer = 1
+        break
+      case 'scorch':
+        particles.burst(cue.player!.carry(), 18, [0xff7a1f, 0xffd23d, 0xff4a1a], { size: 0.055, up: 3, out: 2.4, life: 0.45 })
         break
       case 'lunge': case 'spin':
         particles.burst(floor, 6, dust, { size: 0.07, up: 0.6, out: 1.4, life: 0.4, weight: -0.4 })
@@ -409,9 +435,10 @@ export class View {
     if (flying && skill === 'cloudburst' && ball.vy < 1 && dt > 0) {
       this.particles.burst(this.ball.position, 2, water, { size: 0.05, up: 0.4, out: 0.7, life: 0.5, weight: 6 })
     }
-    this.trail.update(dt, this.hot ? this.ball.position : null, cannonball || surging || skill ? 0x8fe9ee : 0xffd23d)
+    this.trail.update(dt, this.hot ? this.ball.position : null, skill && trails[skill] ? trails[skill] : cannonball || surging || skill ? 0x8fe9ee : 0xffd23d)
 
     this.markers(match, lag)
+    this.skills.update(match, this.clock)
     this.particles.mesh.visible = this.waves.group.visible = true
     this.particles.update(dt)
     this.waves.update(dt)
@@ -474,7 +501,8 @@ export class View {
     rig.pose(poseFor({
       action: player.action, attack: player.attack, t: player.t + lag, length: player.length, crouched: player.crouch > 0, speed, running: player.running, stride: actor.stride, clock: this.clock + player.index * 2.3,
       airborne: !grounded, rising: player.vy > 0, holding, guarding: holder !== null && holder.side !== player.side,
-      cannonball: player.leap?.cannonball ?? false, mood, passed: actor.passed,
+      cannonball: player.leap?.cannonball ?? false, stairs: player.leap?.stairs ?? false,
+      whirling: player.action === 'charge' && player.traits.skill === 'spincycle', mood, passed: actor.passed,
     }), dt, player.action === 'attack' ? 42 : 22)
 
     const x = player.x + player.vx * lag

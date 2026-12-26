@@ -192,6 +192,7 @@ h1:lang(zh) span + span { margin-left: .5em; }
 }
 
 #squad [aria-pressed=false] small { display: none; }
+#skill-note { min-height: 2.5em; margin-top: .5em; font-size: .82em; line-height: 1.25; color: #d9e8ee; }
 .stats { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .2em .55em; margin-top: .4em; font-size: .78em; font-weight: 700; }
 .stats i {
   height: .5em;
@@ -594,6 +595,9 @@ dialog form { display: flex; align-items: center; justify-content: space-between
 dialog h2 { font-size: 1.6em; }
 dialog h3 { margin-top: 1.05em; color: var(--sun); font-size: 1.08em; }
 dialog p { margin-top: .45em; line-height: 1.55; }
+dl { margin: .6em 0 0; line-height: 1.45; }
+dt { margin-top: .5em; font-weight: 800; color: var(--aqua); }
+dd { margin: 0; }
 dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
 
 #notice:not(:empty) {
@@ -620,6 +624,7 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   h1 span { display: inline; }
   h1 span + span, h1:lang(zh) span + span { margin-left: .12em; }
   .brand p { margin: .7em 0 0; }
+  #skill-note { display: none; }
   .launch { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(var(--bottom) + 2.7rem); max-width: 30em; margin: 0 auto; }
   .keys, .touch-tip { left: 0; right: 0; justify-content: center; text-align: center; font-size: .74rem; }
   .keys { gap: .9em; }
@@ -639,7 +644,7 @@ dialog .shortcuts { margin-top: 1.1em; font-weight: 800; color: var(--aqua); }
   h1, h1:lang(zh) { font-size: 3.4em; margin-bottom: .25em; }
   h1 span { display: inline; }
   h1 span + span, h1:lang(zh) span + span { margin-left: .12em; }
-  .brand p { display: none; }
+  .brand p, #skill-note { display: none; }
   .team-info { padding: .45em 0; }
   #squad { margin-top: .25em; }
   .stats { margin-top: .2em; gap: .1em .55em; }

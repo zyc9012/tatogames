@@ -68,6 +68,154 @@ const jerseys: Record<TeamId, (ctx: CanvasRenderingContext2D, kit: Theme) => voi
       ctx.fill()
     }
   },
+
+  // Washing on a sagging line, over a checked hem.
+  liners(ctx, kit) {
+    ctx.fillStyle = kit.light
+    ctx.globalAlpha = 0.42
+    for (let x = 0; x < size; x += 64) ctx.fillRect(x, 330, 32, 182)
+    for (let y = 330; y < 512; y += 64) ctx.fillRect(0, y, size, 32)
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = kit.light
+    ctx.lineWidth = 6
+    for (let x = 0; x < size; x += 256) {
+      ctx.beginPath()
+      ctx.moveTo(x, 252)
+      ctx.quadraticCurveTo(x + 128, 306, x + 256, 252)
+      ctx.stroke()
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = i * 64 + 32
+      const y = 252 + 27 * (1 - ((x % 256 - 128) / 128) ** 2)
+      ctx.fillStyle = [kit.trim, kit.light, kit.deep, '#ffd166'][i % 4]!
+      ctx.beginPath()
+      if (i % 2) ctx.roundRect(x - 19, y, 38, 46, 6)
+      else {
+        ctx.moveTo(x - 20, y)
+        ctx.lineTo(x + 20, y)
+        ctx.lineTo(x, y + 48)
+      }
+      ctx.fill()
+    }
+    emblem(ctx, kit, kit.light, 168, 122)
+  },
+
+  // Bright bands that a lamp would pick out, like a workman's vest.
+  night(ctx, kit) {
+    for (const y of [286, 404]) {
+      ctx.fillStyle = kit.trim
+      ctx.fillRect(0, y, size, 70)
+      ctx.fillStyle = kit.light
+      ctx.fillRect(0, y + 22, size, 26)
+    }
+    for (const x of [half - 190, half + 122, 122, size - 190]) {
+      ctx.fillStyle = kit.trim
+      ctx.fillRect(x, 0, 68, 300)
+      ctx.fillStyle = kit.light
+      ctx.fillRect(x + 21, 0, 26, 300)
+    }
+    emblem(ctx, kit, kit.light, 176, 118)
+  },
+
+  // Blossoms scattered over dark leaves.
+  bloomers(ctx, kit) {
+    const flower = new Path2D(kit.emblem)
+    for (let i = 0; i < 40; i++) {
+      const x = i * 263 % size
+      const y = 60 + i * 149 % 440
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(i * 1.3)
+      ctx.fillStyle = kit.deep
+      ctx.beginPath()
+      ctx.ellipse(0, 0, 34, 13, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    for (let i = 0; i < 26; i++) {
+      const across = 40 + i % 3 * 16
+      const x = 36 + i * 397 % (size - 72)
+      const y = 60 + i * 211 % 400
+      if ([half, 0, size].some(middle => Math.hypot(x - middle, y - 200) < 105)) continue
+      ctx.save()
+      ctx.translate(x - across / 2, y - across / 2)
+      ctx.scale(across / 24, across / 24)
+      ctx.fillStyle = i % 2 ? kit.trim : kit.light
+      ctx.fill(flower)
+      ctx.restore()
+    }
+    emblem(ctx, kit, kit.trim, 200, 150)
+  },
+
+  // A shelf of spines around the middle.
+  bookends(ctx, kit) {
+    const spines = [kit.trim, kit.light, kit.deep, '#2f6f73', '#d9825b', kit.light, '#3d4a7a']
+    ctx.fillStyle = kit.deep
+    ctx.fillRect(0, 300, size, 190)
+    for (let x = 0, i = 0; x < size; i++) {
+      const wide = Math.min(size - x, 26 + i * 17 % 26)
+      const tall = 118 + i * 37 % 48
+      ctx.fillStyle = spines[i % spines.length]!
+      ctx.fillRect(x + 1, 478 - tall, wide - 2, tall)
+      ctx.fillStyle = '#00000038'
+      ctx.fillRect(x + 1, 478 - tall + 20, wide - 2, 7)
+      ctx.fillRect(x + 1, 440, wide - 2, 7)
+      x += wide
+    }
+    ctx.fillStyle = kit.trim
+    ctx.fillRect(0, 474, size, 14)
+    emblem(ctx, kit, kit.trim, 186, 142)
+  },
+
+  // Harlequin lozenges, dark on gold.
+  understudies(ctx, kit) {
+    for (let row = 0; row < 7; row++) {
+      for (let i = 0; i < 9; i++) {
+        const x = i * 128 + (row % 2 ? 64 : 0)
+        const y = row * 85
+        ctx.fillStyle = row % 2 ? kit.deep : '#d18f16'
+        ctx.beginPath()
+        ctx.moveTo(x, y - 82)
+        ctx.lineTo(x + 58, y)
+        ctx.lineTo(x, y + 82)
+        ctx.lineTo(x - 58, y)
+        ctx.fill()
+      }
+    }
+    ctx.fillStyle = kit.light
+    for (const x of [half, 0, size]) {
+      ctx.beginPath()
+      ctx.arc(x, 200, 92, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    emblem(ctx, kit, kit.deep, 200, 124)
+  },
+
+  // Odd squares of cloth held together with big stitches.
+  seconds(ctx, kit) {
+    const cloth = [kit.base, kit.light, kit.trim, '#e0a03c', kit.deep, '#7d8f5a']
+    for (let row = 0; row < 4; row++) {
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = cloth[(i * 5 + row * 3 + (i * row) % 4) % cloth.length]!
+        ctx.fillRect(i * 128, row * 128, 128, 128)
+      }
+    }
+    ctx.strokeStyle = '#fff6df'
+    ctx.lineWidth = 5
+    ctx.setLineDash([16, 12])
+    ctx.beginPath()
+    for (let x = 0; x <= size; x += 128) { ctx.moveTo(x, 0); ctx.lineTo(x, half) }
+    for (let y = 128; y < half; y += 128) { ctx.moveTo(0, y); ctx.lineTo(size, y) }
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.fillStyle = kit.deep
+    for (const x of [half, 0, size]) {
+      ctx.beginPath()
+      ctx.arc(x, 200, 90, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    emblem(ctx, kit, kit.light, 200, 140)
+  },
 }
 
 // Paints one team's jersey over the top half of a canvas and its shorts below.

@@ -10,7 +10,7 @@ import { roster } from '../src/simulation/roster.ts'
 
 const rest: Motion = {
   action: 'free', attack: 'shove', t: 0, length: 1, crouched: false, speed: 0, running: false, stride: 0, clock: 0, airborne: false, rising: false,
-  holding: false, guarding: false, cannonball: false, mood: 'none', passed: 9,
+  holding: false, guarding: false, cannonball: false, stairs: false, whirling: false, mood: 'none', passed: 9,
 }
 
 function soles({ figure: { bones, build } }: Rig) {
