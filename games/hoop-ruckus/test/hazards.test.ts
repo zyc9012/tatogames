@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { Lido } from '../src/maps/lido/rules.ts'
 import { idle } from '../src/simulation/player.ts'
 import { give, place, practice, shoot, types } from './practice.ts'
 
@@ -8,11 +9,12 @@ test('the drain warns before it erupts, then throws up whoever stands on it for 
   const { match, me, rival } = practice({}, 0, true)
   give(match, me, 0, 0)
   place(rival, 2.5, 3)
-  Object.assign(match.hazards, { drain: 'quiet', left: 0.01 })
+  const lido = match.venue as Lido
+  Object.assign(lido, { drain: 'quiet', left: 0.01 })
 
   match.advance(1.5)
   assert.ok(types(match).includes('gurgle'))
-  assert.equal(match.hazards.drain, 'gurgling')
+  assert.equal(lido.drain, 'gurgling')
   assert.equal(me.y, 0)
 
   // Moving with the jet carries the leap towards the hoops.
@@ -31,7 +33,7 @@ test('the drain warns before it erupts, then throws up whoever stands on it for 
 test('runners slip on a flooded patch and lose the ball, but walkers cross it', () => {
   for (const run of [false, true]) {
     const { match, me } = practice()
-    const flood = match.hazards.floods[0]!
+    const flood = (match.venue as Lido).floods[0]!
     Object.assign(flood, { size: 2.2, left: 6 })
     give(match, me, flood.x - 4, flood.z)
 

@@ -1,15 +1,15 @@
 import {
   DirectionalLight, Fog, HemisphereLight, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera,
-  PMREMGenerator, Quaternion, Scene, Vector3, WebGLRenderer, type Mesh,
+  PMREMGenerator, Quaternion, Scene, Vector3, WebGLRenderer, type Mesh, type Texture,
 } from 'three'
 
-import { buildLido } from '../maps/lido/scene.ts'
-import { sunDirection } from '../maps/lido/sky.ts'
+import { scenes } from '../maps/scenes.ts'
+import { dispose, type Effects, type Stage } from '../maps/stage.ts'
 import { ballRadius } from '../simulation/ball.ts'
 import { hangHoops, type Hoop } from '../simulation/hoops.ts'
 import type { Cue, Match } from '../simulation/match.ts'
 import type { Player } from '../simulation/player.ts'
-import { roster, teams, type PlayerId, type TeamId } from '../simulation/roster.ts'
+import { roster, teams, type CourtId, type PlayerId, type TeamId } from '../simulation/roster.ts'
 import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
 import { buildBeacon, buildFloat, buildMarker, buildMateMarker, buildSight, Particles, Shockwaves, Trail } from './effects.ts'
@@ -17,9 +17,11 @@ import { buildFigure } from './figure.ts'
 import { kitTexture } from './kit.ts'
 import { poseFor, type Motion } from './poses.ts'
 import { Rig } from './rig.ts'
+import { themes } from './themes.ts'
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const kitColors = { puddle: [0xff5a43, 0xffc93c, 0xfff2d9], deep: [0x4636b4, 0xb7f04a, 0x8f7df2] } as const
+// A team's colors, for confetti.
+const kitColors = (team: TeamId) => [themes[team].base, themes[team].trim, themes[team].light].map(color => parseInt(color.slice(1), 16))
 const water = [0x8fe9ee, 0xc9f8f6, 0x4fc3d0, 0xffffff]
 const dust = [0xf3e4c8, 0xe6d3b0]
 
@@ -29,7 +31,7 @@ const halfPan = 12.6
 const display = hangHoops()
 // Where a dunker's hands meet the rim, from the height of their feet.
 const slam = ({ x, y, player }: Cue) => ({ x, y: y + player!.traits.height * 1.2 - 0.2 })
-const teamOf = (id: PlayerId): TeamId => teams.puddle.includes(id) ? 'puddle' : 'deep'
+const teamOf = (id: PlayerId) => (Object.keys(teams) as TeamId[]).find(team => teams[team].includes(id))!
 
 const spot = new Vector3()
 const axis = new Vector3()
@@ -53,9 +55,15 @@ export class View {
   private renderer: WebGLRenderer
   private scene = new Scene()
   private camera = new PerspectiveCamera(31, 1, 0.3, 320)
-  private sun = new DirectionalLight(0xffdcaa, 3.3)
-  private lido = buildLido()
-  private actors: Record<PlayerId, Actor>
+  private sun = new DirectionalLight()
+  private ambient = new HemisphereLight()
+  // The court asked for, and the one that has been built.
+  private court: CourtId | null = null
+  private built: CourtId | null = null
+  private stage: Stage | null = null
+  // Players are built the first time they are needed.
+  private actors = new Map<PlayerId, Actor>()
+  private kits = new Map<TeamId, Texture>()
   private ball = buildBall()
 
   private particles = new Particles()
@@ -77,42 +85,27 @@ export class View {
   private cheer = 0.12
   private hot = false
 
+  private effects: Effects = {
+    particles: this.particles, waves: this.waves,
+    shake: amount => { this.shake = Math.max(this.shake, amount) },
+    cheer: amount => { this.cheer = Math.max(this.cheer, amount) },
+  }
+
   constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     this.renderer = new WebGLRenderer({ canvas, context, antialias: true })
     this.renderer.toneMapping = NeutralToneMapping
-    this.renderer.toneMappingExposure = 1.02
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
 
-    // Light everything with the same sunset the player sees.
-    const light = new Scene()
-    light.add(this.lido.sky)
-    const pmrem = new PMREMGenerator(this.renderer)
-    this.scene.environment = pmrem.fromScene(light, 0, 1, 400).texture
-    this.scene.environmentIntensity = 0.62
-    pmrem.dispose()
-    this.lido.group.add(this.lido.sky)
-
-    this.scene.fog = new Fog(0xf2b79a, 45, 190)
-    this.sun.position.copy(sunDirection).multiplyScalar(30)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0005
     this.sun.shadow.normalBias = 0.03
     Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11, near: 5, far: 60 })
-    this.scene.add(this.sun, this.sun.target, new HemisphereLight(0xffe9d2, 0x5fb3b8, 0.75))
-
-    const kits = { puddle: kitTexture('puddle'), deep: kitTexture('deep') }
-    const cast = (id: PlayerId): Actor => {
-      const rig = new Rig(buildFigure(roster[id], kits[teamOf(id)]))
-      const float = buildFloat()
-      float.visible = false
-      this.scene.add(rig.figure.root, float)
-      return { rig, stride: 0, passed: 9, joy: 0, float }
-    }
-    this.actors = { juno: cast('juno'), bram: cast('bram'), sable: cast('sable'), moss: cast('moss') }
-
-    this.scene.add(this.lido.group, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh, this.marker.group, this.mate, this.sight, ...this.beacons)
+    this.scene.add(
+      this.sun, this.sun.target, this.ambient, this.ball, this.particles.mesh, this.waves.group, this.trail.mesh,
+      this.marker.group, this.mate, this.sight, ...this.beacons,
+    )
     this.resize()
   }
 
@@ -127,7 +120,77 @@ export class View {
     this.camera.aspect = width / height
   }
 
+  // Fetches and builds a court, and takes down the last one. If somebody picks
+  // another before it arrives, only the latest choice is kept.
+  async visit(court: CourtId) {
+    if (court === this.court) return
+    this.court = court
+    const { build } = await scenes[court]().catch(error => {
+      if (court === this.court) this.court = null
+      throw error
+    })
+    if (court !== this.court) return
+
+    if (this.stage) {
+      this.scene.remove(this.stage.group)
+      dispose(this.stage)
+    }
+    const stage = this.stage = build()
+    this.built = court
+    const { ambient: [above, below], fog, exposure } = stage.light
+
+    // Light everything with the same sky the player sees.
+    const sky = new Scene()
+    sky.add(stage.sky)
+    const pmrem = new PMREMGenerator(this.renderer)
+    this.scene.environment?.dispose()
+    this.scene.environment = pmrem.fromScene(sky, 0, 1, 400).texture
+    pmrem.dispose()
+    stage.group.add(stage.sky)
+
+    this.scene.fog = new Fog(...fog)
+    this.renderer.toneMappingExposure = exposure
+    this.sun.color.set(stage.light.sun.color)
+    this.ambient.color.set(above)
+    this.ambient.groundColor.set(below)
+    this.scene.add(stage.group)
+  }
+
+  // Whether this court is the one on screen.
+  showing(court: CourtId) {
+    return this.stage !== null && this.court === court && this.built === court
+  }
+
+  private actor(id: PlayerId) {
+    const known = this.actors.get(id)
+    if (known) return known
+
+    const team = teamOf(id)
+    if (!this.kits.has(team)) this.kits.set(team, kitTexture(team))
+    const rig = new Rig(buildFigure(roster[id], this.kits.get(team)!))
+    const float = buildFloat()
+    this.scene.add(rig.figure.root, float)
+    const actor: Actor = { rig, stride: 0, passed: 9, joy: 0, float }
+    this.actors.set(id, actor)
+    return actor
+  }
+
+  // Leaves only these players on the court.
+  private cast(ids: readonly PlayerId[]) {
+    for (const id of ids) this.actor(id)
+    for (const [id, { rig, float }] of this.actors) {
+      rig.figure.root.visible = ids.includes(id)
+      float.visible = false
+    }
+  }
+
   private draw() {
+    const { stage } = this
+    if (!stage) return
+    const dim = stage.dim?.() ?? 1
+    this.sun.intensity = stage.light.sun.intensity * dim
+    this.ambient.intensity = stage.light.ambient[2] * dim
+    this.scene.environmentIntensity = stage.light.environment * dim
     this.camera.updateProjectionMatrix()
     this.renderer.render(this.scene, this.camera)
   }
@@ -145,47 +208,44 @@ export class View {
     const portrait = aspect < 1
     const sway = reduceMotion.matches ? 0 : Math.sin(seconds * 0.35) * 0.12
 
-    for (const side of Object.keys(teams) as TeamId[]) {
-      teams[side].forEach((id, i) => {
-        const { rig, float } = this.actors[id]
-        rig.figure.root.visible = side === team
-        float.visible = false
-        if (side !== team) return
+    if (!this.stage) return
+    this.cast(teams[team])
+    teams[team].forEach((id, i) => {
+      const { rig } = this.actor(id)
+      const dribbling = i === pick
+      rig.pose(poseFor({ ...resting, clock: seconds + i * 1.7, holding: dribbling }), dt, 10)
+      rig.place(dribbling ? 0.75 : -0.62, 0, dribbling ? 0.35 : -0.35, dribbling ? -0.42 : 0.3)
 
-        const dribbling = i === pick
-        rig.pose(poseFor({ ...resting, clock: seconds + i * 1.7, holding: dribbling }), dt, 10)
-        rig.place(dribbling ? 0.75 : -0.62, 0, dribbling ? 0.35 : -0.35, dribbling ? -0.42 : 0.3)
-
-        if (!dribbling) {
-          rig.reach('R', null, dt)
-          rig.reach('L', null, dt)
-          return
-        }
-        this.marker.group.position.set(0.75, 0, 0.35)
-        this.marker.ring.rotation.y = -0.42
-        this.marker.ring.scale.setScalar(1)
-        this.marker.chevron.position.y = roster[id].height * 1.02 + 0.62
-        const beat = seconds * 1.75 % 1
-        const s = 1 - Math.abs(1 - 2 * beat)
-        const top = roster[id].height * 0.5
-        const facing = -0.42
-        this.ball.position.set(
-          0.75 + Math.sin(facing) * 0.34 - Math.cos(facing) * 0.4, top - (top - ballRadius) * (0.55 * s + 0.45 * s * s),
-          0.35 + Math.cos(facing) * 0.34 + Math.sin(facing) * 0.4,
-        )
-        this.ball.rotation.set(seconds * 2.4, 0, 0.4)
-        rig.reach('R', { x: this.ball.position.x, y: Math.max(this.ball.position.y + ballRadius, top * 0.84), z: this.ball.position.z }, dt)
+      if (!dribbling) {
+        rig.reach('R', null, dt)
         rig.reach('L', null, dt)
-      })
-    }
+        return
+      }
+      this.marker.group.position.set(0.75, 0, 0.35)
+      this.marker.ring.rotation.y = -0.42
+      this.marker.ring.scale.setScalar(1)
+      const beat = seconds * 1.75 % 1
+      const s = 1 - Math.abs(1 - 2 * beat)
+      const top = roster[id].height * 0.5
+      const facing = -0.42
+      this.ball.position.set(
+        0.75 + Math.sin(facing) * 0.34 - Math.cos(facing) * 0.4, top - (top - ballRadius) * (0.55 * s + 0.45 * s * s),
+        0.35 + Math.cos(facing) * 0.34 + Math.sin(facing) * 0.4,
+      )
+      this.ball.rotation.set(seconds * 2.4, 0, 0.4)
+      rig.reach('R', { x: this.ball.position.x, y: Math.max(this.ball.position.y + ballRadius, top * 0.84), z: this.ball.position.z }, dt)
+      rig.reach('L', null, dt)
+    })
 
     this.hang(display, dt)
-    this.lido.water.update(null, seconds, 1)
+    this.stage.update(null, seconds, dt, this.effects)
+    // The ring is enough up close, where the arrow would cover the title.
     this.marker.group.visible = true
+    this.marker.chevron.visible = false
     for (const part of [...this.marker.arcs, this.marker.pointer]) part.material.color.set(0xffe04d)
     this.mate.visible = this.trail.mesh.visible = this.sight.visible = false
     this.particles.mesh.visible = this.waves.group.visible = false
-    this.lido.crowd.update(seconds, 0.12)
+    this.stage.crowd.update(seconds, 0.12)
 
     const halfView = portrait ? Math.max(0.24, 0.2 / aspect) : Math.max(0.235, 0.33 / aspect)
     this.camera.fov = 2 * MathUtils.radToDeg(Math.atan(halfView))
@@ -198,7 +258,7 @@ export class View {
 
   private aimSun(x: number) {
     this.sun.target.position.set(x, 0, -1)
-    this.sun.position.copy(sunDirection).multiplyScalar(30).add(this.sun.target.position)
+    this.sun.position.copy(this.stage!.light.sun.direction).multiplyScalar(30).add(this.sun.target.position)
   }
 
   // Clears leftovers from the last match and faces the tip-off.
@@ -208,10 +268,10 @@ export class View {
     this.cheer = 0.35
     this.hot = false
     this.particles.clear()
+    this.cast(match.players.map(player => player.traits.id))
     for (const player of match.players) {
-      const actor = this.actors[player.traits.id]
+      const actor = this.actor(player.traits.id)
       Object.assign(actor, { stride: 0, passed: 9, joy: 0 })
-      actor.rig.figure.root.visible = true
       actor.rig.snap(poseFor(resting))
     }
   }
@@ -220,13 +280,10 @@ export class View {
   react(cue: Cue, match: Match) {
     const { particles, waves } = this
     const floor = { x: cue.x, y: 0.06, z: cue.z }
-    const team = cue.player ? teamOf(cue.player.traits.id) : match.home
+    const team = cue.player?.side === 1 ? match.away : match.home
+    this.stage?.react?.(cue, match, this.effects)
 
     switch (cue.type) {
-      case 'tip':
-        particles.burst({ x: 0, y: 0.1, z: 0 }, 46, water, { size: 0.075, up: 8.5, out: 0.9, life: 0.95, weight: 12 })
-        waves.add(0, 0, 1.5, 0xc9f8f6)
-        break
       case 'land':
         particles.burst(floor, cue.power > 1 ? 12 : 5, dust, { size: 0.075, up: 0.7, out: 1.7, life: 0.45, weight: -0.4 })
         break
@@ -288,32 +345,22 @@ export class View {
       case 'score': case 'stack': {
         this.cheer = 1
         this.ring(match, cue)?.hit(0.8)
-        particles.burst({ x: cue.x, y: cue.y - 0.3, z: 0 }, 14, kitColors[cue.power === 0 ? match.home : match.home === 'puddle' ? 'deep' : 'puddle'], { size: 0.06, up: 2.4, out: 2.2, life: 0.8 })
-        for (const player of match.players) if (player.side === cue.power) this.actors[player.traits.id].joy = 1.15
+        particles.burst({ x: cue.x, y: cue.y - 0.3, z: 0 }, 14, kitColors(cue.power === 0 ? match.home : match.away), { size: 0.06, up: 2.4, out: 2.2, life: 0.8 })
+        for (const player of match.players) if (player.side === cue.power) this.actor(player.traits.id).joy = 1.15
         break
       }
       case 'pass': case 'lob':
-        this.actors[cue.player!.traits.id].passed = 0
+        this.actor(cue.player!.traits.id).passed = 0
         break
       case 'skill':
         waves.add(cue.x, cue.z, 1.5, 0x8ff5ff)
-        particles.burst({ ...floor, y: 0.5 }, 16, [...water, ...kitColors[team]], { size: 0.065, up: 3.4, out: 2.2, life: 0.6 })
+        particles.burst({ ...floor, y: 0.5 }, 16, [...water, ...kitColors(team)], { size: 0.065, up: 3.4, out: 2.2, life: 0.6 })
         this.cheer = Math.max(this.cheer, 0.6)
         this.hot = true
         break
       case 'skim':
         waves.add(cue.x, cue.z, 1.1, 0xc9f8f6)
         particles.burst(floor, 20, water, { size: 0.07, up: 4.2, out: 1.8, life: 0.6, weight: 12 })
-        break
-      case 'geyser':
-        waves.add(0, 0, 2.2, 0xc9f8f6, 0.6)
-        particles.burst({ x: 0, y: 0.2, z: 0 }, 40, water, { size: 0.09, up: 10, out: 1.3, life: 1, weight: 12 })
-        this.shake = Math.max(this.shake, 0.12)
-        this.cheer = Math.max(this.cheer, 0.6)
-        break
-      case 'slip':
-        particles.burst(floor, 22, water, { size: 0.075, up: 2.6, out: 2.8, life: 0.6 })
-        waves.add(cue.x, cue.z, 1.1, 0xc9f8f6)
         break
       case 'loose':
         particles.burst(cue, 14, [0xff8a3d, 0xffe04d, 0xffffff], { size: 0.06, up: 2.4, out: 2.6, life: 0.5 })
@@ -324,7 +371,7 @@ export class View {
       case 'grab': this.ring(match, slam(cue))?.rattle(6); break
       case 'hung': case 'stolen':
         this.ring(match, cue)?.hit(1.2)
-        particles.burst(cue, cue.type === 'stolen' ? 26 : 14, kitColors[cue.power === 0 ? match.home : match.home === 'puddle' ? 'deep' : 'puddle'], { size: 0.065, up: 3, out: 2.6, life: 0.8 })
+        particles.burst(cue, cue.type === 'stolen' ? 26 : 14, kitColors(cue.power === 0 ? match.home : match.away), { size: 0.065, up: 3, out: 2.6, life: 0.8 })
         this.cheer = Math.max(this.cheer, cue.type === 'stolen' ? 1 : 0.7)
         break
       case 'half': this.cheer = 0.8; break
@@ -333,6 +380,7 @@ export class View {
   }
 
   play(match: Match, dt: number) {
+    if (!this.stage) return
     this.clock += dt
     const { lag } = match
     const { holder } = match
@@ -368,38 +416,23 @@ export class View {
     this.particles.update(dt)
     this.waves.update(dt)
     this.hang(match.hoops, dt)
-    this.splash(match, dt)
+    this.stage.update(match, this.clock, dt, this.effects)
 
     this.cheer += ((match.winner !== null ? 0.9 : 0.12) - this.cheer) * (1 - Math.exp(-1.1 * dt))
-    this.lido.crowd.update(this.clock, this.cheer)
+    this.stage.crowd.update(this.clock, this.cheer)
     this.follow(match, dt)
     this.draw()
-  }
-
-  // Keeps the drain bubbling or spouting, and the open inlets running.
-  private splash({ hazards }: Match, dt: number) {
-    this.lido.water.update(hazards, this.clock, dt)
-    if (dt === 0) return
-
-    if (hazards.drain === 'gurgling') {
-      this.particles.burst({ x: 0, y: 0.08, z: 0 }, 1, water, { size: 0.06, up: 1.6, out: 0.8, life: 0.45, weight: 6 })
-    } else if (hazards.drain === 'erupting') {
-      this.particles.burst({ x: 0, y: 4.2, z: 0 }, 2, water, { size: 0.09, up: 1.8, out: 2.4, life: 0.9, weight: 11 })
-    }
-    for (const { x, left } of hazards.floods) {
-      if (left > 0) this.particles.burst({ x, y: 0.42, z: -5.7 }, 1, water, { size: 0.06, up: 0.5, out: 1, life: 0.45, weight: 9 })
-    }
   }
 
   // The hoop closest to where something happened.
   private ring(match: Match, at: { x: number; y: number }) {
     const near = match.stack(at.x > 0 ? 0 : 1).reduce<Hoop | null>((a, b) => a && Math.abs(a.y - at.y) <= Math.abs(b.y - at.y) ? a : b, null)
-    return near && this.lido.rings[near.id]!
+    return near && this.stage!.rings[near.id]!
   }
 
   private hang(hoops: readonly Hoop[], dt: number) {
     for (const hoop of hoops) {
-      const { group, update } = this.lido.rings[hoop.id]!
+      const { group, update } = this.stage!.rings[hoop.id]!
       const beacon = this.beacons[hoop.id]!
       const down = hoop.loose && hoop.y < 0.4
       group.position.set(hoop.x, hoop.y, hoop.z)
@@ -416,7 +449,7 @@ export class View {
   }
 
   private animate(player: Player, match: Match, dt: number, lag: number) {
-    const actor = this.actors[player.traits.id]
+    const actor = this.actor(player.traits.id)
     const { rig } = actor
     const { holder } = match
     const holding = holder === player
@@ -504,7 +537,7 @@ export class View {
     const me = match.players[match.control]!
     const mate = match.mate(me)
     const shown = match.human && !match.stopped
-    group.visible = this.mate.visible = shown
+    group.visible = chevron.visible = this.mate.visible = shown
     const goal = shown && me.action === 'shoot' && match.holder === me ? match.target(me.side, me.high) : null
     this.sight.visible = goal !== null
     if (goal) this.sight.position.set(goal.x, goal.y, goal.z)
@@ -555,6 +588,14 @@ export class View {
       this.focus + jolt * Math.sin(this.clock * 71), 7.5 + jolt * Math.sin(this.clock * 83 + 1), 17.2,
     )
     this.camera.lookAt(this.focus, 1.2, -0.7)
+
+    // On a floor that leans, the floor stays put and everything else tips the other way.
+    const slope = this.stage?.lean?.() ?? 0
+    if (slope) {
+      turn.setFromAxisAngle(axis.set(0, 0, 1), slope)
+      this.camera.position.applyQuaternion(turn)
+      this.camera.quaternion.premultiply(turn)
+    }
     this.camera.setViewOffset(this.width, this.height, 0, this.height * (portrait ? 0.14 : 0), this.width, this.height)
     this.aimSun(this.focus * 0.5)
   }

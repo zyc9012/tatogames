@@ -1,14 +1,17 @@
 import type { Level } from '../ai/brain.ts'
 import type { Plan } from '../simulation/match.ts'
-import type { AttackId, PlayerId, SkillId, TeamId } from '../simulation/roster.ts'
+import type { AttackId, CourtId, PlayerId, SkillId, TeamId } from '../simulation/roster.ts'
 
 const en = {
-  first: 'Hoop', second: 'Ruckus', tagline: '2-on-2 at the bottom of a drained pool',
+  first: 'Hoop', second: 'Ruckus', tagline: '2-on-2 all over a town shut for the winter',
   start: 'Tip off', lobby: 'Back to games', help: 'How to play', close: 'Close',
   mute: 'Mute sound', unmute: 'Enable sound', pause: 'Pause match',
 
   chooseTeam: 'Choose your team', choosePlayer: 'Choose who you play', you: 'You', previousTeam: 'Previous team', nextTeam: 'Next team',
   teams: { puddle: 'Puddle Jumpers', deep: 'Deep Enders' } as Record<TeamId, string>,
+  against: 'Rivals', venue: 'Court',
+  courts: { lido: 'The Lido' } as Record<CourtId, string>,
+  tricks: { lido: 'The drain throws you sky high, and floods are slippery.' } as Record<CourtId, string>,
   players: { juno: 'Juno', bram: 'Bram', sable: 'Sable', moss: 'Moss' } as Record<PlayerId, string>,
   roles: { juno: 'Quick guard', bram: 'Immovable big', sable: 'Deep shooter', moss: 'Bruiser' } as Record<PlayerId, string>,
   skills: { skip: 'Skipping Stone', cannonball: 'Cannonball', cloudburst: 'Cloudburst', undertow: 'Undertow' } as Record<SkillId, string>,
@@ -66,18 +69,22 @@ const en = {
   skillsHelp: 'Skipping Stone (Juno) skips off the floor and under raised hands, but anyone in its path can pick it off. Cannonball (Bram) cannot be blocked and flattens everyone under the hoop. Cloudburst (Sable) falls out of the sky, so jump as it drops to swat it away. Undertow (Moss) charges through anyone in front of him, but he cannot turn: step aside, then shove him.',
   shortcuts: 'P / Esc to pause  ·  R to restart while paused',
 
+  courtError: 'That court did not load. Check your connection and pick it again.',
   storage: 'Local storage is unavailable. Your progress may not be saved.',
   webgl: 'WebGL 2 is unavailable. Enable hardware acceleration or try another browser.',
   interrupted: '3D rendering interrupted. Waiting for graphics to recover.',
 }
 
 const zh: typeof en = {
-  first: '闹翻', second: '篮场', tagline: '在抽干的泳池底打二对二',
+  first: '闹翻', second: '篮场', tagline: '在冬歇的海边小镇到处打二对二',
   start: '跳球开赛', lobby: '返回大厅', help: '玩法说明', close: '关闭',
   mute: '关闭声音', unmute: '开启声音', pause: '暂停比赛',
 
   chooseTeam: '选择球队', choosePlayer: '选择你的球员', you: '你', previousTeam: '上一支球队', nextTeam: '下一支球队',
   teams: { puddle: '踩水队', deep: '深水队' },
+  against: '对手', venue: '球场',
+  courts: { lido: '露天泳池' },
+  tricks: { lido: '排水口会把你喷上天，积水的地面很滑。' },
   players: { juno: '朱诺', bram: '布拉姆', sable: '夜貂', moss: '阿苔' },
   roles: { juno: '快速后卫', bram: '铁塔中锋', sable: '远投手', moss: '硬汉前锋' },
   skills: { skip: '打水漂', cannonball: '炸弹扣篮', cloudburst: '倾盆雨', undertow: '暗流' },
@@ -135,6 +142,7 @@ const zh: typeof en = {
   skillsHelp: '打水漂（朱诺）：球贴地弹起，从举起的手下穿过，但站在路线上的人可以断下。炸弹扣篮（布拉姆）：无法阻挡，震倒篮下所有人。倾盆雨（夜貂）：球从高空落下，看准落点起跳就能扇掉。暗流（阿苔）：撞开正前方的所有人，但他不能转弯，闪到一旁再推他。',
   shortcuts: 'P / Esc 暂停 · 暂停时按 R 重新开始',
 
+  courtError: '球场加载失败。请检查网络，然后重新选择。',
   storage: '本地存储不可用，进度可能无法保存。',
   webgl: '无法使用 WebGL 2。请开启硬件加速，或尝试其他浏览器。',
   interrupted: '三维画面中断，正在等待图形环境恢复。',

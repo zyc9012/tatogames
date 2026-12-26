@@ -1,6 +1,6 @@
 import { CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 
-import type { Hazards } from '../../simulation/hazards.ts'
+import type { Lido } from './rules.ts'
 
 // A puddle one metre across with an uneven edge, laid flat.
 function puddle(seed: number) {
@@ -49,10 +49,10 @@ export function buildWater() {
   let height = 0
   return {
     group,
-    // Without hazards, as on the main menu, the pool stays dry.
-    update: (hazards: Hazards | null, clock: number, dt: number) => {
+    // Without a match, as on the main menu, the pool stays dry.
+    update: (lido: Lido | null, clock: number, dt: number) => {
       pools.forEach(({ pool, ripple }, i) => {
-        const flood = hazards?.floods[i]
+        const flood = lido?.floods[i]
         pool.visible = !!flood && flood.size > 0.05
         if (!flood || !pool.visible) return
         pool.position.set(flood.x, 0, flood.z)
@@ -63,7 +63,7 @@ export function buildWater() {
         ripple.material.opacity = 0.24 * (1 - wave)
       })
 
-      const wanted = hazards?.drain === 'erupting' ? 4.6 : hazards?.drain === 'gurgling' ? 0.24 : 0
+      const wanted = lido?.drain === 'erupting' ? 4.6 : lido?.drain === 'gurgling' ? 0.24 : 0
       height += (wanted - height) * (1 - Math.exp(-(wanted > height ? 16 : 7) * dt))
       jet.visible = height > 0.03
       outer.scale.set(1 + 0.08 * Math.sin(clock * 31), height * (1 + 0.03 * Math.sin(clock * 23)), 1 + 0.08 * Math.cos(clock * 27))

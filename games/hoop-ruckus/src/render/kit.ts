@@ -1,11 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 
 import type { TeamId } from '../simulation/roster.ts'
-
-export const kits = {
-  puddle: { base: '#ff5a43', deep: '#dc3b2e', trim: '#ffc93c', light: '#fff2d9', shorts: '#fff2d9', stripe: '#ff5a43' },
-  deep: { base: '#4636b4', deep: '#2f2487', trim: '#b7f04a', light: '#8f7df2', shorts: '#2a2270', stripe: '#b7f04a' },
-} as const
+import { themes, type Theme } from './themes.ts'
 
 // Regions of the kit texture as [u, v, width, height].
 export const regions = {
@@ -24,36 +20,33 @@ function wave(ctx: CanvasRenderingContext2D, y: number, height: number, amplitud
   ctx.fill()
 }
 
-function droplet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  ctx.beginPath()
-  ctx.arc(x, y, r, -0.35, Math.PI + 0.35)
-  ctx.quadraticCurveTo(x - r * 0.5, y - r * 1.2, x, y - r * 2.1)
-  ctx.quadraticCurveTo(x + r * 0.5, y - r * 1.2, x + r * 0.94, y - r * 0.34)
-  ctx.fill()
+// The team's emblem on the chest and the back.
+function emblem(ctx: CanvasRenderingContext2D, { emblem: path }: Theme, color: string, y: number, across: number) {
+  const mark = new Path2D(path)
+  ctx.fillStyle = color
+  for (const x of [half, 0, size]) {
+    ctx.save()
+    ctx.translate(x - across / 2, y - across / 2)
+    ctx.scale(across / 24, across / 24)
+    ctx.fill(mark)
+    ctx.restore()
+  }
 }
 
-// Paints one team's jersey over the top half of a canvas and its shorts below.
-// The jersey wraps once around, so x = 512 is the chest and the edges meet at the back.
-export function kitTexture(team: TeamId) {
-  const kit = kits[team]
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')!
-
-  ctx.fillStyle = kit.base
-  ctx.fillRect(0, 0, size, half)
-
-  if (team === 'puddle') {
+// What sets each jersey apart, painted over its base color.
+const jerseys: Record<TeamId, (ctx: CanvasRenderingContext2D, kit: Theme) => void> = {
+  puddle(ctx, kit) {
     ctx.fillStyle = kit.deep
     ctx.fillRect(0, 330, size, 182)
     ctx.fillStyle = kit.light
     wave(ctx, 292, 58, 13, 8)
     ctx.fillStyle = kit.trim
     wave(ctx, 268, 14, 13, 8)
-    ctx.fillStyle = kit.light
-    for (const x of [half, 0, size]) droplet(ctx, x, 210, 34)
-  } else {
-    // Rings spreading from the chest and the back, cut by a diagonal sash.
+    emblem(ctx, kit, kit.light, 196, 116)
+  },
+
+  // Rings spreading from the chest and the back, cut by a diagonal sash.
+  deep(ctx, kit) {
     ctx.strokeStyle = kit.light
     for (const x of [half, 0, size]) {
       for (let r = 34; r < 210; r += 34) {
@@ -74,7 +67,21 @@ export function kitTexture(team: TeamId) {
       ctx.lineTo(x + 112, 0)
       ctx.fill()
     }
-  }
+  },
+}
+
+// Paints one team's jersey over the top half of a canvas and its shorts below.
+// The jersey wraps once around, so x = 512 is the chest and the edges meet at the back.
+export function kitTexture(team: TeamId) {
+  const kit = themes[team]
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+
+  ctx.fillStyle = kit.base
+  ctx.fillRect(0, 0, size, half)
+
+  jerseys[team](ctx, kit)
 
   // Trim at the hem, the neck and around each arm.
   ctx.fillStyle = kit.trim

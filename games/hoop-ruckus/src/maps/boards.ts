@@ -1,63 +1,70 @@
 import {
-  BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, TorusGeometry, type BufferGeometry,
+  BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-import { Assembly } from '../../render/assembly.ts'
-import { sweep } from '../../render/sculpt.ts'
-import { board, hoopX, rimRadius, rimTube } from '../../simulation/court.ts'
-import { boardCount, slotCount, slotHeight } from '../../simulation/hoops.ts'
+import { Assembly } from '../render/assembly.ts'
+import { sweep } from '../render/sculpt.ts'
+import { board, hoopX, rimRadius, rimTube } from '../simulation/court.ts'
+import { boardCount, slotCount, slotHeight } from '../simulation/hoops.ts'
 
-const cream = 0xfff0d2
-const navy = 0x17497a
-const chrome = 0xd5e4e8
-// Boards are told apart by color and by the number of waves painted on them.
-const frames = [0xff6a4d, 0xffc93c, 0x2fb5b0]
+export interface BoardStyle {
+  // The boards themselves, their brackets, and the rails and rungs that hold them up.
+  face: number
+  bracket: number
+  rail: number
+  // Boards are told apart by color and by the number of marks painted on them.
+  frames: readonly [number, number, number]
+  mark?: 'wave' | 'bar' | 'dot'
+  roughness?: number
+}
 
 const box = new BoxGeometry()
 const slab = new RoundedBoxGeometry(1, 1, 1, 2, 0.12)
 const tube = new CylinderGeometry(1, 1, 1, 14)
+const bead = new SphereGeometry(1, 12, 8)
 // From the middle of a hoop to the face of the boards.
 const face = board.x - hoopX
 
-// An oversized pool ladder with three backboards bolted up it. It is laid out for
-// the hoops at +x and turned half round for the other end.
-export function buildLadder(end: 1 | -1) {
+// A tall ladder with three backboards bolted up it. It is laid out for the hoops at
+// +x and turned half round for the other end.
+export function buildLadder(end: 1 | -1, { face: white, bracket, rail: metal, frames, mark = 'wave', roughness = 0.45 }: BoardStyle) {
   const ladder = new Assembly()
   const rail = face + 0.24
 
   for (const z of [-1.02, 1.02]) {
     ladder.add(sweep([
       [rail, 1.95, z], [rail, 3.4, z], [rail, 4.8, z], [rail, 5.75, z], [rail + 0.4, 6.2, z], [rail + 1, 6.05, z], [rail + 1.15, 5.4, z],
-    ], [0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065], 1, 12, 6), chrome)
+    ], [0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065], 1, 12, 6), metal)
   }
   for (let i = 0; i <= boardCount; i++) {
-    ladder.add(tube, chrome, { x: rail, y: slotHeight(i, 0) - 0.27, w: 0.05, h: 2.04, d: 0.05, pitch: Math.PI / 2 })
+    ladder.add(tube, metal, { x: rail, y: slotHeight(i, 0) - 0.27, w: 0.05, h: 2.04, d: 0.05, pitch: Math.PI / 2 })
   }
 
   for (let i = 0; i < boardCount; i++) {
     const middle = slotHeight(i, 0) + 0.32
     const color = frames[i]!
-    ladder.add(new RoundedBoxGeometry(board.depth, 0.92, board.halfWidth * 2, 3, 0.035), cream, { x: face + board.depth / 2, y: middle })
+    ladder.add(new RoundedBoxGeometry(board.depth, 0.92, board.halfWidth * 2, 3, 0.035), white, { x: face + board.depth / 2, y: middle })
     for (const y of [-0.41, 0.41]) ladder.add(slab, color, { x: face - 0.004, y: middle + y, w: 0.03, h: 0.1, d: board.halfWidth * 2 - 0.04 })
     for (const z of [-1, 1]) ladder.add(slab, color, { x: face - 0.004, y: middle, z: z * (board.halfWidth - 0.05), w: 0.03, h: 0.92, d: 0.1 })
 
     for (const side of [-1, 1]) {
-      for (let wave = 0; wave <= i; wave++) {
-        ladder.add(sweep([0, 1, 2, 3, 4].map(k => [
-          face - 0.004, middle + 0.2 - wave * 0.17 + (k % 2) * 0.07, side * (0.42 + k * 0.08),
-        ] as const), [0.018, 0.02, 0.02, 0.02, 0.018], 1, 6, 4), color)
+      for (let n = 0; n <= i; n++) {
+        const y = middle + 0.2 - n * 0.17
+        if (mark === 'bar') ladder.add(slab, color, { x: face - 0.004, y: y + 0.03, z: side * 0.58, w: 0.03, h: 0.07, d: 0.34 })
+        else if (mark === 'dot') ladder.add(bead, color, { x: face, y: y + 0.03, z: side * 0.58, w: 0.02, h: 0.065, d: 0.065 })
+        else ladder.add(sweep([0, 1, 2, 3, 4].map(k => [face - 0.004, y + (k % 2) * 0.07, side * (0.42 + k * 0.08)] as const), [0.018, 0.02, 0.02, 0.02, 0.018], 1, 6, 4), color)
       }
     }
     // Empty brackets show where another hoop can hang.
     for (let slot = 0; slot < slotCount; slot++) {
-      ladder.add(slab, navy, { x: face - 0.03, y: slotHeight(i, slot) - 0.02, w: 0.08, h: 0.11, d: 0.24 })
-      for (const z of [-0.09, 0.09]) ladder.add(box, chrome, { x: face - 0.075, y: slotHeight(i, slot) + 0.01, z, w: 0.03, h: 0.07, d: 0.03 })
+      ladder.add(slab, bracket, { x: face - 0.03, y: slotHeight(i, slot) - 0.02, w: 0.08, h: 0.11, d: 0.24 })
+      for (const z of [-0.09, 0.09]) ladder.add(box, metal, { x: face - 0.075, y: slotHeight(i, slot) + 0.01, z, w: 0.03, h: 0.07, d: 0.03 })
     }
   }
 
-  const mesh = ladder.build(0.45)
+  const mesh = ladder.build(roughness)
   mesh.position.x = end * hoopX
   mesh.rotation.y = end > 0 ? 0 : Math.PI
   return mesh
@@ -91,9 +98,9 @@ export interface Ring {
 }
 
 // One hoop that can hang from any bracket.
-export function buildRing(): Ring {
+export function buildRing(color = 0xff5a2b): Ring {
   const group = new Group()
-  const metal = new MeshStandardMaterial({ color: 0xff5a2b, roughness: 0.32, metalness: 0.25 })
+  const metal = new MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.25 })
   const rim = new Mesh(mergeGeometries([
     new TorusGeometry(rimRadius, rimTube, 12, 48).rotateX(Math.PI / 2),
     ...[-0.09, 0.09].map(z => new CylinderGeometry(0.018, 0.018, face - rimRadius + 0.06, 8).rotateZ(Math.PI / 2).translate((face + rimRadius) / 2 - 0.04, 0.005, z)),

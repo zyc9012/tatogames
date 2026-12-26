@@ -4,6 +4,7 @@ export type TeamId = 'puddle' | 'deep'
 export type Stance = 'stand' | 'run' | 'air' | 'rise'
 export type AttackId =
   'shove' | 'bump' | 'swat' | 'tackle' | 'slide' | 'dive' | 'stomp' | 'kick' | 'whirl' | 'heave' | 'sweep' | 'spring'
+export type CourtId = 'lido'
 export type SkillId = 'skip' | 'cannonball' | 'cloudburst' | 'undertow'
 
 export interface Traits {
@@ -36,4 +37,5 @@ export const teams: Record<TeamId, readonly [PlayerId, PlayerId]> = {
   deep: ['sable', 'moss'],
 }
 
-export const rival = (team: TeamId): TeamId => team === 'puddle' ? 'deep' : 'puddle'
+// Where each team plays at home.
+export const homes: Record<TeamId, CourtId> = { puddle: 'lido', deep: 'lido' }

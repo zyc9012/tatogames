@@ -1,12 +1,14 @@
 import type { Level } from './ai/brain.ts'
 import { plans, type Plan } from './simulation/match.ts'
-import type { TeamId } from './simulation/roster.ts'
+import { homes, teams, type CourtId, type TeamId } from './simulation/roster.ts'
 
 interface Best { wins: number; margin: number }
 
 interface Profile {
   sound: boolean
   team: TeamId
+  rival: TeamId
+  court: CourtId
   // Which of the pair the person plays.
   pick: 0 | 1
   // What they last asked of their teammate.
@@ -17,13 +19,14 @@ interface Profile {
 
 const key = 'hoop-ruckus.v1'
 const levels: readonly Level[] = ['chill', 'scrappy', 'ruthless']
+const allTeams = Object.keys(teams) as TeamId[]
 export let storageError = false
 
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
 function load(): Profile {
   const profile: Profile = {
-    sound: true, team: 'puddle', pick: 0, plan: 'free', level: 'chill',
+    sound: true, team: 'puddle', rival: 'deep', court: 'lido', pick: 0, plan: 'free', level: 'chill',
     records: { chill: { wins: 0, margin: 0 }, scrappy: { wins: 0, margin: 0 }, ruthless: { wins: 0, margin: 0 } },
   }
 
@@ -31,7 +34,7 @@ function load(): Profile {
     const raw = localStorage.getItem(key)
     if (raw === null) return profile
 
-    const data: { sound?: unknown; team?: unknown; pick?: unknown; plan?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>> } | null = JSON.parse(raw)
+    const data: { sound?: unknown; team?: unknown; rival?: unknown; court?: unknown; pick?: unknown; plan?: unknown; level?: unknown; records?: Partial<Record<Level, Partial<Best> | null>> } | null = JSON.parse(raw)
     if (!data || typeof data !== 'object') {
       console.warn('Invalid Hoop Ruckus save; using a fresh profile.')
       return profile
@@ -39,7 +42,9 @@ function load(): Profile {
 
     // Keep every valid field, so one bad value doesn't cost the rest of the save.
     if (typeof data.sound === 'boolean') profile.sound = data.sound
-    if (data.team === 'puddle' || data.team === 'deep') profile.team = data.team
+    profile.team = allTeams.find(name => name === data.team) ?? profile.team
+    profile.rival = allTeams.find(name => name === data.rival && name !== profile.team) ?? allTeams.find(name => name !== profile.team)!
+    profile.court = Object.values(homes).find(name => name === data.court) ?? profile.court
     if (data.pick === 0 || data.pick === 1) profile.pick = data.pick
     profile.plan = plans.find(name => name === data.plan) ?? profile.plan
     const level = levels.find(name => name === data.level)

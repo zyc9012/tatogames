@@ -5,10 +5,10 @@ import type { Level } from './ai/brain.ts'
 import { profile, recordResult, save, storageError } from './profile.ts'
 import { View } from './render/view.ts'
 import { Match, plans } from './simulation/match.ts'
-import { roster, rival, teams } from './simulation/roster.ts'
+import { homes, roster, teams, type CourtId, type TeamId } from './simulation/roster.ts'
 import { enableSound, play, playGroove } from './sound.ts'
 import { controls, release } from './ui/controls.ts'
-import { announce, clearHud, showResults, updateHud } from './ui/hud.ts'
+import { announce, badge, clearHud, showResults, updateHud } from './ui/hud.ts'
 import { words } from './ui/locale.ts'
 
 type Mode = 'home' | 'play' | 'paused' | 'interval' | 'finish'
@@ -27,10 +27,14 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const breather = 1.3
 const applause = 2.6
 
+const courts = [...new Set(Object.values(homes))]
+
 let language = preferredLanguage()
 let languageError = false
+let courtError = false
 let mode: Mode = 'home'
-let match = new Match({ home: profile.team, pick: profile.pick, level: profile.level })
+const setup = () => ({ home: profile.team, away: profile.rival, court: profile.court, pick: profile.pick, level: profile.level })
+let match = new Match(setup())
 let newBest = false
 let ended = 0
 let last = 0
@@ -47,16 +51,24 @@ function status() {
 
   const unavailable = !context || context.isContextLost()
   for (const control of ['start', 'resume', 'play-on', 'retry']) button(control).disabled = unavailable
+  if (!view?.showing(profile.court)) button('start').disabled = true
 
   let notice = languageError || storageError ? t.storage : ''
+  if (courtError) notice = t.courtError
   if (unavailable) notice = context ? t.interrupted : t.webgl
   element('notice').textContent = notice
 }
 
 function choices() {
   const t = words[language]
-  element('team-name').textContent = t.teams[profile.team]
-  document.body.dataset.team = profile.team
+  element('team-name').replaceChildren(badge(profile.team), t.teams[profile.team])
+
+  // Everyone but the team picked above, and every court with a note about its tricks.
+  const options = <T extends string>(id: string, names: Record<T, string>, list: readonly T[], chosen: T) =>
+    element(id).replaceChildren(...list.map(name => new Option(names[name], name, false, name === chosen)))
+  options('rival', t.teams, (Object.keys(teams) as TeamId[]).filter(team => team !== profile.team), profile.rival)
+  options('court', t.courts, courts, profile.court)
+  element('trick').textContent = t.tricks[profile.court]
 
   element('squad').replaceChildren(...teams[profile.team].map((id, i) => {
     const traits = roster[id]
@@ -203,7 +215,8 @@ function tick(now: number) {
 function start() {
   if (!context || context.isContextLost()) return
 
-  match = new Match({ home: profile.team, pick: profile.pick, level: profile.level, seed: Math.floor(Math.random() * 2 ** 32) })
+  if (!view?.showing(profile.court)) return
+  match = new Match({ ...setup(), seed: Math.floor(Math.random() * 2 ** 32) })
   match.plan = profile.plan
   ended = 0
   newBest = false
@@ -240,9 +253,29 @@ function resume() {
   show('play')
 }
 
-function changeTeam() {
+// Brings the chosen court on screen. A failed download leaves the last one up.
+async function visit() {
+  if (!view) return
+  const { court } = profile
+  status()
+  try {
+    await view.visit(court)
+    courtError = false
+  } catch (error) {
+    console.error('Could not load the court', error)
+    courtError = court === profile.court
+  }
+  status()
+  draw(performance.now(), 0)
+}
+
+function changeTeam(by: 1 | -1) {
   if (mode !== 'home') return
-  profile.team = rival(profile.team)
+  const all = Object.keys(teams) as TeamId[]
+  const old = profile.team
+  profile.team = all[(all.indexOf(old) + by + all.length) % all.length]!
+  // Nobody plays themselves, so a clash hands the rivals the team just left.
+  if (profile.rival === profile.team) profile.rival = old
   save()
   choices()
   status()
@@ -287,8 +320,19 @@ button('sound').addEventListener('click', () => {
 })
 
 button('guide').addEventListener('click', () => help.showModal())
-button('prev-team').addEventListener('click', changeTeam)
-button('next-team').addEventListener('click', changeTeam)
+button('prev-team').addEventListener('click', () => changeTeam(-1))
+button('next-team').addEventListener('click', () => changeTeam(1))
+element('rival').addEventListener('change', event => {
+  profile.rival = (event.target as HTMLSelectElement).value as TeamId
+  save()
+  status()
+})
+element('court').addEventListener('change', event => {
+  profile.court = (event.target as HTMLSelectElement).value as CourtId
+  save()
+  choices()
+  void visit()
+})
 button('start').addEventListener('click', start)
 button('retry').addEventListener('click', start)
 button('menu').addEventListener('click', () => show('home'))
@@ -300,9 +344,12 @@ button('plan').addEventListener('click', changePlan)
 window.addEventListener('keydown', event => {
   if (help.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
 
+  // Arrow keys inside a list pick from the list.
+  if (event.target instanceof HTMLSelectElement) return
+
   if (mode === 'home' && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
     event.preventDefault()
-    changeTeam()
+    changeTeam(event.code === 'ArrowLeft' ? -1 : 1)
   } else if (mode === 'home' && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
     event.preventDefault()
     choosePlayer(profile.pick ? 0 : 1)
@@ -349,4 +396,5 @@ new ResizeObserver(() => {
 
 localize()
 show('home')
+void visit()
 rememberGame(id)

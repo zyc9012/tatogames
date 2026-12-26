@@ -1,14 +1,15 @@
 import { Brain, skills, type Level } from '../ai/brain.ts'
+import type { Venue } from '../maps/venue.ts'
+import { venues } from '../maps/venues.ts'
 import { attacks, connects, crouch, strike } from './attacks.ts'
 import { Ball, ballRadius } from './ball.ts'
 import { halfLength, halfWidth, heading, hoopX, other, type Side } from './court.ts'
 import { dangle, dropHoop, grab, handOffer, lift, moveHoops, shed, strain, throwHoop } from './handling.ts'
-import { Hazards } from './hazards.ts'
 import { hangHoops, worth, type Hoop } from './hoops.ts'
 import { airShot, jumpAgain, leapAt, pass, plan, release, shoot, spin } from './moves.ts'
 import { idle, Player, playerRadius, type Input } from './player.ts'
 import { Random } from './random.ts'
-import { rival, roster, teams, type SkillId, type TeamId } from './roster.ts'
+import { roster, teams, type CourtId, type SkillId, type TeamId } from './roster.ts'
 import { ready } from './shooting.ts'
 import { charge, useSkill } from './skills.ts'
 
@@ -27,6 +28,8 @@ export interface Cue { type: CueType; x: number; y: number; z: number; power: nu
 
 export interface Setup {
   home?: TeamId
+  away?: TeamId
+  court?: CourtId
   level?: Level
   seed?: number
   // Seconds in each half.
@@ -51,10 +54,12 @@ export class Match {
   readonly players: readonly Player[]
   readonly ball = new Ball()
   readonly hoops: readonly Hoop[] = hangHoops()
-  readonly hazards: Hazards
+  readonly venue: Venue
   readonly random: Random
   readonly human: boolean
   readonly home: TeamId
+  readonly away: TeamId
+  readonly court: CourtId
 
   readonly score: [number, number] = [0, 0]
   readonly halves: number
@@ -98,15 +103,17 @@ export class Match {
   private stall = 0
   private cues: Cue[] = []
 
-  constructor({ home = 'puddle', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0 }: Setup = {}) {
+  constructor({ home = 'puddle', away = home === 'deep' ? 'puddle' : 'deep', court = 'lido', level = 'scrappy', seed = 1, seconds = 90, halves = 2, human = true, pick = 0 }: Setup = {}) {
     this.home = home
+    this.away = away
+    this.court = court
     this.human = human
     this.random = new Random(seed)
-    this.hazards = new Hazards(seed)
+    this.venue = new venues[court](seed)
     this.seconds = seconds
     this.halves = halves
 
-    this.players = [...teams[home], ...teams[rival(home)]].map((id, i) => new Player(i, i < 2 ? 0 : 1, roster[id]))
+    this.players = [...teams[home], ...teams[away]].map((id, i) => new Player(i, i < 2 ? 0 : 1, roster[id]))
 
     this.control = pick
     this.brains = this.players.map(player => new Brain(this, player, skills[player.side === 0 && human ? 'scrappy' : level]))
@@ -139,7 +146,7 @@ export class Match {
   startSecondHalf() {
     this.half = 2
     this.interval = false
-    this.hazards.calm()
+    this.venue.calm()
     this.lineUp()
   }
 
@@ -205,7 +212,9 @@ export class Match {
   }
 
   cue(type: CueType, at: { x: number; y: number; z: number }, power = 0, points = 0, hoops = 1, player: Player | null = at instanceof Player ? at : null) {
-    this.cues.push({ type, x: at.x, y: at.y, z: at.z, power, points, hoops, player })
+    const cue = { type, x: at.x, y: at.y, z: at.z, power, points, hoops, player }
+    this.cues.push(cue)
+    this.venue.hear(cue, this)
   }
 
   drain() {
@@ -252,7 +261,7 @@ export class Match {
     this.contact()
     this.moveBall()
     moveHoops(this, step)
-    if (!this.stopped) this.hazards.step(this, step)
+    if (!this.stopped) this.venue.step(this, step)
     this.runClock()
   }
 
@@ -583,7 +592,7 @@ export class Match {
     this.cue('hit', player, speed)
   }
 
-  // A runner's feet go from under them on wet tiles.
+  // A runner's feet go from under them on a slippery floor.
   slip(player: Player) {
     const angle = Math.atan2(player.vx, player.vz)
     if (this.holder === player) this.spill(player, angle)
@@ -634,7 +643,7 @@ export class Match {
       this.cue(surface === 'floor' ? 'bounce' : surface, ball, speed)
       if (surface !== 'floor') return
       // Water swallows most of a bounce.
-      if (this.hazards.wet(ball)) ball.vy *= 0.45
+      if (this.venue.slick(ball)) ball.vy *= 0.45
       this.shot = null
       this.settle()
     }, this.hoops)

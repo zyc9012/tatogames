@@ -1,9 +1,10 @@
 import type { Cue, Match } from '../simulation/match.ts'
 import type { Stats } from '../simulation/player.ts'
-import { rival } from '../simulation/roster.ts'
 import { handOffer } from '../simulation/handling.ts'
 import { stance } from '../simulation/attacks.ts'
 import { offered } from '../simulation/shooting.ts'
+import { themes } from '../render/themes.ts'
+import type { TeamId } from '../simulation/roster.ts'
 import type { Words } from './locale.ts'
 
 const element = (id: string) => document.getElementById(id)!
@@ -25,6 +26,19 @@ const columns = ['points', 'dunks', 'threes', 'assists', 'boards', 'steals', 'bl
 
 function set(target: Element, text: string) {
   if (target.textContent !== text) target.textContent = text
+}
+
+// The team's emblem, to go beside its name.
+export function badge(team: TeamId) {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  icon.setAttribute('viewBox', '0 0 24 24')
+  icon.setAttribute('aria-hidden', 'true')
+  icon.setAttribute('class', 'badge')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', themes[team].emblem)
+  path.setAttribute('fill', themes[team].badge)
+  icon.append(path)
+  return icon
 }
 
 export const time = (seconds: number) => {
@@ -75,12 +89,12 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'score': {
       const side = cue.power
       if (player?.action !== 'hang') flash(`${cue.points === 3 ? calls.three : calls.basket} +${cue.points}`, toneOf(match, side))
-      const team = side === 0 ? match.home : rival(match.home)
+      const team = side === 0 ? match.home : match.away
       element('announce').textContent = t.scored(player ? t.players[player.traits.id] : t.teams[team], cue.points, ...match.score)
       break
     }
     case 'stack': {
-      const team = cue.power === 0 ? match.home : rival(match.home)
+      const team = cue.power === 0 ? match.home : match.away
       flash(`${t.stacked(cue.hoops)} +${cue.points}`, `${toneOf(match, cue.power)}${cue.hoops > 2 ? ' big' : ''}`)
       element('announce').textContent = t.scored(player ? t.players[player.traits.id] : t.teams[team], cue.points, ...match.score)
       break
@@ -93,7 +107,7 @@ export function announce(cue: Cue, match: Match, t: Words) {
     case 'toss': if (match.human && player?.index === match.control && cue.power) flash(t.perfect, 'perfect'); break
     case 'loose': flash(calls.loose, 'hint'); break
     case 'hung': case 'stolen': {
-      const team = cue.power === 0 ? match.home : rival(match.home)
+      const team = cue.power === 0 ? match.home : match.away
       flash(calls[cue.type], toneOf(match, cue.power))
       element('announce').textContent = `${calls[cue.type]} ${t.hoops(t.teams[team], cue.points)}`
       break
@@ -108,8 +122,8 @@ export function announce(cue: Cue, match: Match, t: Words) {
 export function updateHud(match: Match, t: Words, project: (x: number, y: number, z: number) => { x: number; y: number }) {
   match.score.forEach((points, i) => {
     const side = sides[i]!
-    const team = i === 0 ? match.home : rival(match.home)
-    side.dataset.team = team
+    const team = i === 0 ? match.home : match.away
+    side.style.setProperty('--team', themes[team].ink)
     set(side.querySelector('.name')!, t.teams[team])
     set(side.querySelector('.score')!, String(points))
 
@@ -195,7 +209,7 @@ export function showResults(match: Match, t: Words, newBest: boolean) {
   set(homeTeam!, t.teams[match.home])
   set(home!, String(match.score[0]))
   set(away!, String(match.score[1]))
-  set(awayTeam!, t.teams[rival(match.home)])
+  set(awayTeam!, t.teams[match.away])
   set(element('margin'), newBest ? t.newBest : '')
   element('margin').hidden = match.interval
   element('rehung').hidden = !match.interval
@@ -214,10 +228,9 @@ export function showResults(match: Match, t: Words, newBest: boolean) {
   const star = match.players.reduce((a, b) => impact(b.stats) > impact(a.stats) ? b : a)
   table.querySelector('tbody')!.replaceChildren(...match.players.map(player => {
     const row = document.createElement('tr')
-    row.dataset.team = player.side === 0 ? match.home : rival(match.home)
     const name = document.createElement('th')
     name.scope = 'row'
-    name.textContent = t.players[player.traits.id]
+    name.append(badge(player.side === 0 ? match.home : match.away), t.players[player.traits.id])
     if (player === star) {
       const badge = document.createElement('span')
       badge.className = 'star'

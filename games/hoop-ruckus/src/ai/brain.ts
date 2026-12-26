@@ -148,11 +148,11 @@ export class Brain {
     return this.match.random.next() < perSecond * dt
   }
 
-  // Whether it is safe to run: nobody sprints over wet tiles they can see.
+  // Whether it is safe to run: nobody sprints over a slippery floor they can see.
   private get dry() {
-    const { hazards } = this.match
+    const { venue } = this.match
     const { x, z, vx, vz } = this.me
-    return !hazards.wet({ x, z }) && !hazards.wet({ x: x + vx * 0.25, z: z + vz * 0.25 })
+    return !venue.slick({ x, z }) && !venue.slick({ x: x + vx * 0.25, z: z + vz * 0.25 })
   }
 
   // Runs to anything far away, walks the last stretch and eases off at the end.
@@ -256,11 +256,12 @@ export class Brain {
       z += ux * side * weight
     }
 
-    // Give a gurgling drain a wide berth.
-    const center = Math.hypot(me.x, me.z)
-    if (this.match.hazards.risky && center < 2.2) {
-      x += me.x / (center || 1) * 1.6
-      z += (me.z || 0.1) / (center || 1) * 1.6
+    // Give trouble a wide berth.
+    const danger = this.match.venue.danger(me)
+    const near = danger ? me.distance(danger) : Infinity
+    if (danger && near < danger.reach) {
+      x += (me.x - danger.x) / (near || 1) * 1.6
+      z += (me.z - danger.z || 0.1) / (near || 1) * 1.6
     }
 
     const length = Math.hypot(x, z) || 1

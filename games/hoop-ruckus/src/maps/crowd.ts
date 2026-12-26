@@ -3,10 +3,8 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-import { loft, sweep } from '../../render/sculpt.ts'
-import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { Random } from '../../simulation/random.ts'
-import { depth } from './pool.ts'
+import { loft, sweep } from '../render/sculpt.ts'
+import { Random } from '../simulation/random.ts'
 
 const shirts = [0xff6a4d, 0xffc93c, 0x2f9fa0, 0x7a68d8, 0xf08fa0, 0xfff0d2, 0x4d9a58, 0x3f7fc4]
 const skins = [0xf0c09a, 0xd99b6c, 0xb0744a, 0x8a5233, 0x5f3823, 0xe8ae84]
@@ -41,33 +39,26 @@ function spectator() {
   return mergeGeometries(parts)
 }
 
+// A place to sit, with the seat at y and the spectator facing yaw.
+export interface Seat { x: number; y: number; z: number; yaw: number }
+
 export interface Crowd {
   mesh: InstancedMesh
   // Seconds of continuous time, and excitement from 0 (watching) to 1 (on their feet).
   update: (time: number, cheer: number) => void
 }
 
-export function buildCrowd(): Crowd {
+// Fills a row of seats along x, with uneven gaps. `skip` leaves room for whatever is in the way.
+export function row(random: Random, from: number, to: number, y: number, z: number, skip: (x: number) => boolean = () => false, gap: readonly [number, number] = [0.5, 0.95]) {
+  const seats: Seat[] = []
+  for (let x = from; x < to; x += random.between(...gap)) {
+    if (!skip(x)) seats.push({ x, y, z: z + random.between(-0.06, 0.06), yaw: random.between(-0.22, 0.22) })
+  }
+  return seats
+}
+
+export function buildCrowd(seats: readonly Seat[], tops: readonly number[] = shirts): Crowd {
   const random = new Random(23)
-  const seats: { x: number; y: number; z: number; yaw: number; size: number }[] = []
-
-  // Along the far edge, leaving gaps for the ladders.
-  for (let x = -halfLength + 0.5; x < halfLength - 0.3; x += random.between(0.44, 0.72)) {
-    if (Math.abs(Math.abs(x) - 7.2) < 0.55) continue
-    seats.push({ x, y: depth + 0.11, z: -halfWidth - 0.13, yaw: random.between(-0.25, 0.25), size: random.between(0.86, 1.12) })
-  }
-  // Around the far corners, clear of the hoops.
-  for (const end of [-1, 1]) {
-    for (let z = -halfWidth + 0.5; z < -2.4; z += random.between(0.5, 0.75)) {
-      seats.push({ x: end * (halfLength + 0.13), y: depth + 0.11, z, yaw: -end * Math.PI / 2 + random.between(-0.2, 0.2), size: random.between(0.86, 1.1) })
-    }
-  }
-  // A second row on low benches behind.
-  for (let x = -10.4; x < 10.6; x += random.between(0.6, 1.15)) {
-    if (Math.abs(x - 0.8) < 1) continue
-    seats.push({ x, y: depth + 0.46, z: -halfWidth - 1.55 + random.between(-0.1, 0.1), yaw: random.between(-0.2, 0.2), size: random.between(0.9, 1.15) })
-  }
-
   const geometry = spectator()
   const count = seats.length
   const color = new Color()
@@ -76,7 +67,7 @@ export function buildCrowd(): Crowd {
     for (let i = 0; i < count; i++) color.set(palette[Math.floor(random.next() * palette.length)]!).toArray(values, i * 3)
     geometry.setAttribute(name, new InstancedBufferAttribute(values, 3))
   }
-  paints('shirtTint', shirts)
+  paints('shirtTint', tops)
   paints('skinTint', skins)
   paints('hairTint', hairs)
   paints('shortsTint', [0x1f4b78, 0xfff0d2, 0x3a3348, 0xb9563f, 0x2f7f80])
@@ -112,10 +103,10 @@ export function buildCrowd(): Crowd {
 
   const mesh = new InstancedMesh(geometry, material, count)
   const slot = new Object3D()
-  seats.forEach(({ x, y, z, yaw, size }, i) => {
+  seats.forEach(({ x, y, z, yaw }, i) => {
     slot.position.set(x, y, z)
     slot.rotation.y = yaw
-    slot.scale.setScalar(size)
+    slot.scale.setScalar(random.between(0.86, 1.13))
     slot.updateMatrix()
     mesh.setMatrixAt(i, slot.matrix)
   })

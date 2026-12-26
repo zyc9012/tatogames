@@ -1,5 +1,6 @@
-import type { Match } from './match.ts'
-import { Random } from './random.ts'
+import type { Match } from '../../simulation/match.ts'
+import type { Player } from '../../simulation/player.ts'
+import { Venue, type Spot } from '../venue.ts'
 
 export const drainRadius = 1
 // Seconds of gurgling before the drain erupts, and how long the jet lasts.
@@ -12,40 +13,37 @@ const footing = 1.4
 // and `left` the seconds until the inlet closes and it drains away.
 export interface Flood { x: number; z: number; size: number; left: number }
 
-export class Hazards {
+// A drain that erupts at mid-court, and inlets that flood patches of the floor.
+export class Lido extends Venue {
   drain: 'quiet' | 'gurgling' | 'erupting' = 'quiet'
   // Seconds left in the drain's current phase.
   left: number
   readonly floods: readonly Flood[] = [-3.6, 3.6].map(x => ({ x, z: -3.6, size: 0, left: 0 }))
 
   private untilFlood: number
-  // Kept apart from the match's own dice, so hazards never change how a shot falls.
-  private random: Random
 
   constructor(seed: number) {
-    this.random = new Random(seed ^ 0x9e3779b9)
+    super(seed)
     this.left = this.random.between(13, 20)
     this.untilFlood = this.random.between(9, 16)
   }
 
-  // Shuts everything off for a tip-off.
-  calm() {
+  override calm() {
     this.drain = 'quiet'
     this.left = this.random.between(13, 20)
     for (const flood of this.floods) flood.left = flood.size = 0
   }
 
   // Puddles are wider along the court than across it.
-  wet({ x, z }: { x: number; z: number }) {
+  override slick({ x, z }: Spot) {
     return this.floods.some(flood => flood.size > 0.4 && Math.hypot((x - flood.x) / 1.3, z - flood.z) < flood.size)
   }
 
-  // Whether to keep clear of the drain.
-  get risky() {
-    return this.drain !== 'quiet'
+  override danger(_player: Player) {
+    return this.drain === 'quiet' ? null : { x: 0, z: 0, reach: 2.2 }
   }
 
-  step(match: Match, dt: number) {
+  override step(match: Match, dt: number) {
     this.left -= dt
     if (this.left <= 0) {
       if (this.drain === 'quiet') {
@@ -76,7 +74,7 @@ export class Hazards {
     }
 
     for (const player of match.players) {
-      if (!player.running || !this.wet(player)) {
+      if (!player.running || !this.slick(player)) {
         player.slide = 0
         continue
       }
