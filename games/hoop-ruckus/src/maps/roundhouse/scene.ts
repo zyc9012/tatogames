@@ -4,9 +4,8 @@ import { Assembly } from '../../render/assembly.ts'
 import { loft, sweep } from '../../render/sculpt.ts'
 import { polished, Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
-import { addStand, buildLadder, buildRing, type BoardStyle } from '../boards.ts'
+import { addStand, buildLadder, buildRings, type BoardStyle } from '../boards.ts'
 import { buildCrowd, row } from '../crowd.ts'
 import { bricks, buildFloor, sheet, texture, type Painter } from '../floor.ts'
 import { ball, box, Glow, pole, slab } from '../props.ts'
@@ -258,11 +257,11 @@ export function build(): Stage {
     return grate
   })
 
-  const rings = Array.from({ length: boardCount * 2 }, () => buildRing())
+  const { rings, hoops } = buildRings()
   const floor = buildFloor({
     surface: concrete, key: '#ff9f2ecc', ring: '#ffd84fcf', middle: ['#0000', '#0000'], wash: '#5f8fe038', line: '#fff3dc', wear: 0.3, shade: '#12162a80',
   }, 0.7)
-  group.add(sky, buildShed(), buildEdge(), floor, top, rim, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), ...rings.map(ring => ring.group))
+  group.add(sky, buildShed(), buildEdge(), floor, top, rim, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), hoops)
 
   return {
     group, sky, crowd, rings,

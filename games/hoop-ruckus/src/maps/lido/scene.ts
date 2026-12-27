@@ -1,9 +1,8 @@
 import { Group } from 'three'
 
 import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
-import { buildLadder, buildRing, type BoardStyle } from '../boards.ts'
+import { buildLadder, buildRings, type BoardStyle } from '../boards.ts'
 import { buildCrowd, row, type Seat } from '../crowd.ts'
 import type { Stage } from '../stage.ts'
 import { buildDeck } from './deck.ts'
@@ -37,8 +36,8 @@ export function build(): Stage {
   const sky = buildSky()
   const crowd = buildCrowd(seats())
   const water = buildWater()
-  const rings = Array.from({ length: boardCount * 2 }, () => buildRing())
-  group.add(sky, buildBay(), buildPool(), buildDeck(), crowd.mesh, water.group, buildLadder(1, boards), buildLadder(-1, boards), ...rings.map(ring => ring.group))
+  const { rings, hoops } = buildRings()
+  group.add(sky, buildBay(), buildPool(), buildDeck(), crowd.mesh, water.group, buildLadder(1, boards), buildLadder(-1, boards), hoops)
 
   return {
     group, sky, crowd, rings,

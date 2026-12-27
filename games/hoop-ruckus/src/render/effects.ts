@@ -75,6 +75,7 @@ export class Particles {
       this.mesh.setMatrixAt(i, slot.matrix)
     })
     this.mesh.instanceMatrix.needsUpdate = true
+    this.mesh.visible = this.specks.some(({ age, life }) => age <= life)
   }
 
   clear() {

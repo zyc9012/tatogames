@@ -1,9 +1,10 @@
 import {
-  DepthTexture, HalfFloatType, Matrix4, PerspectiveCamera, Plane, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget,
-  type Scene, type WebGLRenderer,
+  DepthTexture, Matrix4, PerspectiveCamera, Plane, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, type Scene, type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
+import { bright } from './buffers.ts'
 import { reflected } from './surface.ts'
 
 const up = new Vector3(0, 1, 0)
@@ -44,15 +45,22 @@ const smear = `
 // the real one is above. That picture is flipped left to right.
 export class Mirror {
   private camera = new PerspectiveCamera()
-  private sharp = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthTexture: new DepthTexture(1, 1, UnsignedIntType) })
-  private half = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false })
-  private soft = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false })
-  private smear = new FullScreenQuad(new ShaderMaterial({
-    defines: { taps: 7 },
-    uniforms: { source: { value: null }, depthMap: { value: this.sharp.depthTexture }, unproject: { value: new Matrix4() }, way: { value: new Vector2() }, eye: { value: 1 } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: smear, depthTest: false, depthWrite: false,
-  }))
+  private sharp: WebGLRenderTarget
+  private half: WebGLRenderTarget
+  private soft: WebGLRenderTarget
+  private smear: FullScreenQuad
+
+  constructor(renderer: WebGLRenderer) {
+    this.sharp = bright(renderer, { depthBuffer: true, depthTexture: new DepthTexture(1, 1, UnsignedIntType) })
+    this.half = bright(renderer)
+    this.soft = bright(renderer)
+    this.smear = new FullScreenQuad(new ShaderMaterial({
+      defines: { taps: 7 },
+      uniforms: { source: { value: null }, depthMap: { value: this.sharp.depthTexture }, unproject: { value: new Matrix4() }, way: { value: new Vector2() }, eye: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: smear, depthTest: false, depthWrite: false,
+    }))
+  }
 
   resize(width: number, height: number) {
     for (const each of [this.sharp, this.half, this.soft]) each.setSize(width, height)

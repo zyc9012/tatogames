@@ -1,6 +1,7 @@
-import type { Group, Material, Mesh, Object3D, Texture, Vector3 } from 'three'
+import type { Group, InstancedMesh, Material, Mesh, Object3D, Texture, Vector3 } from 'three'
 
 import type { Particles, Shockwaves } from '../render/effects.ts'
+import { shapes } from '../render/veil.ts'
 import type { Cue, Match } from '../simulation/match.ts'
 import type { Ring } from './boards.ts'
 import type { Crowd } from './crowd.ts'
@@ -47,7 +48,9 @@ export function dispose({ group }: Stage) {
   group.traverse(item => {
     const { geometry, material } = item as Partial<Mesh>
     geometry?.dispose()
-    for (const paint of ([] as Material[]).concat(material ?? [])) {
+    // Where its copies stand is kept apart from the geometry.
+    if ((item as Partial<InstancedMesh>).isInstancedMesh) (item as InstancedMesh).dispose()
+    for (const paint of ([] as Material[]).concat(material ?? [], item.customDepthMaterial ?? [], shapes.get(item) ?? [])) {
       for (const value of Object.values(paint)) if ((value as Texture | null)?.isTexture) (value as Texture).dispose()
       paint.dispose()
     }

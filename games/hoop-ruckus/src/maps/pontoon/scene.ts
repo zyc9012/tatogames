@@ -3,9 +3,8 @@ import { ConeGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, TorusGeometry
 import { Assembly } from '../../render/assembly.ts'
 import { loft } from '../../render/sculpt.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
-import { addStand, buildLadder, buildRing, type BoardStyle } from '../boards.ts'
+import { addStand, buildLadder, buildRings, type BoardStyle } from '../boards.ts'
 import { buildCrowd, row } from '../crowd.ts'
 import { buildFloor, planks } from '../floor.ts'
 import { ball, box, festoon, Glow, pole, slab } from '../props.ts'
@@ -235,11 +234,11 @@ export function build(): Stage {
   ], [violet, lime, pink, 0xffd27a, 0x6fb7e8, 0xf4ecff, 0xd9634f])
   shore.add(water.mesh, buildHarbour(), crowd.mesh)
 
-  const rings = Array.from({ length: boardCount * 2 }, () => buildRing(0xff6a3d))
+  const { rings, hoops } = buildRings(0xff6a3d)
   const floor = buildFloor({
     surface: planks(29, 30, 55), key: '#5a47c8d9', ring: '#b7f04ad9', middle: ['#b7f04ae0', '#5a47c8f0'], wash: '#c9b6ff40', line: '#fff6ee', wear: 0.2, shade: '#2a1c4a70',
   }, 0.62)
-  group.add(shore, buildRaft(), floor, buildLadder(1, boards), buildLadder(-1, boards), ...rings.map(ring => ring.group))
+  group.add(shore, buildRaft(), floor, buildLadder(1, boards), buildLadder(-1, boards), hoops)
 
   let lean = 0
   return {

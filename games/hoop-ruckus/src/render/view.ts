@@ -110,6 +110,8 @@ export class View {
   }
 
   constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+    // Drawing does this once itself, for all of its passes.
+    this.scene.matrixWorldAutoUpdate = false
     this.renderer = new WebGLRenderer({ canvas, context })
     this.renderer.toneMapping = NeutralToneMapping
     this.renderer.shadowMap.enabled = true
@@ -117,7 +119,7 @@ export class View {
     this.frame = new Frame(this.renderer)
 
     this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(2048, 2048)
+    this.sun.shadow.mapSize.set(1536, 1536)
     this.sun.shadow.bias = -0.0005
     this.sun.shadow.normalBias = 0.03
     Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11, near: 5, far: 60 })
@@ -215,10 +217,12 @@ export class View {
   }
 
   // Leaves only these players on the court, wearing what they should.
-  private cast(all: readonly Cast[]) {
+  private cast(all: readonly Cast[], close = false) {
     const on = new Set(all.map(one => this.dress(one)))
     for (const actor of this.actors.values()) {
-      actor.rig.figure.root.visible = on.has(actor)
+      const { root, mesh, shapes } = actor.rig.figure
+      root.visible = on.has(actor)
+      mesh.geometry = close ? shapes.full : shapes.light
       actor.float.visible = false
     }
   }
@@ -241,6 +245,9 @@ export class View {
     this.ambient.intensity = stage.light.ambient[2] * dim
     this.scene.environmentIntensity = stage.light.environment * dim
     this.camera.updateProjectionMatrix()
+    // Nothing moves from here on, so every pass shares the same places and bones.
+    this.scene.updateMatrixWorld()
+    for (const { rig: { figure } } of this.actors.values()) if (figure.root.visible) figure.skeleton.send(this.renderer)
     this.frame.draw(this.scene, this.camera, this.sun)
   }
 
@@ -258,7 +265,7 @@ export class View {
     const sway = reduceMotion.matches ? 0 : Math.sin(seconds * 0.35) * 0.12
 
     if (!this.stage) return
-    this.cast(pair)
+    this.cast(pair, true)
     const marker = this.markers[0]!
     pair.forEach((one, i) => {
       const { rig } = this.actor(one)

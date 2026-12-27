@@ -1,7 +1,8 @@
-import { HalfFloatType, ShaderMaterial, Vector2, WebGLRenderTarget, type DirectionalLight, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
+import { ShaderMaterial, Vector2, type DirectionalLight, type PerspectiveCamera, type Scene, type WebGLRenderer, type WebGLRenderTarget } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 import { Bloom } from './bloom.ts'
+import { bright } from './buffers.ts'
 import { Mirror } from './mirror.ts'
 import type { Quality } from './pace.ts'
 import { reflected, veiled } from './surface.ts'
@@ -35,21 +36,28 @@ export class Frame {
   // Whether this device can draw anything brighter than white. A few old ones cannot.
   private able: boolean
   private veil = new Veil()
-  private bloom = new Bloom()
-  private mirror = new Mirror()
-  private picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 })
-  private final = new FullScreenQuad(new ShaderMaterial({
-    uniforms: { picture: { value: this.picture.texture }, halo: { value: this.bloom.texture }, glow: { value: 0.16 } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: develop, depthTest: false, depthWrite: false,
-  }))
+  private bloom: Bloom
+  private mirror: Mirror
+  private picture: WebGLRenderTarget
+  private final: FullScreenQuad
 
   constructor(renderer: WebGLRenderer) {
     this.renderer = renderer
+    this.bloom = new Bloom(renderer)
+    this.mirror = new Mirror(renderer)
+    // Only the smoothed colors are wanted, so nothing else has to leave the graphics card's cache.
+    this.picture = bright(renderer, {
+      samples: 4, depthBuffer: true, resolveDepthBuffer: false, storeMultisampledDepthBuffer: false, storeMultisampledColorBuffer: false,
+    })
+    this.final = new FullScreenQuad(new ShaderMaterial({
+      uniforms: { picture: { value: this.picture.texture }, halo: { value: this.bloom.texture }, glow: { value: 0.16 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: develop, depthTest: false, depthWrite: false,
+    }))
     this.able = ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some(name => renderer.extensions.has(name))
   }
 
-  // In CSS pixels. The shade is fine at that size however sharp the screen is.
+  // In CSS pixels. Shade and reflections are soft, so they need fewer pixels than the picture.
   resize(width: number, height: number, quality: Quality) {
     this.quality = quality
     this.renderer.getDrawingBufferSize(pixels)
@@ -60,8 +68,8 @@ export class Frame {
     }
     this.picture.setSize(pixels.x, pixels.y)
     this.bloom.resize(pixels.x, pixels.y)
-    this.mirror.resize(pixels.x >> 1, pixels.y >> 1)
-    const scale = Math.min(1, pixels.x / width)
+    this.mirror.resize(Math.round(pixels.x / 3), Math.round(pixels.y / 3))
+    const scale = 0.7 * Math.min(1, pixels.x / width)
     this.veil.resize(Math.round(width * scale), Math.round(height * scale))
   }
 

@@ -4,9 +4,8 @@ import { Assembly } from '../../render/assembly.ts'
 import { loft, sweep } from '../../render/sculpt.ts'
 import { Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
-import { addStand, buildLadder, buildRing, type BoardStyle } from '../boards.ts'
+import { addStand, buildLadder, buildRings, type BoardStyle } from '../boards.ts'
 import { buildCrowd, row } from '../crowd.ts'
 import { bricks, buildFloor, type Painter } from '../floor.ts'
 import { ball, box, pole, slab } from '../props.ts'
@@ -49,13 +48,15 @@ const slabs: Painter = (ctx, width, height, random) => {
 
 // Cloth that ripples along its hem. Every vertex keeps its place and is pushed by the wind.
 function cloth(width: number, height: number, color: number, stripe?: number, opacity = 1) {
-  const geometry = new PlaneGeometry(width, height, 14, 8).translate(0, -height / 2, 0)
+  // Points in each row.
+  const across = 15
+  const geometry = new PlaneGeometry(width, height, across - 1, 8).translate(0, -height / 2, 0)
   const rest = Float32Array.from(geometry.getAttribute('position').array)
   const material = new Surface({ color, roughness: 0.95, side: DoubleSide, transparent: opacity < 1, opacity })
   const mesh = new Mesh(geometry, material)
   mesh.castShadow = mesh.receiveShadow = true
   if (stripe !== undefined) {
-    const band = new Mesh(new PlaneGeometry(width, height * 0.14, 14, 1).translate(0, -height * 0.84, 0.012), new Surface({ color: stripe, roughness: 0.95, side: DoubleSide }))
+    const band = new Mesh(new PlaneGeometry(width, height * 0.14, across - 1, 1).translate(0, -height * 0.84, 0.012), new Surface({ color: stripe, roughness: 0.95, side: DoubleSide }))
     const bandRest = Float32Array.from(band.geometry.getAttribute('position').array)
     mesh.add(band)
     mesh.userData.band = { band, bandRest }
@@ -73,7 +74,23 @@ function cloth(width: number, height: number, color: number, stripe?: number, op
         position.setY(i, y + hang * hang * Math.abs(push) * 0.35)
       }
       position.needsUpdate = true
-      target.geometry.computeVertexNormals()
+
+      // Each point faces across the lines to its neighbours, which is much quicker to work out
+      // than going through every triangle.
+      const { array } = position
+      const normal = target.geometry.getAttribute('normal')
+      const last = position.count / across - 1
+      for (let i = 0; i < position.count; i++) {
+        const [row, column] = [Math.floor(i / across), i % across]
+        const [left, right] = [i - (column > 0 ? 1 : 0), i + (column < across - 1 ? 1 : 0)]
+        const [above, below] = [i - (row > 0 ? across : 0), i + (row < last ? across : 0)]
+        const [ax, ay, az] = [array[right * 3]! - array[left * 3]!, array[right * 3 + 1]! - array[left * 3 + 1]!, array[right * 3 + 2]! - array[left * 3 + 2]!]
+        const [by, bz] = [array[above * 3 + 1]! - array[below * 3 + 1]!, array[above * 3 + 2]! - array[below * 3 + 2]!]
+        const [x, y, z] = [ay * bz - az * by, -ax * bz, ax * by]
+        const long = Math.hypot(x, y, z)
+        normal.setXYZ(i, x / long, y / long, z / long)
+      }
+      normal.needsUpdate = true
     }
     shape(mesh, rest, 0)
     if (mesh.userData.band) shape(mesh.userData.band.band, mesh.userData.band.bandRest, 0.012)
@@ -243,11 +260,11 @@ export function build(): Stage {
     return piece
   })
 
-  const rings = Array.from({ length: boardCount * 2 }, () => buildRing())
+  const { rings, hoops } = buildRings()
   const floor = buildFloor({
     surface: slabs, key: '#f0625ad9', ring: '#ffc94ae0', middle: ['#3f97d4e0', '#fffaf0f0'], wash: '#8fc7ee42', line: '#ffffff', wear: 0.24, shade: '#5a463050',
   }, 0.9)
-  group.add(sky, buildTown(), buildEdge(), lines.build(0.9), floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), ...rings.map(ring => ring.group))
+  group.add(sky, buildTown(), buildEdge(), lines.build(0.9), floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), hoops)
 
   let stirred = 0
   return {

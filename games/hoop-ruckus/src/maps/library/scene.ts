@@ -1,12 +1,14 @@
-import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import {
+  CircleGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight, SphereGeometry,
+  TorusGeometry, Vector3,
+} from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
 import { blob, loft, sweep } from '../../render/sculpt.ts'
 import { Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
-import { addStand, buildLadder, buildRing, type BoardStyle } from '../boards.ts'
+import { addStand, buildLadder, buildRings, type BoardStyle } from '../boards.ts'
 import { buildCrowd, row } from '../crowd.ts'
 import { buildFloor, sheet, texture, type Painter } from '../floor.ts'
 import { ball, box, Glow, pole, slab } from '../props.ts'
@@ -203,37 +205,52 @@ function buildRoom() {
   return group
 }
 
-// A tower of books that can also lie scattered where it fell.
-function buildTower(seed: number) {
-  const random = new Random(seed)
-  const group = new Group()
+const slot = new Object3D()
+const place = new Matrix4()
+const paint = new Color()
+
+// Towers of books that can also lie scattered where they fell. All of the books are one mesh,
+// with two boxes each: a cover and the pages inside it.
+function buildTowers(seeds: readonly number[]) {
   const count = 13
   const thick = tower.height / count
-  const books = Array.from({ length: count }, (_, i) => {
-    const book = new Assembly()
-    const [w, d] = [random.between(0.66, 0.82), random.between(0.5, 0.62)]
-    book.add(slab, covers[(i * 3 + seed) % covers.length]!, { w, h: thick, d }).add(slab, 0xfff8e6, { x: 0.02, w: w - 0.03, h: thick * 0.7, d: d + 0.004 })
-    const mesh = book.build(0.8)
-    group.add(mesh)
-    return { mesh, yaw: random.between(-0.4, 0.4), x: random.between(-0.04, 0.04), out: random.between(0.2, 1.5), side: random.between(-0.7, 0.7) }
+  const mesh = new InstancedMesh(slab.clone(), new Surface({ roughness: 0.8 }), seeds.length * count * 2)
+  mesh.castShadow = mesh.receiveShadow = true
+  // Books land well outside the space they were stacked in.
+  mesh.frustumCulled = false
+
+  const towers = seeds.map((seed, t) => {
+    const random = new Random(seed)
+    const books = Array.from({ length: count }, (_, i) => {
+      const [w, d] = [random.between(0.66, 0.82), random.between(0.5, 0.62)]
+      const first = (t * count + i) * 2
+      mesh.setColorAt(first, paint.set(covers[(i * 3 + seed) % covers.length]!))
+      mesh.setColorAt(first + 1, paint.set(0xfff8e6))
+      const boxes = [new Matrix4().makeScale(w, thick, d), new Matrix4().makeScale(w - 0.03, thick * 0.7, d + 0.004).setPosition(0.02, 0, 0)]
+      return { first, boxes, yaw: random.between(-0.4, 0.4), x: random.between(-0.04, 0.04), out: random.between(0.2, 1.5), side: random.between(-0.7, 0.7) }
+    })
+    return { books, fallen: 0 }
   })
 
-  let fallen = 0
   return {
-    group,
-    update(dt: number, up: boolean, way: number) {
-      fallen += ((up ? 0 : 1) - fallen) * (1 - Math.exp(-(up ? 5 : 11) * dt))
-      books.forEach(({ mesh, yaw, x, out, side }, i) => {
+    mesh,
+    update(t: number, dt: number, at: { x: number; z: number }, up: boolean, way: number) {
+      const pile = towers[t]!
+      const fallen = pile.fallen += ((up ? 0 : 1) - pile.fallen) * (1 - Math.exp(-(up ? 5 : 11) * dt))
+      pile.books.forEach(({ first, boxes, yaw, x, out, side }, i) => {
         const high = (i + 0.5) * thick
         const reach = out + i * 0.03
         const arc = Math.sin(Math.min(1, fallen) * Math.PI) * 0.35
-        mesh.position.set(
-          x * (1 - fallen) + (Math.sin(way) * reach + Math.cos(way) * side) * fallen,
+        slot.position.set(
+          at.x + x * (1 - fallen) + (Math.sin(way) * reach + Math.cos(way) * side) * fallen,
           high * (1 - fallen) + (0.06 + i % 3 * 0.05) * fallen + arc,
-          (Math.cos(way) * reach - Math.sin(way) * side) * fallen,
+          at.z + (Math.cos(way) * reach - Math.sin(way) * side) * fallen,
         )
-        mesh.rotation.y = yaw + fallen * i * 1.3
+        slot.rotation.y = yaw + fallen * i * 1.3
+        slot.updateMatrix()
+        boxes.forEach((box, k) => mesh.setMatrixAt(first + k, place.multiplyMatrices(slot.matrix, box)))
       })
+      mesh.instanceMatrix.needsUpdate = true
     },
   }
 }
@@ -262,21 +279,18 @@ export function build(): Stage {
   const plate = new Assembly()
   plate.add(slab, brass, { y: 0.52, z: -halfWidth - 0.21, w: 5.3, h: 0.42, d: 0.07 })
 
-  const towers = [3, 8].map(seed => {
-    const pile = buildTower(seed)
-    group.add(pile.group)
-    return pile
-  })
+  const towers = buildTowers([3, 8])
+  group.add(towers.mesh)
   // The ball glows once the lamps are out.
   const glow = new PointLight(0xffc98a, 0, 7, 1.6)
   const halo = new Mesh(new SphereGeometry(0.27, 20, 14), new MeshBasicMaterial({ color: 0xffb45c, transparent: true, opacity: 0, depthWrite: false }))
   group.add(glow, halo)
 
-  const rings = Array.from({ length: boardCount * 2 }, () => buildRing(0xf0592b))
+  const { rings, hoops } = buildRings(0xf0592b)
   const floor = buildFloor({
     surface: herringbone, key: '#96324fd0', ring: '#e9c46ad8', middle: ['#e9c46ae0', '#96324ff0'], wash: '#ffe6b832', line: '#fff3d8', wear: 0.12, shade: '#2a140c80',
   }, 0.62)
-  group.add(sky, buildRoom(), plate.build(0.4), floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), ...rings.map(ring => ring.group))
+  group.add(sky, buildRoom(), plate.build(0.4), floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), hoops)
 
   let murk = 0
   return {
@@ -296,11 +310,10 @@ export function build(): Stage {
         bulb.material.color.set(on ? i < 5 ? 0x7be08a : i < 8 ? 0xffd05c : 0xff5a3c : 0x3a241b)
         bulb.scale.setScalar(on ? 1.15 : 0.9)
       })
-      towers.forEach((pile, i) => {
+      for (const i of [0, 1]) {
         const at = library?.towers[i]
-        pile.group.position.set(at?.x ?? (i ? 3 : -3), 0, at?.z ?? (i ? 3.6 : -3.6))
-        pile.update(Math.min(dt, 0.1), !at || at.left <= 0, at?.way ?? 0)
-      })
+        towers.update(i, Math.min(dt, 0.1), at ?? { x: i ? 3 : -3, z: i ? 3.6 : -3.6 }, !at || at.left <= 0, at?.way ?? 0)
+      }
 
       glow.intensity = 11 * murk
       halo.material.opacity = 0.4 * murk

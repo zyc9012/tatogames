@@ -1,4 +1,4 @@
-import { Bone, Skeleton } from 'three'
+import { Bone, Skeleton, type WebGLRenderer } from 'three'
 
 // Bone indices. Left is +x, because figures face +z.
 export const bone = {
@@ -59,6 +59,19 @@ export function joints(build: Build): Record<BoneName, [number, number, number]>
 
 export type Bones = Record<BoneName, Bone>
 
+// Three.js sends every bone to the graphics card again for each pass over the scene, and doing
+// that in the middle of a pass makes the card put the half-made picture away and fetch it back.
+// These bones are only sent when asked, before the first pass.
+export class Joints extends Skeleton {
+  override update() {}
+
+  send(renderer: WebGLRenderer) {
+    if (!this.boneTexture) this.computeBoneTexture()
+    super.update()
+    renderer.initTexture(this.boneTexture!)
+  }
+}
+
 export function buildSkeleton(build: Build) {
   const at = joints(build)
   const list = boneNames.map(name => {
@@ -77,5 +90,5 @@ export function buildSkeleton(build: Build) {
   }
 
   bones.hips.updateMatrixWorld(true)
-  return { bones, skeleton: new Skeleton(list) }
+  return { bones, skeleton: new Joints(list) }
 }

@@ -9,7 +9,7 @@ export interface Quality {
 
 // From the best picture down to the quickest.
 export const qualities: readonly Quality[] = [
-  { pixels: 5_000_000, samples: 4, mirror: true, veil: true },
+  { pixels: 4_200_000, samples: 4, mirror: true, veil: true },
   { pixels: 3_000_000, samples: 4, mirror: true, veil: true },
   { pixels: 2_000_000, samples: 4, mirror: false, veil: true },
   { pixels: 1_400_000, samples: 2, mirror: false, veil: false },

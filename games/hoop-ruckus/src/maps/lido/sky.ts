@@ -1,6 +1,7 @@
 import { BackSide, BoxGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
+import { grain } from '../../render/buffers.ts'
 import { Random } from '../../simulation/random.ts'
 
 // Towards the low sun, off to the left.
@@ -29,6 +30,7 @@ export function buildSky() {
         f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
       }
+      ${grain}
       void main() {
         vec3 way = normalize(vWay);
         float up = way.y;
@@ -46,7 +48,7 @@ export function buildSky() {
         color += vec3(1.0, 0.62, 0.3) * (pow(sun, 24.0) * 0.55 + pow(sun, 900.0) * 6.0);
         // Below the horizon, a warm bounce off the deck.
         color = mix(color, vec3(0.62, 0.5, 0.42), smoothstep(0.0, -0.25, up));
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(grain(color), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

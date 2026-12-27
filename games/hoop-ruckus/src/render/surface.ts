@@ -1,5 +1,7 @@
 import { MeshStandardMaterial, ShaderChunk, Vector2, type MeshStandardMaterialParameters, type Texture, type WebGLProgramParametersWithUniforms } from 'three'
 
+import { grain } from './buffers.ts'
+
 type Shader = WebGLProgramParametersWithUniforms
 
 // What the passes before the main one found out about every pixel. All surfaces share these.
@@ -50,13 +52,17 @@ const read = `
   }`
 
 const shadow = 'getShadow( directionalShadowMap[ i ]'
+const shine = 'RE_Direct( directLight'
 const lights = `
   #ifdef OPAQUE
     vec2 seen = unveil();
   #else
     vec2 seen = vec2(1.0, -1.0);
   #endif
-  ${ShaderChunk.lights_fragment_begin.replace(shadow, `seen.y >= 0.0 ? mix(1.0, seen.y, directionalLightShadow.shadowIntensity) : ${shadow}`)}`
+  ${ShaderChunk.lights_fragment_begin
+    .replace(shadow, `seen.y >= 0.0 ? mix(1.0, seen.y, directionalLightShadow.shadowIntensity) : ${shadow}`)
+    // Most of a court is out of reach of its lamps, or in the shade.
+    .replaceAll(shine, `if (directLight.visible && directLight.color.r > 0.0) ${shine}`)}`
 
 // Ambient light is what gets shut out. Direct light only gives way in the tightest corners.
 const occlude = `
@@ -79,9 +85,10 @@ export class Surface extends MeshStandardMaterial {
   override onBeforeCompile(shader: Shader) {
     Object.assign(shader.uniforms, veiled)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${read}`)
+      .replace('#include <common>', `#include <common>${read}${grain}`)
       .replace('#include <lights_fragment_begin>', lights)
       .replace('#include <aomap_fragment>', occlude)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = grain(gl_FragColor.rgb);')
     this.detail?.(shader)
   }
 

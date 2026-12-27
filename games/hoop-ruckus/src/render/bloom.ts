@@ -1,5 +1,7 @@
-import { AdditiveBlending, HalfFloatType, NoBlending, ShaderMaterial, Vector2, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
+import { AdditiveBlending, NoBlending, ShaderMaterial, Vector2, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+
+import { bright } from './buffers.ts'
 
 const vertexShader = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
 
@@ -43,9 +45,13 @@ const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown 
 // The halo around lamps and sparks. The picture is halved again and again, then added back up,
 // which spreads light wide without a wide blur.
 export class Bloom {
-  private sizes = Array.from({ length: 6 }, () => new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }))
+  private sizes: WebGLRenderTarget[]
   private down = pass(shrink, { first: { value: 0 } }, NoBlending)
   private up = pass(spread, { share: { value: 1 } }, AdditiveBlending)
+
+  constructor(renderer: WebGLRenderer) {
+    this.sizes = Array.from({ length: 6 }, () => bright(renderer))
+  }
 
   get texture() { return this.sizes[0]!.texture }
 

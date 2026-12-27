@@ -1,14 +1,13 @@
 import {
-  AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
+  AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D,
   PlaneGeometry, RingGeometry, SpotLight, TorusGeometry, Vector3,
 } from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
 import { blob, loft, sweep } from '../../render/sculpt.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
-import { addStand, buildLadder, buildRing, type BoardStyle } from '../boards.ts'
+import { addStand, buildLadder, buildRings, type BoardStyle } from '../boards.ts'
 import { buildCrowd, row } from '../crowd.ts'
 import { buildFloor, planks } from '../floor.ts'
 import { ball, box, Glow, pole, slab } from '../props.ts'
@@ -149,29 +148,55 @@ function buildStage() {
   return group
 }
 
-// Two leaves that draw back over a dark hole, inside a brass frame.
-function buildHatch() {
-  const group = new Group()
-  const hole = new Mesh(new PlaneGeometry(hatch * 2, hatch * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x0d0812 }))
-  hole.position.y = 0.007
+const slot = new Object3D()
+
+// Trapdoors: two leaves each that draw back over a dark hole, inside a brass frame. Each kind of
+// part is one mesh for all of them. One ring does for the glow, as only one door is the way out.
+function buildHatches(count: number) {
   const frame = new Assembly()
   for (const side of [-1, 1]) {
     frame.add(box, brass, { x: side * (hatch + 0.04), y: 0.012, w: 0.09, h: 0.02, d: hatch * 2 + 0.17 }).add(box, brass, { y: 0.012, z: side * (hatch + 0.04), w: hatch * 2 + 0.17, h: 0.02, d: 0.09 })
   }
+  // Hinged at its outer edge. Turned half round, it is the leaf across from it.
+  const leaf = new Assembly()
+  for (let i = 0; i < 4; i++) leaf.add(box, i % 2 ? 0x7d4a31 : 0x8d5639, { x: -(0.09 + i * 0.18), y: 0.012, w: 0.176, h: 0.012, d: hatch * 2 })
+  for (const z of [-0.45, 0.45]) leaf.add(box, gold, { x: -hatch / 2, y: 0.019, z, w: hatch - 0.06, h: 0.01, d: 0.09 })
+  const hole = new Mesh(new PlaneGeometry(hatch * 2, hatch * 2).rotateX(-Math.PI / 2).translate(0, 0.007, 0), new MeshBasicMaterial({ color: 0x0d0812, transparent: true }))
 
-  const leaves = [-1, 1].map(side => {
-    const leaf = new Assembly()
-    for (let i = 0; i < 4; i++) leaf.add(box, i % 2 ? 0x7d4a31 : 0x8d5639, { x: -side * (0.09 + i * 0.18), y: 0.012, w: 0.176, h: 0.012, d: hatch * 2 })
-    for (const z of [-0.45, 0.45]) leaf.add(box, gold, { x: -side * hatch / 2, y: 0.019, z, w: hatch - 0.06, h: 0.01, d: 0.09 })
-    const mesh = leaf.build(0.75, false)
-    mesh.position.x = side * hatch
-    group.add(mesh)
+  const repeat = ({ geometry, material }: Mesh, times: number) => {
+    const mesh = new InstancedMesh(geometry, material, times)
+    mesh.receiveShadow = true
+    mesh.frustumCulled = false
     return mesh
-  })
-  const glow = new Mesh(new RingGeometry(hatch + 0.2, hatch + 0.32, 44).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0, depthWrite: false }))
+  }
+  const frames = repeat(frame.build(0.4, false), count)
+  const leaves = repeat(leaf.build(0.75, false), count * 2)
+  const holes = repeat(hole, count)
+  // Drawn over the pool of light, which would otherwise make an open hole look like a lit floor.
+  holes.renderOrder = 0.5
+  const glow = new Mesh(new RingGeometry(hatch + 0.2, hatch + 0.32, 44).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffe27a, transparent: true, depthWrite: false }))
   glow.position.y = 0.02
-  group.add(hole, frame.build(0.4, false), glow)
-  return { group, leaves, glow, open: 0 }
+  const group = new Group()
+  group.add(frames, leaves, holes, glow)
+
+  const put = (mesh: InstancedMesh, i: number, x: number, z: number, yaw = 0, wide = 1) => {
+    slot.position.set(x, 0, z)
+    slot.rotation.y = yaw
+    slot.scale.set(wide, 1, 1)
+    slot.updateMatrix()
+    mesh.setMatrixAt(i, slot.matrix)
+    mesh.instanceMatrix.needsUpdate = true
+  }
+  return {
+    group, glow,
+    // `open` runs from 0 to 1.
+    place(i: number, x: number, z: number, open: number) {
+      put(frames, i, x, z)
+      put(holes, i, x, z)
+      put(leaves, i * 2, x + hatch, z, 0, 1 - 0.93 * open)
+      put(leaves, i * 2 + 1, x - hatch, z, Math.PI, 1 - 0.93 * open)
+    },
+  }
 }
 
 // The Playhouse: an old theater with the court on its stage, seen from behind the scenes.
@@ -187,11 +212,9 @@ export function build(): Stage {
     ...row(random, -16, 16, balcony + 0.16, -12.5, undefined, [0.9, 1.8]),
   ], [ink, teal, rose, cream, 0x7a5aa8, gold, 0x4f7fb8])
 
-  const doors = [0, 1, 2].map(() => {
-    const door = buildHatch()
-    group.add(door.group)
-    return door
-  })
+  const hatches = buildHatches(3)
+  const open = [0, 0, 0]
+  group.add(hatches.group)
 
   // The follow spot: a real light, a pool on the boards and a faint shaft of dust.
   const lamp = new SpotLight(0xffefc4, 210, 16, 0.185, 0.5, 2)
@@ -203,11 +226,11 @@ export function build(): Stage {
   edge.position.y = 0.018
   group.add(lamp, lamp.target, pool, edge, shaft)
 
-  const rings = Array.from({ length: boardCount * 2 }, () => buildRing(0xff6a3d))
+  const { rings, hoops } = buildRings(0xff6a3d)
   const floor = buildFloor({
     surface: planks(20, 34, 37), key: '#b3263ac4', ring: '#e9b949cc', middle: ['#e9b949dd', '#231d2ef0'], wash: '#ffd98a26', line: '#fff1cf', wear: 0.2, shade: '#1a0d1480',
   }, 0.55)
-  group.add(sky, buildHouse(), buildStage(), floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), ...rings.map(ring => ring.group))
+  group.add(sky, buildHouse(), buildStage(), floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), hoops)
 
   return {
     group, sky, crowd, rings,
@@ -223,17 +246,20 @@ export function build(): Stage {
       lamp.target.position.set(x, 0, z)
       for (const part of [pool, edge, shaft]) part.position.set(x, part.position.y, z)
 
-      doors.forEach((door, i) => {
+      hatches.glow.visible = false
+      open.forEach((was, i) => {
         const at = house?.doors[i] ?? { x: [-4.4, 0, 4.4][i]!, z: i === 1 ? -3.3 : 3 }
         const active = house !== null && house.state !== 'shut'
         const entry = active && house.entry === i
-        door.open += ((entry && house.state === 'open' ? 1 : 0) - door.open) * (1 - Math.exp(-16 * dt))
+        open[i] = was + ((entry && house.state === 'open' ? 1 : 0) - was) * (1 - Math.exp(-16 * dt))
         const shake = entry && house.state === 'rattling' ? Math.sin(clock * 70) * 0.025 : 0
-        door.group.position.set(at.x + shake, 0, at.z)
-        for (const leaf of door.leaves) leaf.scale.x = 1 - 0.93 * door.open
+        hatches.place(i, at.x + shake, at.z, open[i]!)
+        if (!active || house.exit !== i) return
+
         // The way out glows, and the way in flickers.
-        const exit = active && house.exit === i
-        door.glow.material.opacity = exit ? 0.6 + 0.35 * Math.sin(clock * 12) : 0
+        hatches.glow.visible = true
+        hatches.glow.position.set(at.x, 0.02, at.z)
+        hatches.glow.material.opacity = 0.6 + 0.35 * Math.sin(clock * 12)
       })
     },
 

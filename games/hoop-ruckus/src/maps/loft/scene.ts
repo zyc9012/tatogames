@@ -6,9 +6,8 @@ import { Assembly } from '../../render/assembly.ts'
 import { blob, loft, sweep } from '../../render/sculpt.ts'
 import { Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
-import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
-import { addStand, buildLadder, buildRing, type BoardStyle } from '../boards.ts'
+import { addStand, buildLadder, buildRings, type BoardStyle } from '../boards.ts'
 import { buildCrowd, row } from '../crowd.ts'
 import { bricks, buildFloor, planks } from '../floor.ts'
 import { ball, box, Glow, pole, slab } from '../props.ts'
@@ -228,7 +227,7 @@ export function build(): Stage {
   const face = new Mesh(new PlaneGeometry(0.2, 3.5).translate(0, 1.35, 0), new Surface({ color: iron, roughness: 0.6 }))
   face.position.set(0, 7.6, back + 0.2)
 
-  const rings = Array.from({ length: boardCount * 2 }, () => buildRing())
+  const { rings, hoops } = buildRings()
   const floor = buildFloor({
     surface: planks(36, 24, 63), key: '#c8643cc8', ring: '#e0a03ccf', middle: ['#f2dfb4f2', '#fbf2dbf5'], wash: '#6fb3b83a', line: '#fffaf0', wear: 0.16, shade: '#3a2a1c60',
     finish(ctx, x, z, scale) {
@@ -260,7 +259,7 @@ export function build(): Stage {
       ctx.restore()
     },
   }, 0.7)
-  group.add(sky, buildTower(), buildNear(), swing, hand, face, floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), ...rings.map(ring => ring.group))
+  group.add(sky, buildTower(), buildNear(), swing, hand, face, floor, crowd.mesh, buildLadder(1, boards), buildLadder(-1, boards), hoops)
 
   // How hard the bells are still swinging.
   let ring = 0

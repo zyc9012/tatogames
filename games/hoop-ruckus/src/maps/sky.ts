@@ -1,5 +1,7 @@
 import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
 
+import { grain } from '../render/buffers.ts'
+
 export interface SkyStyle {
   // Colors from straight up, down to the horizon, and below it.
   zenith: number
@@ -47,6 +49,7 @@ export function buildSky({ zenith, upper, lower, horizon, ground, clouds = [0xff
         f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
       }
+      ${grain}
       void main() {
         vec3 way = normalize(vWay);
         float up = way.y;
@@ -67,7 +70,7 @@ export function buildSky({ zenith, upper, lower, horizon, ground, clouds = [0xff
         }
         for (int i = 0; i < 3; i++) color += spotColor[i] * pow(max(0.0, dot(way, spotAt[i])), spotFocus[i]);
         color = mix(color, ground, smoothstep(0.0, -0.25, up));
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(grain(color), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

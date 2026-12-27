@@ -30,29 +30,51 @@ function spline(values: readonly number[], at: number) {
   return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
 }
 
+// The triangles of a lighter version of a shape, made of some of the same points.
+const lighter = new WeakMap<BufferGeometry, number[]>()
+
+// Joins a grid of points with triangles, leaving out lines of it when `every` is more than 1.
+// A ball's rows run the other way, from top to bottom, and close to a point at both ends.
+function join(rows: number, columns: number, every = 1, ball = false) {
+  const lines = (count: number) => Array.from({ length: Math.ceil(count / every) + 1 }, (_, i) => Math.min(count, i * every))
+  const down = lines(rows)
+  const across = lines(columns)
+  const index: number[] = []
+  for (let i = 1; i < down.length; i++) {
+    for (let j = 1; j < across.length; j++) {
+      const [top, bottom] = [down[i - 1]! * (columns + 1), down[i]! * (columns + 1)]
+      const [left, right] = [across[j - 1]!, across[j]!]
+      if (!ball) {
+        index.push(top + left, top + right, bottom + left, top + right, bottom + right, bottom + left)
+        continue
+      }
+      // The points left over at the poles belong to no triangle, so they face nowhere.
+      if (i > 1) index.push(top + right, top + left, bottom + right)
+      if (i < down.length - 1) index.push(top + left, bottom + left, bottom + right)
+    }
+  }
+  return index
+}
+
 // Builds a closed skin from a grid of points whose first and last columns coincide.
 function skin(rows: number, columns: number, point: (row: number, column: number) => Vector3) {
   const position: number[] = []
   const uv: number[] = []
-  const index: number[] = []
   const stride = columns + 1
 
   for (let i = 0; i <= rows; i++) {
     for (let j = 0; j <= columns; j++) {
       position.push(...point(i, j))
       uv.push(j / columns, i / rows)
-      if (i === rows || j === columns) continue
-
-      const a = i * stride + j
-      index.push(a, a + 1, a + stride, a + 1, a + stride + 1, a + stride)
     }
   }
 
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(position, 3))
   geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-  geometry.setIndex(index)
+  geometry.setIndex(join(rows, columns))
   geometry.computeVertexNormals()
+  lighter.set(geometry, join(rows, columns, 2))
 
   // Share normals across the seam, and around any ring that closes to a point.
   const normal = geometry.getAttribute('normal')
@@ -129,7 +151,9 @@ export function sweep(points: readonly (readonly [number, number, number])[], ra
 
 // An ellipsoid. Bumps spread evenly over the surface turn it into a puff of curls.
 export function blob(rx: number, ry = rx, rz = rx, bumps = 0, detail = 20) {
-  const geometry = new SphereGeometry(1, detail, Math.ceil(detail * 0.7))
+  const rows = Math.ceil(detail * 0.7)
+  const geometry = new SphereGeometry(1, detail, rows)
+  lighter.set(geometry, join(rows, detail, 2, true))
 
   if (bumps) {
     const position = geometry.getAttribute('position')
@@ -200,10 +224,25 @@ export class Sculpture {
     list.push(geometry)
   }
 
-  // Group 0 uses the plain material and group 1 the kit.
+  // Group 0 uses the plain material and group 1 the kit. Returns the full shape, and the lighter
+  // one for a distance, which shares all of its points.
   build() {
-    const merged = mergeGeometries([mergeGeometries(this.plain), mergeGeometries(this.cloth)], true)
-    for (const part of [...this.plain, ...this.cloth]) part.dispose()
-    return merged
+    const full = mergeGeometries([mergeGeometries(this.plain), mergeGeometries(this.cloth)], true)
+    const light = new BufferGeometry()
+    for (const [name, attribute] of Object.entries(full.attributes)) light.setAttribute(name, attribute)
+
+    const index: number[] = []
+    let first = 0
+    for (const [group, parts] of [this.plain, this.cloth].entries()) {
+      const start = index.length
+      for (const part of parts) {
+        for (const corner of lighter.get(part) ?? part.index!.array) index.push(first + corner)
+        first += part.getAttribute('position').count
+        part.dispose()
+      }
+      light.addGroup(start, index.length - start, group)
+    }
+    light.setIndex(index)
+    return { full, light }
   }
 }

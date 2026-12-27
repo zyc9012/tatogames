@@ -147,7 +147,7 @@ export class Veil {
   private fine = target()
 
   private shade = new FullScreenQuad(new ShaderMaterial({
-    defines: { radius: '0.9', lines: 2, steps: 5, seekers: 12, rays: 14, widest: '0.3', softness: '0.024' },
+    defines: { radius: '0.9', lines: 2, steps: 4, seekers: 8, rays: 8, widest: '0.3', softness: '0.024' },
     uniforms: {
       depthMap: { value: this.shape.depthTexture }, normalMap: { value: this.shape.texture }, blockers: { value: null }, sunMap: { value: null },
       unproject: { value: new Matrix4() }, toSun: { value: new Matrix4() }, sunWay: { value: new Vector3() }, sunBox: { value: new Vector3() },

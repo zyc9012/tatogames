@@ -1,15 +1,18 @@
-import { Color, DoubleSide, Group, Matrix4, SkinnedMesh, type MeshStandardMaterialParameters, type Texture } from 'three'
+import { Color, DoubleSide, Group, Matrix4, SkinnedMesh, type BufferGeometry, type MeshStandardMaterialParameters, type Texture } from 'three'
 
 import type { Traits } from '../simulation/roster.ts'
 import { regions, weave } from './kit.ts'
 import { HeadKit, looks, skullRings } from './looks.ts'
 import { blob, finish, hinge, loft, rigid, Sculpture, sweep, type Bind } from './sculpt.ts'
-import { bone, buildSkeleton, hipX, level, shoulderX, type Bones, type Build } from './skeleton.ts'
+import { bone, buildSkeleton, hipX, level, shoulderX, type Bones, type Build, type Joints } from './skeleton.ts'
 import { Surface } from './surface.ts'
 
 export interface Figure {
   root: Group
   mesh: SkinnedMesh
+  skeleton: Joints
+  // The shape for the menu, and one with a quarter of the triangles for a match.
+  shapes: { full: BufferGeometry; light: BufferGeometry }
   bones: Bones
   build: Build
 }
@@ -225,7 +228,8 @@ export function buildFigure(traits: Traits, kit: Texture | null): Figure {
   look.extras(head)
 
   const { bones, skeleton } = buildSkeleton(build)
-  const mesh = new SkinnedMesh(sculpture.build(), [
+  const shapes = sculpture.build()
+  const mesh = new SkinnedMesh(shapes.full, [
     bodily({ vertexColors: true, roughness: 0.55, side: DoubleSide }),
     bodily({ vertexColors: true, map: kit, normalMap: kit && weave(), roughness: 0.82, side: DoubleSide }, true),
   ])
@@ -237,5 +241,5 @@ export function buildFigure(traits: Traits, kit: Texture | null): Figure {
 
   const root = new Group()
   root.add(mesh)
-  return { root, mesh, bones, build }
+  return { root, mesh, skeleton, shapes, bones, build }
 }

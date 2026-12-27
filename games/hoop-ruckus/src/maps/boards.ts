@@ -1,5 +1,6 @@
 import {
-  BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, SphereGeometry, TorusGeometry, type BufferGeometry,
+  BoxGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Object3D, SphereGeometry, TorusGeometry,
+  type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -111,23 +112,44 @@ export interface Ring {
   update: (dt: number, droop?: number, flat?: boolean) => void
 }
 
-// One hoop that can hang from any bracket.
-export function buildRing(color = 0xff5a2b): Ring {
-  const group = new Group()
+const slot = new Object3D()
+const bent = new Matrix4()
+const flared = new Matrix4()
+
+// Every hoop on a court, each of which can hang from any bracket. All of the rims are one mesh
+// and all of the nets another.
+export function buildRings(color = 0xff5a2b) {
+  const count = boardCount * 2
   const metal = new Surface({ color, roughness: 0.32, metalness: 0.25 })
-  const rim = new Mesh(mergeGeometries([
+  const rims = new InstancedMesh(mergeGeometries([
     new TorusGeometry(rimRadius, rimTube, 12, 48).rotateX(Math.PI / 2),
     ...[-0.09, 0.09].map(z => new CylinderGeometry(0.018, 0.018, face - rimRadius + 0.06, 8).rotateZ(Math.PI / 2).translate((face + rimRadius) / 2 - 0.04, 0.005, z)),
-  ]), metal)
-  const net = new Mesh(netGeometry(), new Surface({ color: 0xffffff, roughness: 0.9, side: DoubleSide }))
-  rim.castShadow = net.castShadow = true
+  ]), metal, count)
+  const nets = new InstancedMesh(netGeometry(), new Surface({ color: 0xffffff, roughness: 0.9, side: DoubleSide }), count)
+  const hoops = new Group()
+  for (const mesh of [rims, nets]) {
+    mesh.castShadow = true
+    mesh.frustumCulled = false
+    hoops.add(mesh)
+  }
 
-  // Hinge the rim where it meets the board, so a dunk bends it down.
-  const hinge = new Group()
-  hinge.position.x = face - 0.05
-  rim.position.x = net.position.x = -(face - 0.05)
-  hinge.add(rim, net)
-  group.add(hinge)
+  const rings = Array.from({ length: count }, (_, i) => {
+    const ring = buildRing((rim, net) => {
+      rims.setMatrixAt(i, rim)
+      nets.setMatrixAt(i, net)
+      rims.instanceMatrix.needsUpdate = nets.instanceMatrix.needsUpdate = true
+    })
+    hoops.add(ring.group)
+    return ring
+  })
+  return { rings, hoops }
+}
+
+// The springs of one hoop. `place` gets where its rim and its net go.
+function buildRing(place: (rim: Matrix4, net: Matrix4) => void): Ring {
+  const group = new Group()
+  // The rim is hinged where it meets the board, so a dunk bends it down.
+  const hinge = face - 0.05
 
   // Two damped springs: one bends the rim and the other flares the net.
   let bend = 0
@@ -149,8 +171,13 @@ export function buildRing(color = 0xff5a2b): Ring {
         flaring += (-260 * flare - 8 * flaring) * h
         flare += flaring * h
       }
-      hinge.rotation.z = bend + droop * 0.34
-      net.scale.set(1 + flare * 0.7, flat ? 0.12 : 1 - flare * 1.5, 1 + flare * 0.7)
+
+      group.updateMatrix()
+      slot.position.x = hinge
+      slot.rotation.z = bend + droop * 0.34
+      slot.updateMatrix()
+      bent.multiplyMatrices(group.matrix, slot.matrix).multiply(flared.makeTranslation(-hinge, 0, 0))
+      place(bent, flared.makeScale(1 + flare * 0.7, flat ? 0.12 : 1 - flare * 1.5, 1 + flare * 0.7).premultiply(bent))
     },
   }
 }
