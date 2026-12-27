@@ -1,7 +1,8 @@
-import { ConeGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, TorusGeometry, Vector3 } from 'three'
+import { ConeGeometry, DoubleSide, Group, Mesh, PlaneGeometry, TorusGeometry, Vector3 } from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
 import { loft, sweep } from '../../render/sculpt.ts'
+import { Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
 import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
@@ -50,11 +51,11 @@ const slabs: Painter = (ctx, width, height, random) => {
 function cloth(width: number, height: number, color: number, stripe?: number, opacity = 1) {
   const geometry = new PlaneGeometry(width, height, 14, 8).translate(0, -height / 2, 0)
   const rest = Float32Array.from(geometry.getAttribute('position').array)
-  const material = new MeshStandardMaterial({ color, roughness: 0.95, side: DoubleSide, transparent: opacity < 1, opacity })
+  const material = new Surface({ color, roughness: 0.95, side: DoubleSide, transparent: opacity < 1, opacity })
   const mesh = new Mesh(geometry, material)
   mesh.castShadow = mesh.receiveShadow = true
   if (stripe !== undefined) {
-    const band = new Mesh(new PlaneGeometry(width, height * 0.14, 14, 1).translate(0, -height * 0.84, 0.012), new MeshStandardMaterial({ color: stripe, roughness: 0.95, side: DoubleSide }))
+    const band = new Mesh(new PlaneGeometry(width, height * 0.14, 14, 1).translate(0, -height * 0.84, 0.012), new Surface({ color: stripe, roughness: 0.95, side: DoubleSide }))
     const bandRest = Float32Array.from(band.geometry.getAttribute('position').array)
     mesh.add(band)
     mesh.userData.band = { band, bandRest }
@@ -160,7 +161,7 @@ function buildEdge() {
   const face = (span: number, x: number, z: number, yaw: number) => {
     const map = paint.clone()
     map.repeat.set(span / 2.4, parapet / 2.4)
-    const mesh = new Mesh(new PlaneGeometry(span, parapet), new MeshStandardMaterial({ map, roughness: 0.9 }))
+    const mesh = new Mesh(new PlaneGeometry(span, parapet), new Surface({ map, roughness: 0.9 }))
     mesh.position.set(x, parapet / 2, z)
     mesh.rotation.y = yaw
     mesh.receiveShadow = true

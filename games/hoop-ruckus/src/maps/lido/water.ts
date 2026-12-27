@@ -1,6 +1,7 @@
-import { CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three'
+import { CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three'
 
 import type { Lido } from './rules.ts'
+import { polished } from '../../render/surface.ts'
 
 // A puddle one metre across with an uneven edge, laid flat.
 function puddle(seed: number) {
@@ -20,9 +21,9 @@ export function buildWater() {
 
   const pools = [1, 4].map(seed => {
     const pool = new Group()
-    const water = new Mesh(puddle(seed), new MeshStandardMaterial({
+    const water = new Mesh(puddle(seed), polished({
       color: 0x1f86b8, roughness: 0.06, transparent: true, opacity: 0.62, depthWrite: false,
-    }))
+    }, 1))
     const ripple = new Mesh(puddle(seed), new MeshBasicMaterial({ color: 0xd9fbff, transparent: true, opacity: 0.2, depthWrite: false }))
     water.position.y = 0.012
     ripple.position.y = 0.016

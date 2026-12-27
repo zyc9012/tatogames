@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, TorusGeometry, type BufferGeometry,
+  BoxGeometry, CircleGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry, TorusGeometry, type BufferGeometry,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -8,6 +8,7 @@ import { leapAt } from '../simulation/moves.ts'
 import type { SkillId } from '../simulation/roster.ts'
 import { Assembly } from './assembly.ts'
 import { loft } from './sculpt.ts'
+import { Surface } from './surface.ts'
 
 // The color a ball trails for each skill that shoots it.
 export const trails: Partial<Record<SkillId, number>> = {
@@ -39,13 +40,13 @@ export class SkillEffects {
   readonly group = new Group()
   private bags = [0, 1].map(() => {
     const bag = sack()
-    const shadow = new Mesh(new CircleGeometry(1, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x1b0f14, transparent: true, opacity: 0.4, depthWrite: false }))
+    const shadow = new Mesh(new CircleGeometry(1, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x1b0f14, transparent: true, opacity: 0.66, depthWrite: false }))
     shadow.position.y = 0.022
     this.group.add(bag, shadow)
     return { bag, shadow }
   })
   private books = Array.from({ length: treads }, (_, i) => {
-    const book = new Mesh(new BoxGeometry(0.62, 0.1, 0.44), new MeshStandardMaterial({ color: covers[i % covers.length]!, roughness: 0.7 }))
+    const book = new Mesh(new BoxGeometry(0.62, 0.1, 0.44), new Surface({ color: covers[i % covers.length]!, roughness: 0.7 }))
     book.castShadow = true
     this.group.add(book)
     return book

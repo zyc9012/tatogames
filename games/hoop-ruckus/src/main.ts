@@ -27,7 +27,7 @@ const languages = document.querySelectorAll<HTMLButtonElement>('.languages butto
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 const events = document.querySelectorAll<HTMLButtonElement>('[data-event]')
 const canvas = document.querySelector('canvas')!
-const context = canvas.getContext('webgl2', { antialias: true })
+const context = canvas.getContext('webgl2', { antialias: false })
 const view = context ? new View(canvas, context) : null
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -385,6 +385,7 @@ function tick(now: number) {
   const dt = Math.min(0.1, Math.max(0, now - last) / 1000)
 
   if (mode === 'play') {
+    view?.keepPace(now - last)
     advance(match, last, Math.max(last, now))
     // A gamepad can pause the match from in there.
     if (mode !== 'play') return
@@ -716,6 +717,7 @@ canvas.addEventListener('webglcontextlost', () => {
 })
 
 canvas.addEventListener('webglcontextrestored', () => {
+  view?.restore()
   status()
   draw(performance.now(), 0)
 })

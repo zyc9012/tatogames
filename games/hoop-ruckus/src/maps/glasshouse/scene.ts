@@ -1,7 +1,8 @@
-import { BoxGeometry, CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, TorusGeometry, Vector3 } from 'three'
+import { BoxGeometry, CircleGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, TorusGeometry, Vector3 } from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
 import { blob, loft, sweep } from '../../render/sculpt.ts'
+import { Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth, rimRadius } from '../../simulation/court.ts'
 import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
@@ -117,7 +118,7 @@ function buildHouse() {
     house.add(sweep([[x, 7.9, back], [x, 10.6, -10.5], [x, 12, -6], [x, 12.6, -1]], [0.09, 0.09, 0.09, 0.09], 1, 8, 5), iron)
   }
   for (const [y, z] of [[7.95, back], [10.55, -10.5], [12, -6]] as const) house.add(pole, iron, { y, z, w: 0.07, h: 38, d: 0.07, roll: Math.PI / 2 })
-  const glass = new Mesh(new PlaneGeometry(40, 8), new MeshStandardMaterial({ color: 0xdff6f2, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, depthWrite: false }))
+  const glass = new Mesh(new PlaneGeometry(40, 8), new Surface({ color: 0xdff6f2, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, depthWrite: false }))
   glass.position.set(0, 4, back - 0.05)
   group.add(glass)
 
@@ -126,7 +127,7 @@ function buildHouse() {
   const wall = (span: number, x: number, z: number, yaw: number) => {
     const map = paint.clone()
     map.repeat.set(span / 2.2, bed / 2.2)
-    const mesh = new Mesh(new PlaneGeometry(span, bed), new MeshStandardMaterial({ map, roughness: 0.9 }))
+    const mesh = new Mesh(new PlaneGeometry(span, bed), new Surface({ map, roughness: 0.9 }))
     mesh.position.set(x, bed / 2, z)
     mesh.rotation.y = yaw
     mesh.receiveShadow = true

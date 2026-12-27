@@ -1,6 +1,7 @@
-import { CanvasTexture, Mesh, MeshStandardMaterial, SphereGeometry, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, Mesh, SphereGeometry, SRGBColorSpace, Vector3 } from 'three'
 
 import { ballRadius } from '../simulation/ball.ts'
+import { Surface } from './surface.ts'
 
 // Paints the panels by direction: alternating orange and cream wedges with dark
 // seams, so the spin is easy to read from across the court.
@@ -41,7 +42,7 @@ function panels() {
 }
 
 export function buildBall() {
-  const mesh = new Mesh(new SphereGeometry(ballRadius, 32, 22), new MeshStandardMaterial({ map: panels(), roughness: 0.58 }))
+  const mesh = new Mesh(new SphereGeometry(ballRadius, 32, 22), new Surface({ map: panels(), roughness: 0.58 }))
   mesh.castShadow = true
   return mesh
 }

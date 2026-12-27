@@ -1,10 +1,11 @@
-import { Color, DoubleSide, Group, Matrix4, MeshStandardMaterial, SkinnedMesh, type Texture } from 'three'
+import { Color, DoubleSide, Group, Matrix4, SkinnedMesh, type MeshStandardMaterialParameters, type Texture } from 'three'
 
 import type { Traits } from '../simulation/roster.ts'
-import { regions } from './kit.ts'
+import { regions, weave } from './kit.ts'
 import { HeadKit, looks, skullRings } from './looks.ts'
-import { blob, hinge, loft, rigid, Sculpture, sweep, type Bind } from './sculpt.ts'
+import { blob, finish, hinge, loft, rigid, Sculpture, sweep, type Bind } from './sculpt.ts'
 import { bone, buildSkeleton, hipX, level, shoulderX, type Bones, type Build } from './skeleton.ts'
+import { Surface } from './surface.ts'
 
 export interface Figure {
   root: Group
@@ -13,19 +14,40 @@ export interface Figure {
   build: Build
 }
 
-// Lights the edges of a figure from behind, so players stand out from the tiles.
-export function rimLight(material: MeshStandardMaterial, color = 0xffe2b8, strength = 0.42) {
-  material.onBeforeCompile = shader => {
-    shader.uniforms.rimColor = { value: new Color(color).multiplyScalar(strength) }
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
-      .replace('#include <opaque_fragment>', `
-        float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-        outgoingLight += rimColor * rim * (0.55 + 0.45 * normal.y);
-        #include <opaque_fragment>`)
-  }
-  return material
-}
+// Lights the edges of a figure from behind, so players stand out from the floor.
+const edges = new Color(0xffe2b8).multiplyScalar(0.42)
+
+// Skin, hair, eyes and cloth in one material. Light soaks into skin and comes back redder where
+// the sun fades out, hair shines in a band around the head, and cloth has a fuzz that glows at
+// its edges.
+const bodily = (parameters: MeshStandardMaterialParameters, cloth = false) => new Surface(parameters, shader => {
+  shader.uniforms.rimColor = { value: edges }
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float finish;\nvarying float vFinish;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;')
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nvarying float vFinish;')
+    .replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      float skin = 1.0 - min(1.0, abs(vFinish - 1.0)), hair = 1.0 - min(1.0, abs(vFinish - 2.0)), eye = step(2.5, vFinish);
+      roughnessFactor = mix(roughnessFactor, 0.5, skin);
+      roughnessFactor = mix(roughnessFactor, 0.4, hair);
+      roughnessFactor = mix(roughnessFactor, 0.09, eye);`)
+    .replace('#include <opaque_fragment>', `
+      vec3 seenFrom = normalize(vViewPosition);
+      float rim = pow(1.0 - saturate(dot(normal, seenFrom)), 3.0);
+      outgoingLight += rimColor * rim * (0.55 + 0.45 * normal.y);
+      #if NUM_DIR_LIGHTS > 0
+        vec3 sunward = directionalLights[0].direction;
+        float lit = dot(normal, sunward);
+        float fade = smoothstep(-0.3, 0.12, lit) * (1.0 - smoothstep(0.12, 0.6, lit));
+        outgoingLight += skin * fade * diffuseColor.rgb * vec3(0.075, 0.017, 0.008) * directionalLights[0].color;
+        float band = 1.0 - abs(dot(normalize(sunward + seenFrom), normalize(viewMatrix[1].xyz)) - 0.62) * 5.0;
+        outgoingLight += hair * smoothstep(0.0, 1.0, band) * saturate(lit) * (diffuseColor.rgb + 0.05) * 0.1 * directionalLights[0].color;
+      #endif
+      ${cloth ? 'outgoingLight += diffuseColor.rgb * pow(1.0 - saturate(dot(normal, seenFrom)), 2.2) * 0.3;' : ''}
+      #include <opaque_fragment>`)
+})
 
 // The torso bends over both spine joints.
 const trunk = (height: number): Bind => (_x, y) => {
@@ -186,7 +208,8 @@ export function buildFigure(traits: Traits, kit: Texture | null): Figure {
   const look = looks[traits.id]
   const { height: h } = traits
   const build: Build = { height: h, bulk: look.bulk, limb: look.limb, skull: look.skull * h }
-  const sculpture = new Sculpture()
+  const made = new Map([[look.skin, finish.skin], [look.shade, finish.skin], [look.hair, finish.hair]])
+  const sculpture = new Sculpture((color, joint) => joint === bone.eyes ? finish.eye : made.get(color) ?? finish.plain)
 
   torso(sculpture, build)
   shorts(sculpture, build)
@@ -203,8 +226,8 @@ export function buildFigure(traits: Traits, kit: Texture | null): Figure {
 
   const { bones, skeleton } = buildSkeleton(build)
   const mesh = new SkinnedMesh(sculpture.build(), [
-    rimLight(new MeshStandardMaterial({ vertexColors: true, roughness: 0.52, side: DoubleSide })),
-    rimLight(new MeshStandardMaterial({ vertexColors: true, map: kit, roughness: 0.82, side: DoubleSide })),
+    bodily({ vertexColors: true, roughness: 0.55, side: DoubleSide }),
+    bodily({ vertexColors: true, map: kit, normalMap: kit && weave(), roughness: 0.82, side: DoubleSide }, true),
   ])
   mesh.add(bones.hips)
   mesh.bind(skeleton)

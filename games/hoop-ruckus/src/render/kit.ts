@@ -1,6 +1,7 @@
-import { CanvasTexture, SRGBColorSpace } from 'three'
+import { CanvasTexture, SRGBColorSpace, type Texture } from 'three'
 
 import type { TeamId } from '../simulation/roster.ts'
+import { relief } from './relief.ts'
 import { themes, type Theme } from './themes.ts'
 
 // Regions of the kit texture as [u, v, width, height].
@@ -218,6 +219,58 @@ const jerseys: Record<TeamId, (ctx: CanvasRenderingContext2D, kit: Theme) => voi
   },
 }
 
+// Soft folds in the cloth. `strength` is how dark they are.
+function folds(ctx: CanvasRenderingContext2D, strength = 1) {
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 26; i++) {
+    const x = i * 157 % size
+    const low = i % 2
+    ctx.globalAlpha = Math.min(1, (i % 3 ? 0.11 : 0.12) * strength)
+    ctx.strokeStyle = i % 3 ? '#000000' : '#ffffff'
+    ctx.lineWidth = 10 + i % 4 * 5
+    ctx.beginPath()
+    ctx.moveTo(x, low ? half + 90 : 380)
+    ctx.quadraticCurveTo(x + 26, low ? half + 260 : 430, x + (i % 5 - 2) * 14, low ? size - 60 : 486)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
+}
+
+// A fine athletic mesh over everything.
+function mesh(ctx: CanvasRenderingContext2D, strength = 1) {
+  ctx.globalAlpha = 0.07 * strength
+  ctx.fillStyle = '#000000'
+  for (let y = 0; y < size; y += 8) {
+    for (let x = y / 8 % 2 * 4; x < size; x += 8) ctx.fillRect(x, y, 3, 3)
+  }
+  ctx.globalAlpha = 1
+}
+
+let woven: Texture | null = null
+
+// The bumps of the folds and the mesh, which are the same on every kit.
+export function weave() {
+  if (woven) return woven
+  // Drawn small and stretched, so that folds are round instead of cut out.
+  const soft = document.createElement('canvas')
+  soft.width = soft.height = size / 16
+  const small = soft.getContext('2d')!
+  small.fillStyle = '#808080'
+  small.fillRect(0, 0, size, size)
+  small.scale(1 / 16, 1 / 16)
+  folds(small, 4)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(soft, 0, 0, size, size)
+  mesh(ctx)
+  const { normalMap, roughnessMap } = relief(canvas, 2.6)
+  roughnessMap.dispose()
+  return woven = normalMap
+}
+
 // Paints one team's jersey over the top half of a canvas and its shorts below.
 // The jersey wraps once around, so x = 512 is the chest and the edges meet at the back.
 export function kitTexture(team: TeamId) {
@@ -252,22 +305,8 @@ export function kitTexture(team: TeamId) {
   ctx.fillStyle = kit.trim
   ctx.fillRect(half, half, half, 60)
 
-  // Soft folds, then a fine athletic mesh over everything.
-  ctx.lineCap = 'round'
-  for (let i = 0; i < 26; i++) {
-    const x = i * 157 % size
-    const low = i % 2
-    ctx.strokeStyle = i % 3 ? '#0000001c' : '#ffffff1f'
-    ctx.lineWidth = 10 + i % 4 * 5
-    ctx.beginPath()
-    ctx.moveTo(x, low ? half + 90 : 380)
-    ctx.quadraticCurveTo(x + 26, low ? half + 260 : 430, x + (i % 5 - 2) * 14, low ? size - 60 : 486)
-    ctx.stroke()
-  }
-  ctx.fillStyle = '#00000012'
-  for (let y = 0; y < size; y += 8) {
-    for (let x = y / 8 % 2 * 4; x < size; x += 8) ctx.fillRect(x, y, 3, 3)
-  }
+  folds(ctx)
+  mesh(ctx)
 
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace

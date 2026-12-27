@@ -1,7 +1,8 @@
-import { CircleGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, RingGeometry, TorusGeometry, Vector3 } from 'three'
+import { CircleGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, PlaneGeometry, RingGeometry, TorusGeometry, Vector3 } from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
 import { loft, sweep } from '../../render/sculpt.ts'
+import { polished, Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
 import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
@@ -126,7 +127,7 @@ function buildShed() {
   const wall = (span: number, tall: number, x: number, y: number, z: number, yaw: number) => {
     const map = paint.clone()
     map.repeat.set(span / 2.6, tall / 2.6)
-    const mesh = new Mesh(new PlaneGeometry(span, tall), new MeshStandardMaterial({ map, roughness: 0.95 }))
+    const mesh = new Mesh(new PlaneGeometry(span, tall), new Surface({ map, roughness: 0.95 }))
     mesh.position.set(x, y + tall / 2, z)
     mesh.rotation.y = yaw
     mesh.receiveShadow = true
@@ -183,7 +184,7 @@ function buildShed() {
     shed.add(new ConeGeometry(0.52, 0.42, 24, 1, true), 0x2f7d5b, { x, y: 5.72, z: -8.6 }).add(new ConeGeometry(0.5, 0.4, 24, 1, true).scale(-1, 1, 1), cream, { x, y: 5.71, z: -8.6 })
     lamps.add(ball, x, 5.54, -8.6, 0.16)
   }
-  group.add(shed.build(0.75), lamps.build(0xffe2a0), panes.build(0x9fc0ff))
+  group.add(shed.build(0.75), lamps.build(0xffe2a0, 3.5), panes.build(0x9fc0ff, 1.3))
   return group
 }
 
@@ -224,7 +225,7 @@ function buildEdge() {
   for (const end of [1, -1] as const) addStand(edge, end, iron, 12, 5.3)
 
   const group = new Group()
-  group.add(edge.build(0.7), lamps.build(0xffc46b))
+  group.add(edge.build(0.7), lamps.build(0xffc46b, 3))
   return group
 }
 
@@ -243,15 +244,15 @@ export function build(): Stage {
     ...row(random, -10.2, 11, platform + 0.43, -8.4, undefined, [0.62, 1.15]),
   ], [orange, yellow, 0x5f8fe0, navy, cream, 0xd2483c, 0x2f7d5b])
 
-  const top = new Mesh(new CircleGeometry(table, 72).rotateX(-Math.PI / 2), new MeshStandardMaterial({ map: plate(), roughness: 0.5, metalness: 0.15 }))
+  const top = new Mesh(new CircleGeometry(table, 72).rotateX(-Math.PI / 2), polished({ map: plate(), roughness: 0.4, metalness: 0.15 }, 1))
   top.position.y = 0.006
   top.receiveShadow = true
-  const rim = new Mesh(new RingGeometry(table - 0.09, table + 0.09, 72).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: yellow, roughness: 0.6, emissive: 0xff8a1f, emissiveIntensity: 0 }))
+  const rim = new Mesh(new RingGeometry(table - 0.09, table + 0.09, 72).rotateX(-Math.PI / 2), new Surface({ color: yellow, roughness: 0.6, emissive: 0xff8a1f, emissiveIntensity: 0 }))
   rim.position.y = 0.012
 
   // Grates, which glow while a vent builds up.
   const grates = [0, 1].map(() => {
-    const grate = new Mesh(new RingGeometry(0.16, 0.42, 6).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: iron, roughness: 0.5, emissive: 0xff7a2f, emissiveIntensity: 0 }))
+    const grate = new Mesh(new RingGeometry(0.16, 0.42, 6).rotateX(-Math.PI / 2), new Surface({ color: iron, roughness: 0.5, emissive: 0xff7a2f, emissiveIntensity: 0 }))
     grate.position.y = 0.014
     group.add(grate)
     return grate

@@ -1,12 +1,13 @@
 import {
-  BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SphereGeometry, TorusGeometry, type BufferGeometry,
+  BoxGeometry, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, TorusGeometry,
+  type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { Assembly } from '../../render/assembly.ts'
 import { blob, loft, sweep } from '../../render/sculpt.ts'
+import { Surface } from '../../render/surface.ts'
 import { board, halfLength, halfWidth } from '../../simulation/court.ts'
 import { Random } from '../../simulation/random.ts'
 import { depth } from './pool.ts'
@@ -185,11 +186,11 @@ function nearSide(deck: Placer) {
 // Everything that stands around the pool.
 export function buildDeck() {
   const group = new Group()
-  const paving = new MeshStandardMaterial({ map: pavingTexture(), roughness: 0.85 })
+  const paving = new Surface({ map: pavingTexture(), roughness: 0.85 })
   const pave = (width: number, long: number, x: number, y: number, z: number) => {
     const map = paving.map!.clone()
     map.repeat.set(width / 2.4, long / 2.4)
-    const mesh = new Mesh(new PlaneGeometry(width, long), new MeshStandardMaterial({ map, roughness: 0.85 }))
+    const mesh = new Mesh(new PlaneGeometry(width, long), new Surface({ map, roughness: 0.85 }))
     mesh.rotation.x = -Math.PI / 2
     mesh.position.set(x, y, z)
     mesh.receiveShadow = true
@@ -238,6 +239,6 @@ export function buildDeck() {
   }
 
   group.add(deck.build())
-  group.add(new Mesh(mergeGeometries(bulbs), new MeshBasicMaterial({ color: 0xffeeb0 })))
+  group.add(new Mesh(mergeGeometries(bulbs), new MeshBasicMaterial({ color: new Color(0xffeeb0).multiplyScalar(3) })))
   return group
 }

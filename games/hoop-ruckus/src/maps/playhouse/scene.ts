@@ -85,7 +85,7 @@ function buildHouse() {
   house.add(pole, gold, { y: 2, w: 0.05, h: 4, d: 0.05 }).add(ball, gold, { y: -0.3, w: 0.22, h: 0.3, d: 0.22 })
 
   const group = new Group()
-  group.add(house.build(0.8), bulbs.build(0xffe3a0))
+  group.add(house.build(0.8), bulbs.build(0xffe3a0, 3))
   return group
 }
 
@@ -145,7 +145,7 @@ function buildStage() {
   for (const end of [1, -1] as const) addStand(stage, end, ink, 12.2, 5.4)
 
   const group = new Group()
-  group.add(stage.build(0.8), lamps.build(0xffe9b0))
+  group.add(stage.build(0.8), lamps.build(0xffe9b0, 3))
   return group
 }
 
@@ -196,9 +196,9 @@ export function build(): Stage {
   // The follow spot: a real light, a pool on the boards and a faint shaft of dust.
   const lamp = new SpotLight(0xffefc4, 210, 16, 0.185, 0.5, 2)
   const ray = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: DoubleSide, blending: AdditiveBlending })
-  const pool = new Mesh(new CircleGeometry(beam, 56).rotateX(-Math.PI / 2), ray(0xffdf9a, 0.2))
-  const edge = new Mesh(new RingGeometry(beam - 0.05, beam, 56).rotateX(-Math.PI / 2), ray(0xfff3d0, 0.75))
-  const shaft = new Mesh(new CylinderGeometry(0.22, beam, 9, 40, 1, true).translate(0, 4.5, 0), ray(0xffe3a8, 0.055))
+  const pool = new Mesh(new CircleGeometry(beam, 56).rotateX(-Math.PI / 2), ray(0xffc04a, 0.32))
+  const edge = new Mesh(new RingGeometry(beam - 0.05, beam, 56).rotateX(-Math.PI / 2), ray(0xffe08a, 1))
+  const shaft = new Mesh(new CylinderGeometry(0.22, beam, 9, 40, 1, true).translate(0, 4.5, 0), ray(0xffe3a8, 0.024))
   pool.position.y = 0.016
   edge.position.y = 0.018
   group.add(lamp, lamp.target, pool, edge, shaft)

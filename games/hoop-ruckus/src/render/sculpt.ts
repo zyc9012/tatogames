@@ -155,8 +155,17 @@ export function blob(rx: number, ry = rx, rz = rx, bumps = 0, detail = 20) {
   return geometry
 }
 
+// What a part is made of, which decides how it catches the light.
+export const finish = { plain: 0, skin: 1, hair: 2, eye: 3 }
+
 // Collects bound, colored parts and merges them into one skinned geometry.
 export class Sculpture {
+  private made: (color: number, bone: number) => number
+
+  constructor(made: (color: number, bone: number) => number = () => finish.plain) {
+    this.made = made
+  }
+
   private plain: BufferGeometry[] = []
   private cloth: BufferGeometry[] = []
 
@@ -170,6 +179,7 @@ export class Sculpture {
     const colors = new Float32Array(count * 3)
     const bones = new Uint16Array(count * 4)
     const weights = new Float32Array(count * 4)
+    const finishes = new Float32Array(count)
 
     for (let i = 0; i < count; i++) {
       tint.toArray(colors, i * 3)
@@ -178,10 +188,12 @@ export class Sculpture {
       bones[i * 4 + 1] = b
       weights[i * 4] = 1 - share
       weights[i * 4 + 1] = share
+      finishes[i] = this.made(color, a)
       if (cloth) uv.setXY(i, cloth[0] + uv.getX(i) * cloth[2], cloth[1] + uv.getY(i) * cloth[3])
     }
 
     geometry.setAttribute('color', new BufferAttribute(colors, 3))
+    geometry.setAttribute('finish', new BufferAttribute(finishes, 1))
     geometry.setAttribute('skinIndex', new Uint16BufferAttribute(bones, 4))
     geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4))
     const list = cloth ? this.cloth : this.plain

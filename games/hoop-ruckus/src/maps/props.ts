@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, SphereGeometry, type BufferGeometry } from 'three'
+import { BoxGeometry, Color, CylinderGeometry, Mesh, MeshBasicMaterial, SphereGeometry, type BufferGeometry } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -20,8 +20,9 @@ export class Glow {
     return this
   }
 
-  build(color: number, opacity = 1) {
-    return new Mesh(mergeGeometries(this.parts), new MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 }))
+  // At a `strength` above 1 it is brighter than white paper, and gets a halo.
+  build(color: number, strength = 1) {
+    return new Mesh(mergeGeometries(this.parts), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(strength) }))
   }
 }
 

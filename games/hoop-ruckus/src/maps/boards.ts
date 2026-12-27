@@ -1,11 +1,12 @@
 import {
-  BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, type BufferGeometry,
+  BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, SphereGeometry, TorusGeometry, type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { Assembly } from '../render/assembly.ts'
 import { sweep } from '../render/sculpt.ts'
+import { Surface } from '../render/surface.ts'
 import { board, hoopX, rimRadius, rimTube } from '../simulation/court.ts'
 import { boardCount, slotCount, slotHeight } from '../simulation/hoops.ts'
 
@@ -113,12 +114,12 @@ export interface Ring {
 // One hoop that can hang from any bracket.
 export function buildRing(color = 0xff5a2b): Ring {
   const group = new Group()
-  const metal = new MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.25 })
+  const metal = new Surface({ color, roughness: 0.32, metalness: 0.25 })
   const rim = new Mesh(mergeGeometries([
     new TorusGeometry(rimRadius, rimTube, 12, 48).rotateX(Math.PI / 2),
     ...[-0.09, 0.09].map(z => new CylinderGeometry(0.018, 0.018, face - rimRadius + 0.06, 8).rotateZ(Math.PI / 2).translate((face + rimRadius) / 2 - 0.04, 0.005, z)),
   ]), metal)
-  const net = new Mesh(netGeometry(), new MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: DoubleSide }))
+  const net = new Mesh(netGeometry(), new Surface({ color: 0xffffff, roughness: 0.9, side: DoubleSide }))
   rim.castShadow = net.castShadow = true
 
   // Hinge the rim where it meets the board, so a dunk bends it down.

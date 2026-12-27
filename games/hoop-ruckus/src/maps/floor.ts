@@ -1,5 +1,7 @@
-import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three'
+import { CanvasTexture, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three'
 
+import { relief } from '../render/relief.ts'
+import { polished } from '../render/surface.ts'
 import { arcRadius, halfLength, halfWidth, hoopX } from '../simulation/court.ts'
 import { Random } from '../simulation/random.ts'
 
@@ -18,6 +20,8 @@ export interface FloorStyle {
   line: string
   // Share of the paint that has worn away.
   wear?: number
+  // How deep its seams and grain are.
+  depth?: number
   // Color of the shade where the floor meets the walls.
   shade?: string
   // Anything painted last, over the lines. Called with functions that turn metres into pixels.
@@ -41,7 +45,7 @@ export function texture(canvas: HTMLCanvasElement, across = 1, down = 1) {
 }
 
 // A bare surface with the lines of a street court painted over it.
-export function floorTexture({ surface, key, ring, middle, wash, line, wear = 0.12, shade = '#0000', finish }: FloorStyle) {
+export function floorMaps({ surface, key, ring, middle, wash, line, wear = 0.12, shade = '#0000', finish, depth = 1.4 }: FloorStyle) {
   const width = halfLength * 2 * scale
   const height = halfWidth * 2 * scale
   const random = new Random(41)
@@ -49,6 +53,7 @@ export function floorTexture({ surface, key, ring, middle, wash, line, wear = 0.
   const px = (x: number) => (x + halfLength) * scale
   const pz = (z: number) => (z + halfWidth) * scale
   surface(ctx, width, height, random)
+  const bumps = relief(canvas, depth, 2)
 
   const paint = sheet(width, height)
   const art = paint.ctx
@@ -99,11 +104,12 @@ export function floorTexture({ surface, key, ring, middle, wash, line, wear = 0.
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, width, height)
   }
-  return texture(canvas)
+  return { map: texture(canvas), ...bumps }
 }
 
-export function buildFloor(style: FloorStyle, roughness = 0.75) {
-  const floor = new Mesh(new PlaneGeometry(halfLength * 2, halfWidth * 2), new MeshStandardMaterial({ map: floorTexture(style), roughness }))
+// `shine` is how clearly the floor shows whatever stands on it.
+export function buildFloor(style: FloorStyle, roughness = 0.75, shine = 1) {
+  const floor = new Mesh(new PlaneGeometry(halfLength * 2, halfWidth * 2), polished({ ...floorMaps(style), roughness }, shine))
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
   return floor

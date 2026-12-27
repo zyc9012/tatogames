@@ -15,9 +15,11 @@ import { ready } from '../simulation/shooting.ts'
 import { buildBall } from './ball.ts'
 import { buildBeacon, buildFloat, buildMarker, buildMateMarker, buildSight, Particles, Shockwaves, Trail } from './effects.ts'
 import { buildFigure } from './figure.ts'
+import { Frame } from './frame.ts'
 import { far, sweep, type Sweep } from './framing.ts'
 import { takeOff, wear } from './gear.ts'
 import { kitTexture } from './kit.ts'
+import { Pace, qualities } from './pace.ts'
 import { poseFor, type Motion } from './poses.ts'
 import { PropView } from './props.ts'
 import { Rig } from './rig.ts'
@@ -64,6 +66,9 @@ const cast = (match: Match, { side, traits, gear }: Player): Cast => ({ id: trai
 
 export class View {
   private renderer: WebGLRenderer
+  private frame: Frame
+  // Phones and tablets start one step down.
+  private pace = new Pace(matchMedia('(pointer: coarse)').matches ? 1 : 0)
   private scene = new Scene()
   private camera = new PerspectiveCamera(31, 1, 0.3, 320)
   private sun = new DirectionalLight()
@@ -105,10 +110,11 @@ export class View {
   }
 
   constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
-    this.renderer = new WebGLRenderer({ canvas, context, antialias: true })
+    this.renderer = new WebGLRenderer({ canvas, context })
     this.renderer.toneMapping = NeutralToneMapping
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
+    this.frame = new Frame(this.renderer)
 
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
@@ -128,9 +134,16 @@ export class View {
 
     this.width = width
     this.height = height
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(3_200_000 / (width * height))))
+    const quality = qualities[this.pace.level]!
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(quality.pixels / (width * height))))
     this.renderer.setSize(width, height, false)
+    this.frame.resize(width, height, quality)
     this.camera.aspect = width / height
+  }
+
+  // Takes the milliseconds since the last frame of a match, and draws less if they are too many.
+  keepPace(ms: number) {
+    if (this.pace.tick(ms)) this.resize()
   }
 
   // Fetches and builds a court, and takes down the last one. If somebody picks
@@ -151,8 +164,26 @@ export class View {
     const stage = this.stage = build()
     this.built = court
     const { ambient: [above, below], fog, exposure } = stage.light
+    this.relight()
 
-    // Light everything with the same sky the player sees.
+    this.scene.fog = new Fog(...fog)
+    this.renderer.toneMappingExposure = exposure
+    this.sun.color.set(stage.light.sun.color)
+    this.ambient.color.set(above)
+    this.ambient.groundColor.set(below)
+    this.scene.add(stage.group)
+  }
+
+  // That light is only kept on the graphics card, so a lost context takes it along.
+  restore() {
+    this.glow = null
+    this.relight()
+  }
+
+  // Lights everything with the same sky the player sees.
+  private relight() {
+    const { stage } = this
+    if (!stage) return
     const sky = new Scene()
     sky.add(stage.sky)
     const pmrem = new PMREMGenerator(this.renderer)
@@ -162,13 +193,6 @@ export class View {
     this.scene.environment = this.glow.texture
     pmrem.dispose()
     stage.group.add(stage.sky)
-
-    this.scene.fog = new Fog(...fog)
-    this.renderer.toneMappingExposure = exposure
-    this.sun.color.set(stage.light.sun.color)
-    this.ambient.color.set(above)
-    this.ambient.groundColor.set(below)
-    this.scene.add(stage.group)
   }
 
   // Whether this court is the one on screen.
@@ -217,7 +241,7 @@ export class View {
     this.ambient.intensity = stage.light.ambient[2] * dim
     this.scene.environmentIntensity = stage.light.environment * dim
     this.camera.updateProjectionMatrix()
-    this.renderer.render(this.scene, this.camera)
+    this.frame.draw(this.scene, this.camera, this.sun)
   }
 
   // Where a point on the court appears, in CSS pixels.

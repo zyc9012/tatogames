@@ -1,12 +1,12 @@
 import {
-  BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, TorusGeometry, type BufferGeometry,
+  BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, TorusGeometry, type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { Assembly } from '../../render/assembly.ts'
 import { sweep } from '../../render/sculpt.ts'
+import { polished, Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
 import { floorTexture, tile, tileRelief, wallTexture } from './tiles.ts'
 
@@ -26,9 +26,9 @@ export function buildPool() {
   const length = halfLength * 2
   const width = halfWidth * 2
 
-  const floor = new Mesh(new PlaneGeometry(length, width), new MeshStandardMaterial({
-    map: floorTexture(), ...tileRelief(length / tile, width / tile), roughness: 1, envMapIntensity: 0.9,
-  }))
+  const floor = new Mesh(new PlaneGeometry(length, width), polished({
+    map: floorTexture(), ...tileRelief(length / tile, width / tile), roughness: 1,
+  }, 1))
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
   pool.add(floor)
@@ -37,7 +37,7 @@ export function buildPool() {
   const wall = (span: number, x: number, z: number, yaw: number) => {
     const map = paint.clone()
     map.repeat.set(span / 4, 1)
-    const mesh = new Mesh(new PlaneGeometry(span, depth), new MeshStandardMaterial({ map, roughness: 0.34 }))
+    const mesh = new Mesh(new PlaneGeometry(span, depth), new Surface({ map, roughness: 0.34 }))
     mesh.position.set(x, depth / 2, z)
     mesh.rotation.y = yaw
     mesh.receiveShadow = true
@@ -84,6 +84,6 @@ export function buildPool() {
     lamps.push(drum.clone().scale(0.13, 0.03, 0.13).rotateX(Math.PI / 2).translate(x, 0.62, -halfWidth + 0.035))
     rings.add(new TorusGeometry(0.15, 0.028, 10, 28), chrome, { x, y: 0.62, z: -halfWidth + 0.03 })
   }
-  pool.add(new Mesh(mergeGeometries(lamps), new MeshBasicMaterial({ color: 0xfff3c4 })), rings.build(0.35, false))
+  pool.add(new Mesh(mergeGeometries(lamps), new MeshBasicMaterial({ color: new Color(0xfff3c4).multiplyScalar(1.9) })), rings.build(0.35, false))
   return pool
 }

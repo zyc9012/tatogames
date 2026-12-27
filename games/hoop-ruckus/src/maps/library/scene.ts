@@ -1,7 +1,8 @@
-import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, SphereGeometry, TorusGeometry, Vector3 } from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
 import { blob, loft, sweep } from '../../render/sculpt.ts'
+import { Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
 import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
@@ -117,7 +118,7 @@ function buildRoom() {
     const map = spines.clone()
     map.repeat.set(span / 3.4, tall / 3.4)
     map.offset.x = random.next()
-    const mesh = new Mesh(new PlaneGeometry(span, tall), new MeshStandardMaterial({ map, roughness: 0.9 }))
+    const mesh = new Mesh(new PlaneGeometry(span, tall), new Surface({ map, roughness: 0.9 }))
     mesh.position.set(x, y + tall / 2, z)
     mesh.rotation.y = yaw
     mesh.receiveShadow = true
@@ -198,7 +199,7 @@ function buildRoom() {
   room.add(sweep([[-0.26, 0, 0], [-0.32, 0, 0.18], [-0.1, -0.02, 0.27], [0.1, -0.03, 0.24]], [0.05, 0.045, 0.04, 0.03], 1, 8, 4), 0x3a3340)
   for (const end of [1, -1] as const) addStand(room, end, walnut, 12.1, 5.3)
 
-  group.add(room.build(0.75), panes.build(0xf3a86b), shades.build(0x59d08a))
+  group.add(room.build(0.75), panes.build(0xf3a86b, 1.5), shades.build(0x59d08a, 1.5))
   return group
 }
 

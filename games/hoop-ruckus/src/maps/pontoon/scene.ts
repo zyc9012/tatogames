@@ -145,7 +145,7 @@ function buildHarbour() {
   }
 
   const group = new Group()
-  group.add(town.build(0.85), windows.build(0xffcf7a))
+  group.add(town.build(0.85), windows.build(0xffcf7a, 1.5))
   return group
 }
 
@@ -213,7 +213,7 @@ function buildRaft() {
   for (const end of [1, -1] as const) addStand(raft, end, dark, 12, 5)
 
   const group = new Group()
-  group.add(raft.build(0.8), lamps.build(0xfff0c4), ...shades.map((shade, i) => shade.build(papers[i]!)))
+  group.add(raft.build(0.8), lamps.build(0xfff0c4, 4), ...shades.map((shade, i) => shade.build(papers[i]!, 1.9)))
   return group
 }
 

@@ -1,9 +1,10 @@
 import {
-  CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Shape, TorusGeometry, Vector3,
+  CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, Mesh, Path, PlaneGeometry, Shape, TorusGeometry, Vector3,
 } from 'three'
 
 import { Assembly } from '../../render/assembly.ts'
 import { blob, loft, sweep } from '../../render/sculpt.ts'
+import { Surface } from '../../render/surface.ts'
 import { halfLength, halfWidth } from '../../simulation/court.ts'
 import { boardCount } from '../../simulation/hoops.ts'
 import { Random } from '../../simulation/random.ts'
@@ -62,8 +63,8 @@ function buildTrain(first: readonly [x: number, y: number, teeth: number, color:
   const group = new Group()
   const wheels: { mesh: Mesh; x: number; y: number; teeth: number; by: number; angle: number }[] = []
   const add = (x: number, y: number, teeth: number, color: number, by: number, angle: number) => {
-    const mesh = new Mesh(gearShape(teeth, 0.24), new MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.3 }))
-    const hub = new Mesh(new CylinderGeometry(radiusOf(teeth) * 0.17, radiusOf(teeth) * 0.2, 0.5, 20).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: iron, roughness: 0.5 }))
+    const mesh = new Mesh(gearShape(teeth, 0.24), new Surface({ color, roughness: 0.42, metalness: 0.3 }))
+    const hub = new Mesh(new CylinderGeometry(radiusOf(teeth) * 0.17, radiusOf(teeth) * 0.2, 0.5, 20).rotateX(Math.PI / 2), new Surface({ color: iron, roughness: 0.5 }))
     mesh.position.set(x, y, back + 0.5)
     mesh.castShadow = mesh.receiveShadow = true
     hub.position.z = 0.16
@@ -103,7 +104,7 @@ function buildTower() {
   const wall = (span: number, tall: number, x: number, z: number, yaw: number) => {
     const map = paint.clone()
     map.repeat.set(span / 4.4, tall / 4.4)
-    const mesh = new Mesh(new PlaneGeometry(span, tall), new MeshStandardMaterial({ map, roughness: 0.95 }))
+    const mesh = new Mesh(new PlaneGeometry(span, tall), new Surface({ map, roughness: 0.95 }))
     mesh.position.set(x, tall / 2, z)
     mesh.rotation.y = yaw
     mesh.receiveShadow = true
@@ -149,7 +150,7 @@ function buildTower() {
     }
   }
 
-  group.add(tower.build(0.8), panes.build(0xfff2cc), lamps.build(0xffe0a0))
+  group.add(tower.build(0.8), panes.build(0xfff2cc, 1.15), lamps.build(0xffe0a0, 3))
   return group
 }
 
@@ -196,7 +197,7 @@ export function build(): Stage {
   ]
   group.add(...trains.map(train => train.group))
 
-  const metal = new MeshStandardMaterial({ color: ochre, roughness: 0.3, metalness: 0.45 })
+  const metal = new Surface({ color: ochre, roughness: 0.3, metalness: 0.45 })
   const bells = [-7, 7].map(x => {
     const bell = new Mesh(loft([
       { y: -1.5, rx: 0.02 }, { y: -1.52, rx: 0.7 }, { y: -1.44, rx: 0.72 }, { y: -1.1, rx: 0.52 }, { y: -0.6, rx: 0.4 }, { y: -0.38, rx: 0.3 }, { y: -0.3, rx: 0.02 },
@@ -224,7 +225,7 @@ export function build(): Stage {
   pointer.add(box, iron, { z: -0.5, w: 0.09, h: 0.012, d: 1.4 }).add(new CylinderGeometry(0.17, 0.17, 0.014, 3), iron, { z: -1.24, yaw: Math.PI }).add(pole, copper, { w: 0.15, h: 0.018, d: 0.15 })
   const hand = pointer.build(0.5, false)
   hand.position.y = 0.014
-  const face = new Mesh(new PlaneGeometry(0.2, 3.5).translate(0, 1.35, 0), new MeshStandardMaterial({ color: iron, roughness: 0.6 }))
+  const face = new Mesh(new PlaneGeometry(0.2, 3.5).translate(0, 1.35, 0), new Surface({ color: iron, roughness: 0.6 }))
   face.position.set(0, 7.6, back + 0.2)
 
   const rings = Array.from({ length: boardCount * 2 }, () => buildRing())

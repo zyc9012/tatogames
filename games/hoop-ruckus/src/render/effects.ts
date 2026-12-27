@@ -1,10 +1,11 @@
 import {
-  BackSide, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, ShapeGeometry, Shape, TorusGeometry, ConeGeometry,
+  BackSide, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh,
+  Mesh, MeshBasicMaterial, Object3D, RingGeometry, ShapeGeometry, Shape, TorusGeometry, ConeGeometry,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { Assembly } from './assembly.ts'
+import { Surface } from './surface.ts'
 
 const capacity = 280
 const slot = new Object3D()
@@ -27,7 +28,7 @@ export class Particles {
   private next = 0
 
   constructor() {
-    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshStandardMaterial({ roughness: 0.4, emissive: 0x222222 }), capacity)
+    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 1), new Surface({ roughness: 0.4, emissive: 0x222222 }), capacity)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.frustumCulled = false
     slot.scale.setScalar(0)
