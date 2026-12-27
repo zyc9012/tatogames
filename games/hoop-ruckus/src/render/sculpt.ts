@@ -118,7 +118,7 @@ export function sweep(points: readonly (readonly [number, number, number])[], ra
   })
 
   return skin(rows, segments, (row, column) => {
-    const angle = -column / segments * 2 * Math.PI
+    const angle = column / segments * 2 * Math.PI
     const radius = Math.max(0, spline(radii, row / smooth * (radii.length - 1) / (points.length - 1)))
     const { side, up } = frames[row]!
     return centers[row]!.clone()
