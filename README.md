@@ -81,11 +81,10 @@ separately so games can share an engine without loading unrelated engines or add
   while shared assets live in `dist/assets/`.
 - Serve `index.html` for directory URLs, including when hosting under a subdirectory. Do not
   rewrite game URLs to the lobby.
-- [public/_headers](./public/_headers) makes Cloudflare send
-  `Cache-Control: public, max-age=31536000, immutable` for content-hashed files. HTML and icons
-  have stable filenames, so browsers revalidate them. Set up other hosts in the same way.
-- These rules also apply to missing files. A new deployment takes a few seconds to reach every
-  location, and whoever gets a 404 in that time keeps it until they clear the browser cache.
+- [public/_headers](./public/_headers) lets browsers keep content-hashed files for 30 days. HTML and
+  icons have stable filenames and are revalidated. Set up other hosts in the same way.
+- These rules also apply to missing files. Whoever gets a 404 in the few seconds while a deployment
+  spreads keeps it for up to 30 days, or until they clear the browser cache.
 
 ## Local storage
 
