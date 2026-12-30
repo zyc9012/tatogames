@@ -24,6 +24,7 @@ In the commands below, replace `<id>` with the game's directory name under `game
 | `npm test` | Run catalog, build, and workspace tests. |
 | `npm test -w @tatogames/<id>` | Run tests for one game. |
 | `npm run build` | Check types and build the lobby and all published games. |
+| `npm run build -w @tatogames/<id>` | Build one game in `games/<id>/dist/`, including an unpublished draft. |
 | `npm run preview` | Serve the production build locally on port 4173 by default. |
 
 ## Repository layout
@@ -94,11 +95,3 @@ unique, versioned key such as `my-game.v1`.
 
 Browser `localStorage` is scoped to the origin. To keep using the same saves, use the same
 protocol, hostname, and port. For example, `127.0.0.1` and `localhost` have separate storage.
-
-## Audio credits
-
-The following [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound
-were edited and converted to FLAC: [ball impact](https://freesound.org/people/Za-Games/sounds/539854/)
-by Za-Games, [cue strike](https://freesound.org/people/ChloePieterse/sounds/763603/) and
-[pocket drop](https://freesound.org/people/ChloePieterse/sounds/763601/) by ChloePieterse, and
-[cushion impact](https://freesound.org/people/mccarthy@bedmas.com/sounds/42364/) by mccarthy.
