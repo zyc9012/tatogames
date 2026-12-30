@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, extname, join, resolve } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import { catalog, type Game } from '../scripts/catalog.ts'
@@ -134,4 +134,25 @@ test('the production site shares engine URLs only between their consumers', t =>
   build()
 
   assert.equal(scripts('games/towers')('engine:three'), orbit('engine:three'))
+})
+
+test('browsers keep only files whose names change with the content', t => {
+  const { site, add } = library(t)
+  const dist = join(site, 'dist')
+  writeFileSync(join(site, 'index.html'), '<script type="module">console.log(__GAMES__)</script>')
+  cpSync(join(import.meta.dirname, '../public'), join(site, 'public'), { recursive: true })
+
+  add('wave')
+  writeFileSync(join(site, 'games/wave/index.html'), '<script type="module">console.log("play:wave")</script>')
+  execFileSync(process.execPath, [join(import.meta.dirname, '../scripts/site.ts'), 'build'], { cwd: site })
+
+  // Cloudflare matches * with anything and :name with anything up to a slash.
+  const rules = readFileSync(join(dist, '_headers'), 'utf8').matchAll(/^(\/.+)\n {2}Cache-Control: .+ immutable$/gm)
+  const kept = Array.from(rules, ([, path]) =>
+    new RegExp(`^${path!.replaceAll('.', '\\.').replace('*', '.*').replace(/:\w+/g, '[^/]+')}$`))
+
+  const files = readdirSync(dist, { recursive: true, encoding: 'utf8' }).filter(file => extname(file))
+  const hashed = files.filter(file => /-[\w-]{8}\.\w+$/.test(file))
+  assert.deepEqual(files.filter(file => kept.some(rule => rule.test(`/${file}`))), hashed)
+  assert.deepEqual([...new Set(hashed.map(file => dirname(file)))].sort(), ['assets', 'games/wave'])
 })

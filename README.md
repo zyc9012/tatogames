@@ -34,6 +34,7 @@ workspace. All workspaces use the root `package-lock.json`.
 ```text
 index.html           Lobby entry point
 portal/              Lobby UI, translations, and SVG logo
+public/              Files copied to the site root as they are, such as caching rules
 games/<id>/          Game metadata, HTML entry point, source, assets, and tests
 packages/platform/   Shared language preferences and recent visits
 scripts/             Game discovery, scaffolding, and site builds
@@ -79,8 +80,11 @@ separately so games can share an engine without loading unrelated engines or add
   while shared assets live in `dist/assets/`.
 - Serve `index.html` for directory URLs, including when hosting under a subdirectory. Do not
   rewrite game URLs to the lobby.
-- Use `Cache-Control: public, max-age=31536000, immutable` for content-hashed assets. Allow
-  browsers to revalidate HTML and icons with stable filenames.
+- [public/_headers](./public/_headers) makes Cloudflare send
+  `Cache-Control: public, max-age=31536000, immutable` for content-hashed files. HTML and icons
+  have stable filenames, so browsers revalidate them. Set up other hosts in the same way.
+- These rules also apply to missing files. A new deployment takes a few seconds to reach every
+  location, and whoever gets a 404 in that time keeps it until they clear the browser cache.
 
 ## Local storage
 
