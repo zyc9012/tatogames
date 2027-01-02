@@ -1,14 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { join } from 'node:path'
 import { isMapId, mapIds } from '../../src/maps/index.ts'
+import { openPage } from '../shared/chrome.ts'
+import { project as root } from '../shared/paths.ts'
 
 const blender = process.env.BLENDER ?? (process.platform === 'darwin'
   ? '/Applications/Blender.app/Contents/MacOS/Blender' : 'blender')
-const root = resolve(import.meta.dirname, '../..')
 const map = chosenMap()
 const lighting = `assets/maps/${map}/lighting`
 const work = mkdtempSync(join(tmpdir(), `${map}-lights-`))
@@ -38,51 +37,30 @@ function chosenMap() {
 }
 
 async function render(stage: 'survey' | 'reflections') {
-  const server = await createServer({
-    root, configFile: false, appType: 'mpa', optimizeDeps: { noDiscovery: true },
-    server: { host: '127.0.0.1', port: 0, hmr: false },
-  })
+  const { page, errors, close } = await openPage(root)
   try {
-    await server.listen()
-    const address = server.httpServer?.address()
-    if (!address || typeof address === 'string') throw new Error('Unable to start lighting preview')
-    const browser = await chromium.launch({ channel: 'chrome' })
-    try {
-      const page = await browser.newPage()
-      const errors: string[] = []
-      page.on('pageerror', error => errors.push(error.message))
-      page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-      await page.route('**/bake', route => route.fulfill({
-        contentType: 'text/html', body: '<!doctype html><link rel="icon" href="data:,">',
-      }))
-      // Reflect the new diffuse bake before publishing any of its images.
-      if (stage === 'reflections') {
-        for (const name of outputs) {
-          await page.route(`**/${lighting}/${name}*`, route => route.fulfill({ path: join(work, name) }))
-        }
-      }
-      await page.goto(`http://127.0.0.1:${address.port}/bake`)
-      const [download, metadata] = await Promise.all([
-        page.waitForEvent('download', { timeout: 240000 }),
-        page.evaluate(async ({ stage, map }) => {
-          const url = `/tools/lighting/${stage}.ts`
-          if (stage === 'survey') {
-            const tool: typeof import('./survey.ts') = await import(url)
-            return tool.survey(map)
-          }
-          const tool: typeof import('./reflections.ts') = await import(url)
-          return tool.capture(map)
-        }, { stage, map }),
-      ])
-      if (errors.length) throw new Error(errors.join('\n'))
-      await download.saveAs(join(work, stage === 'survey' ? 'scene.bin' : 'specular.png'))
-      if (metadata) writeFileSync(join(work, 'scene.json'), JSON.stringify(metadata))
-      return metadata
-    } finally {
-      await browser.close()
+    // Reflect the new diffuse bake before publishing any of its images.
+    if (stage === 'reflections') {
+      for (const name of outputs) await page.route(`**/${lighting}/${name}*`, route => route.fulfill({ path: join(work, name) }))
     }
+    const [download, metadata] = await Promise.all([
+      page.waitForEvent('download', { timeout: 240000 }),
+      page.evaluate(async ({ stage, map }) => {
+        const url = `/tools/lighting/${stage}.ts`
+        if (stage === 'survey') {
+          const tool: typeof import('./survey.ts') = await import(url)
+          return tool.survey(map)
+        }
+        const tool: typeof import('./reflections.ts') = await import(url)
+        return tool.capture(map)
+      }, { stage, map }),
+    ])
+    if (errors.length) throw new Error(errors.join('\n'))
+    await download.saveAs(join(work, stage === 'survey' ? 'scene.bin' : 'specular.png'))
+    if (metadata) writeFileSync(join(work, 'scene.json'), JSON.stringify(metadata))
+    return metadata
   } finally {
-    await server.close()
+    await close()
   }
 }
 
