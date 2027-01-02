@@ -1,6 +1,8 @@
 # TatoGames contributor instructions
 
-These rules apply to the entire repository, including new games.
+These rules apply to the entire repository, including new games. A game may add to them in an
+`AGENTS.md` of its own, such as [Signal Break](./games/signal-break/AGENTS.md). Read that as well
+before you work on the game.
 
 ## Architecture
 
