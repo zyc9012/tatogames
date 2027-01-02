@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <meta name="theme-color" content="#10202b">
+    <title>Signal Break</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./src/ui/style.css">
+    <link rel="stylesheet" href="./src/ui/menu.css">
+    <link rel="stylesheet" href="./src/ui/scoreboard.css">
+  </head>
+
+  <body data-state="menu">
+    <canvas tabindex="-1"></canvas>
+
+    <div id="menu">
+      <header>
+        <a href="../../" data-label="lobby">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+          <span data-text="lobby"></span>
+        </a>
+        <div class="brand"><img src="./icon.svg" width="30" height="30" alt=""><b></b></div>
+        <div class="tools">
+          <button data-opens="keys" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6h19v12h-19zM6.5 10h.01m3.65 0h.01m3.65 0h.01m3.65 0h.01M8 14h8"/></svg>
+            <span data-text="keys"></span>
+          </button>
+          <button data-opens="settings" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9.5m5 0H21M3 17h3.5m5 0H21M15 4.5a2.5 2.5 0 1 0 .01 0M9 14.5a2.5 2.5 0 1 0 .01 0"/></svg>
+            <span data-text="settings"></span>
+          </button>
+          <button id="sound" aria-keyshortcuts="M">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 4 5 9H2v6h3l6 5z"/>
+              <path class="on" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>
+              <path class="off" d="m16 9 6 6m0-6-6 6"/>
+            </svg>
+          </button>
+          <button id="fullscreen">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path class="off" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+              <path class="on" d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <div class="place">
+          <div class="eyebrow" id="mode-name"></div>
+          <h1 id="menu-title"></h1>
+          <p id="brief"></p>
+          <p id="desktop" data-text="desktop"></p>
+        </div>
+        <div id="plan" role="img"></div>
+        <div id="maps" role="radiogroup" data-label="chooseMap"></div>
+
+        <div class="setup">
+          <div id="teams" role="group" data-label="chooseTeam">
+            <button id="attacker" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 8-8 8 8M4 20l8-8 8 8"/></svg>
+              <span data-text="attacker"></span>
+            </button>
+            <button id="defender" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z"/></svg>
+              <span data-text="defender"></span>
+            </button>
+          </div>
+          <label class="rule">
+            <span><span data-text="matchFormat"></span> · <span id="side-hint"></span></span>
+            <select id="wins-required"></select>
+          </label>
+          <label class="rule">
+            <span data-text="allyAI"></span>
+            <select id="allies-difficulty"></select>
+          </label>
+          <label class="rule">
+            <span data-text="enemyAI"></span>
+            <select id="enemies-difficulty"></select>
+          </label>
+          <div id="play">
+            <button id="start" disabled><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></svg></button>
+            <button id="mode" aria-haspopup="menu" aria-expanded="false" aria-controls="modes">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg>
+            </button>
+            <div id="modes" role="menu" data-label="chooseMode" hidden></div>
+          </div>
+          <button id="retry" data-text="retry" hidden></button>
+        </div>
+      </main>
+
+      <section id="pause" aria-labelledby="pause-title" hidden>
+        <h1 id="pause-title"></h1>
+        <div id="tally"><span id="ally-side"></span><b id="ally-wins"></b><i>:</i><b id="enemy-wins"></b><span id="enemy-side"></span></div>
+        <p id="summary"></p>
+        <button id="resume"></button>
+        <button id="rematch"></button>
+        <button data-opens="settings" data-text="settings" aria-haspopup="dialog"></button>
+        <button data-opens="keys" data-text="keys" aria-haspopup="dialog"></button>
+        <button id="leave" data-text="leave"></button>
+      </section>
+    </div>
+
+    <div id="hud" hidden>
+      <svg width="0" height="0" aria-hidden="true" class="symbols">
+        <symbol id="skull" viewBox="0 0 24 24">
+          <path fill="currentColor" fill-rule="evenodd" d="M3 10a9 9 0 1 1 18 0v5l-4 2v5h-3v-3h-1v3h-2v-3h-1v3H7v-5l-4-2ZM6 9v4l4 1v-3ZM18 9l-4 2v3l4-1Zm-6 5-1.5 3h3Z"/>
+        </symbol>
+        <symbol id="through" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M9 1h6v7H9zm0 15h6v7H9zM1 10.7h15V7l7 5-7 5v-3.7H1z"/>
+        </symbol>
+        <symbol id="vest" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M3 4 9 1q3 8 6 0l6 3-2 6 2 3v9H3v-9l2-3Z"/>
+        </symbol>
+        <symbol id="defender-badge" viewBox="0 0 32 32">
+          <path fill="none" stroke="currentColor" stroke-width="2" d="M16 2 28 7v8q0 9-12 15Q4 24 4 15V7Z"/>
+          <path fill="currentColor" d="m18 6-9 12h6l-1 8 9-13h-6Z"/>
+        </symbol>
+        <symbol id="attacker-badge" viewBox="0 0 32 32">
+          <path fill="currentColor" d="M2 6h21l-4 4H4zm28 20H9l4-4h15zM19 1h5l-8 12h9L9 31H7l6-13H5Z"/>
+        </symbol>
+        <symbol id="device-glyph" viewBox="0 0 30 24">
+          <path fill="currentColor" fill-rule="evenodd" d="M8 8h14l2 2v10l-2 2H8l-2-2V10zm.5 2.5v7H16v-7zm9.7 0v2.2h3.3v-2.2zm0 4.6v2.2h3.3v-2.2z"/>
+          <path fill="none" stroke="currentColor" stroke-width="2" d="M6 11.5H3l-1 1v5l1 1h3m18-7h3l1 1v5l-1 1h-3"/>
+          <path fill="none" stroke="currentColor" stroke-width="2.2" d="M9.4 8 8.3 2m5 6-.4-6m3.8 6 .4-6m3.5 6 1.1-6"/>
+        </symbol>
+        <symbol id="alive-glyph" viewBox="0 0 16 16">
+          <circle cx="8" cy="4.5" r="3.5" fill="currentColor"/>
+          <path d="M1 15v-2q0-4 7-4t7 4v2Z" fill="currentColor"/>
+        </symbol>
+        <symbol id="timeout" viewBox="0 0 24 24">
+          <path d="M12 3a9 9 0 1 0 .01 0M12 6v7l5 2" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        </symbol>
+        <symbol id="detonated" viewBox="0 0 24 24">
+          <path fill="currentColor" d="m13 0 2 7 7-3-4 7 6 3-8 2 1 8-6-6-8 4 3-7-6-4 8-1-2-8 5 5z"/>
+        </symbol>
+        <symbol id="defused" viewBox="0 0 24 24">
+          <path d="M12 2 22 6v6q0 6-10 10Q2 18 2 12V6Zm-5 9 4 4 6-7" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        </symbol>
+      </svg>
+      <div id="scope" aria-hidden="true" hidden></div>
+      <div id="glare" role="status" hidden><span data-text="flashed"></span></div>
+      <div class="frame-rate" role="group" data-label="fps"><span id="fps"></span> FPS</div>
+      <aside id="diagnostics" data-label="diagnostics" aria-keyshortcuts="I" hidden>
+        <div class="timing-title">
+          <b id="draw-size"></b>
+          <span><span id="frame-samples"></span> <span data-text="frames"></span></span>
+        </div>
+        <div class="timing-rates">
+          <span><span data-text="averageFps"></span> <b id="average-fps"></b></span>
+          <span>1% Low <b id="low-fps"></b></span>
+        </div>
+        <div class="timing-plot" aria-hidden="true">
+          <svg viewBox="0 0 300 40" preserveAspectRatio="none">
+            <path d="M0 23.33H300 M0 33.94H300"/>
+            <polyline/>
+          </svg>
+          <span>60 FPS</span><span>165 FPS</span>
+        </div>
+        <table>
+          <thead>
+            <tr><th>ms</th><th>P50</th><th>P95</th><th data-text="peak"></th></tr>
+          </thead>
+          <tbody>
+            <tr id="timing-raf"><th data-text="rafGap"></th><td></td><td></td><td></td></tr>
+            <tr id="timing-callback"><th data-text="callbackGap"></th><td></td><td></td><td></td></tr>
+            <tr id="timing-main"><th data-text="mainThread"></th><td></td><td></td><td></td></tr>
+            <tr id="timing-gpu"><th>GPU</th><td></td><td></td><td></td></tr>
+            <tr id="gpu-missing"><th>GPU</th><td colspan="3" id="gpu-status"></td></tr>
+          </tbody>
+        </table>
+        <small id="gpu-name"></small>
+      </aside>
+
+      <section class="radar" data-label="radar">
+        <svg id="chart" aria-hidden="true"></svg>
+        <div id="zone"></div>
+      </section>
+      <section id="match" data-label="match">
+        <div class="lineup defender" id="defender-lineup" data-label="defender"></div>
+        <div class="clock">
+          <b id="time-left"></b>
+          <div class="side defender" id="defense-score" role="group" data-label="defender">
+            <b id="defense-wins"></b>
+            <small><svg aria-hidden="true"><use href="#alive-glyph"/></svg><span data-label="alive" id="defense-alive"></span></small>
+          </div>
+          <div class="side attacker" id="attack-score" role="group" data-label="attacker">
+            <b id="attack-wins"></b>
+            <small><svg aria-hidden="true"><use href="#alive-glyph"/></svg><span data-label="alive" id="attack-alive"></span></small>
+          </div>
+        </div>
+        <div class="lineup attacker" id="attacker-lineup" data-label="attacker"></div>
+        <div id="objective" role="status" hidden><svg aria-hidden="true"><use href="#device-glyph"/></svg><span id="objective-label"></span></div>
+      </section>
+      <div id="feed" role="log" data-label="eliminations">
+        <span role="img" hidden></span>
+        <span role="img" hidden></span>
+      </div>
+      <div id="round-notice" hidden>
+        <span id="round-title" role="status"></span>
+        <span id="round-detail"></span>
+        <span id="round-next"></span>
+        <div id="buy-hint" hidden><kbd>B</kbd> <span data-text="buy"></span><kbd>Enter</kbd> <span data-text="deploy"></span></div>
+      </div>
+      <div id="interaction" hidden>
+        <kbd id="use-key">E</kbd><span id="action-label"></span><strong id="action-time"></strong>
+        <progress id="action-progress" aria-labelledby="action-label" hidden></progress>
+      </div>
+      <div id="spectating" hidden>
+        <span id="watching" role="status"></span><kbd>Space</kbd><span data-text="switchView"></span>
+      </div>
+      <div id="death-card" hidden>
+        <div id="killer" role="status"></div>
+        <div id="skip-death" hidden><kbd>Space</kbd><span data-text="skipDeath"></span></div>
+      </div>
+      <svg id="incoming" viewBox="0 0 100 100" data-label="incoming" hidden>
+        <path d="M32 9Q50 0 68 9Q50 5 32 9M45 14L50 8L55 14L50 12Z"/>
+      </svg>
+      <div id="figures" aria-hidden="true"></div>
+      <div id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+      <svg id="marker" viewBox="0 0 32 32" aria-hidden="true" hidden><path d="m3 3 8 8m10 10 8 8M3 29l8-8M21 11l8-8"/></svg>
+
+      <div id="wallet" role="group" data-label="credits">
+        <small id="earnings" hidden><b></b><span></span></small>
+        <div id="signs">
+          <small id="buy-sign" hidden><kbd>B</kbd><span data-text="buy"></span> <b></b></small>
+          <small id="target-sign" hidden><kbd>E</kbd><span data-text="placeTarget"></span></small>
+        </div>
+        <b id="funds"></b>
+      </div>
+      <div class="status-strip">
+        <div id="vitals">
+          <span id="protection" hidden>
+            <svg aria-hidden="true"><use href="#vest"/></svg>
+            <b id="armor" data-label="armor"></b>
+          </span>
+          <strong id="hp" data-label="health"></strong>
+        </div>
+        <div class="insignia" aria-hidden="true">
+          <div id="streak"></div>
+          <svg class="attacker"><use href="#attacker-badge"/></svg>
+          <svg class="defender"><use href="#defender-badge"/></svg>
+        </div>
+        <div class="supply">
+          <div id="ammo" role="group" data-label="ammo">
+            <strong id="rounds"></strong><em>∞</em>
+            <svg viewBox="0 0 22 20" aria-hidden="true"><path d="M1 4 4 0l3 4v12H1Zm7 0 3-4 3 4v12H8Zm7 0 3-4 3 4v12h-6ZM1 17h6v3H1Zm7 0h6v3H8Zm7 0h6v3h-6Z"/></svg>
+          </div>
+          <div id="throw-state" role="status" hidden><b></b><span></span></div>
+          <span id="knife-state" hidden></span>
+          <progress id="draw" max="1" data-label="drawing" hidden></progress>
+        </div>
+      </div>
+      <div class="weapon" role="group" data-label="inventory">
+        <div class="slots">
+          <div id="primary"><i></i><span></span></div>
+          <div id="secondary"><i></i><span></span></div>
+          <div id="knife" data-label="knife"><i></i><span data-text="knife"></span></div>
+        </div>
+        <div class="belt" role="group" data-label="utility">
+          <div id="slot-he" data-label="he"><small></small></div>
+          <div id="slot-flash" data-label="flash"><small></small></div>
+          <div id="slot-smoke" data-label="smoke"><small></small></div>
+        </div>
+        <div class="slots">
+          <div id="device" data-label="carrying"><i><svg viewBox="0 0 30 24" aria-hidden="true"><use href="#device-glyph"/></svg></i><span data-text="disruptor"></span></div>
+        </div>
+      </div>
+
+      <section id="scoreboard" data-label="scoreboard" hidden>
+        <div class="board-card">
+          <div class="board-title">
+            <img src="./icon.svg" alt="">
+            <b id="board-mode"></b><span id="board-map"></span>
+            <span id="round-label"></span><span id="board-target"></span>
+            <time id="play-time" data-label="elapsed"></time>
+          </div>
+          <table data-label="scoreboard">
+            <thead>
+              <tr><td></td><th data-text="competitor"></th><th data-text="credits"></th>
+                <th data-short="K" data-label="kills"><span data-text="kills"></span></th>
+                <th data-short="D" data-label="deaths"><span data-text="deaths"></span></th>
+                <th data-short="A" data-label="assists"><span data-text="assists"></span></th>
+                <th data-label="headRate" data-text="shortHeadRate"></th>
+                <th data-short="DMG" data-label="damage"><span data-text="damage"></span></th>
+              </tr>
+            </thead>
+            <tbody id="defender-board" class="defender"></tbody>
+            <tbody><tr><td colspan="8"><div id="round-history" role="list" data-label="history"></div></td></tr></tbody>
+            <tbody id="attacker-board" class="attacker"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <p id="notice" role="alert" hidden></p>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <form method="dialog">
+        <h2 id="settings-title" data-text="settings"></h2>
+        <button data-label="close" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+      </form>
+      <div class="row" role="radiogroup" aria-labelledby="quality-label">
+        <span id="quality-label" data-text="quality"></span>
+        <div class="choice">
+          <label><input type="radio" name="quality" value="performance"><span data-text="performance"></span></label>
+          <label><input type="radio" name="quality" value="balanced"><span data-text="balanced"></span></label>
+          <label><input type="radio" name="quality" value="high"><span data-text="high"></span></label>
+        </div>
+      </div>
+      <label class="row"><span data-text="frameLimit"></span><select id="frame-limit"></select></label>
+      <label class="row">
+        <span><span data-text="pixelCap"></span> <small data-text="pixelNote"></small></span>
+        <select id="pixel-cap"></select>
+      </label>
+      <label class="row">
+        <span data-text="sensitivity"></span>
+        <input id="sensitivity" type="range" min="20" max="260" step="5">
+        <output for="sensitivity"></output>
+      </label>
+      <div class="row">
+        <span>语言 / Language</span>
+        <div class="choice languages" role="group" aria-label="Language / 语言">
+          <button lang="zh-CN">简体中文</button>
+          <button lang="en">English</button>
+        </div>
+      </div>
+      <details id="thanks">
+        <summary data-text="thanks"></summary>
+        <p class="credit">
+          <a href="https://sketchfab.com/3d-models/pistol-usp-no-silencer-weapon-model-cs2-2d6533ffb1204f738ef0b8f61b8854c7" target="_blank" rel="noopener noreferrer">USP</a>
+          · <a href="https://sketchfab.com/3d-models/pistol-desert-eagle-weapon-model-cs2-ffff93713abe49fbbe62eba3eea2b287" target="_blank" rel="noopener noreferrer">Desert Eagle</a>
+          · <a href="https://sketchfab.com/3d-models/rifle-ak-47-ver2-weapon-model-cs2-019465e8ecfd43b687d963f7b0aadf81" target="_blank" rel="noopener noreferrer">AK-47</a>
+          · <a href="https://sketchfab.com/3d-models/rifle-m4a4-weapon-model-cs2-cfb76a05bfd84ee38ce6663ee3ee5ecf" target="_blank" rel="noopener noreferrer">M4A4</a>
+          · <a href="https://sketchfab.com/3d-models/rifle-awp-weapon-model-cs2-23ad3d7fb46b40e59cab7937654e2691" target="_blank" rel="noopener noreferrer">AWP</a>
+          · 6lucius · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+          <span data-text="weaponCredit"></span>
+        </p>
+        <p class="credit">
+          <a href="https://sketchfab.com/3d-models/knife-default-ct-cs2-33fb1a404a074012a7606f033956a432" target="_blank" rel="noopener noreferrer">Knife Default_ct | CS2</a>
+          · Alex · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+          <span data-text="knifeCredit"></span>
+        </p>
+        <p class="credit">
+          <a href="https://sketchfab.com/3d-models/balkan-cs2-agent-model-dragomir-no1-23068c01997140519f9832e8bbcd97d4" target="_blank" rel="noopener noreferrer">BALKAN</a>
+          · <a href="https://sketchfab.com/3d-models/fbi-cs2-agent-model-no1-5dbf712384a3450f87ebbe502155df18" target="_blank" rel="noopener noreferrer">FBI</a>
+          · 6lucius · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+          <span data-text="characterCredit"></span>
+        </p>
+        <p class="credit">
+          <a href="https://www.blender.org/download/demo-files/#assets" target="_blank" rel="noopener noreferrer">Human Base Meshes</a>
+          · Blender Studio · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0</a>
+          <span data-text="handCredit"></span>
+        </p>
+      </details>
+    </dialog>
+
+    <dialog id="keys" aria-labelledby="keys-title">
+      <form method="dialog">
+        <h2 id="keys-title" data-text="keys"></h2>
+        <button data-label="close" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+      </form>
+      <div id="key-list"></div>
+    </dialog>
+
+    <dialog id="confirm" aria-labelledby="question" aria-describedby="abandoned">
+      <h2 id="question"></h2>
+      <p id="abandoned" data-text="abandoned"></p>
+      <form method="dialog">
+        <button id="abandon" type="button"></button>
+        <button data-text="cancel" autofocus></button>
+      </form>
+    </dialog>
+
+    <dialog id="shop" aria-labelledby="shop-title">
+      <div class="shop-head">
+        <div>
+          <div class="eyebrow"><i></i><span id="buyer"></span></div>
+          <h2 id="shop-title" data-text="buy"></h2>
+        </div>
+        <div class="budget"><span data-text="credits"></span><strong id="cash"></strong></div>
+      </div>
+      <p id="shop-guide"></p>
+      <div id="catalog"></div>
+      <div class="shop-foot">
+        <div id="receipt" role="status"></div>
+        <button id="shop-back" aria-keyshortcuts="B Escape"><kbd>B</kbd><span data-text="back"></span></button>
+        <button id="deploy" autofocus><span data-text="deploy"></span></button>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

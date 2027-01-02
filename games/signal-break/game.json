@@ -1,0 +1,18 @@
+{
+  "id": "signal-break",
+  "title": {
+    "zh": "断讯行动",
+    "en": "Signal Break"
+  },
+  "description": {
+    "zh": "与四名 AI 队友在赤枫站、灰釉镇、青岚坝或霜盐井展开 5v5 爆破攻防。用回合奖金购买装备，安装或拆除断讯器。需电脑键鼠。",
+    "en": "Buy gear with round earnings and plant or disarm the disruptor in a 5v5 match at Emberhalt, Ashglaze, Mistweir or Rimewell. Desktop keyboard and mouse required."
+  },
+  "category": "action",
+  "controls": [
+    "keyboard",
+    "mouse"
+  ],
+  "icon": "icon.svg",
+  "published": true
+}
